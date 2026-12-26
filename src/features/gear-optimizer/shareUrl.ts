@@ -1,9 +1,9 @@
 import { ABILITIES, ABILITY_MAP, NORMAL_ABILITY_IDS } from '../../data';
 import type {
   AbilityId,
-  CustomGearSlotPlan,
+  CompleteCustomGearSlotPlan,
+  CompleteCustomSlotBuildTarget,
   CustomSlotBuildEvaluation,
-  CustomSlotBuildTarget,
   GearSlot,
   MainCostMode,
   NormalAbilityId,
@@ -268,7 +268,9 @@ interface CompactCustomSlotPlanV1 {
  * 「部位ごとに作る」モードの計画を UTF-8安全な Base64URL へエンコードする
  * ※個人の手持ちかけら (inventory) は含めない
  */
-export function encodeCustomSlotPlanToQuery(build: CustomSlotBuildTarget): string {
+export function encodeCustomSlotPlanToQuery(
+  build: CompleteCustomSlotBuildTarget,
+): string {
   const encodeSlot = (slot: GearSlot): CompactCustomSlotTuple => {
     const plan = build.slots[slot];
     return [
@@ -300,7 +302,7 @@ export function encodeCustomSlotPlanToQuery(build: CustomSlotBuildTarget): strin
  */
 export function decodeCustomSlotPlanFromQuery(
   encoded: string,
-): CustomSlotBuildTarget | null {
+): CompleteCustomSlotBuildTarget | null {
   if (typeof encoded !== 'string') return null;
   const trimmed = encoded.trim();
   if (trimmed.length === 0 || trimmed.length > MAX_ENCODED_LENGTH) return null;
@@ -324,7 +326,7 @@ export function decodeCustomSlotPlanFromQuery(
   if (!Array.isArray(data.s) || data.s.length !== 3) return null;
 
   const slotOrder: readonly GearSlot[] = ['head', 'clothing', 'shoes'];
-  const decodedSlots = {} as Record<GearSlot, CustomGearSlotPlan>;
+  const decodedSlots = {} as Record<GearSlot, CompleteCustomGearSlotPlan>;
 
   for (let i = 0; i < 3; i++) {
     const slot = slotOrder[i];
@@ -363,7 +365,8 @@ export function decodeCustomSlotPlanFromQuery(
       [sub1Idx, sub1OwnedFlag],
       [sub2Idx, sub2OwnedFlag],
     ];
-    const subs: CustomGearSlotPlan['subs'] = [] as unknown as CustomGearSlotPlan['subs'];
+    const subs: CompleteCustomGearSlotPlan['subs'] =
+      [] as unknown as CompleteCustomGearSlotPlan['subs'];
 
     for (const [sIdx, sOwned] of subPairs) {
       if (
@@ -399,7 +402,7 @@ export function decodeCustomSlotPlanFromQuery(
  * 「部位ごとに作る」モードの ?splan=... 付き共有URLを生成する
  */
 export function buildCustomSlotShareUrl(
-  build: CustomSlotBuildTarget,
+  build: CompleteCustomSlotBuildTarget,
   baseHref?: string,
 ): string {
   const encoded = encodeCustomSlotPlanToQuery(build);
@@ -420,7 +423,7 @@ export function buildCustomSlotShareUrl(
  */
 export function buildCustomSlotShareText(
   evaluation: CustomSlotBuildEvaluation,
-  build: CustomSlotBuildTarget,
+  build: CompleteCustomSlotBuildTarget,
   shareUrl: string,
 ): string {
   const savedTotal =

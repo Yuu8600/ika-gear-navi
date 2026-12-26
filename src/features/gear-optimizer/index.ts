@@ -26,6 +26,10 @@ export {
   createDefaultCustomSlotBuild,
   customSlotToPhysicalPlans,
   evaluateCustomSlotBuild,
+  evaluateSingleCustomSlot,
+  getMissingCustomSlotSummary,
+  isCustomSlotBuildComplete,
+  isCustomSlotComplete,
 } from './customSlotCost';
 export { presetToWeaponTarget, validateOptimizeInput } from './validation';
 
@@ -34,10 +38,14 @@ export type {
   BuildMode,
   ChunkInventory,
   ChunkMap,
+  CompleteCustomGearSlotPlan,
+  CompleteCustomSlotBuildTarget,
+  CompleteCustomSlotSubEntry,
   CustomGearSlotPlan,
   CustomSlotBuildEvaluation,
   CustomSlotBuildTarget,
   CustomSlotEvaluation,
+  CustomSlotMissingSummary,
   CustomSlotSubEntry,
   CustomSubAbilityStepDetail,
   MainCostMode,

@@ -197,7 +197,8 @@ describe('URLシェア機能 (shareUrl)', () => {
     expect(shareUrl).toContain('?splan=');
     expect(shareUrl).not.toContain('plan=old');
 
-    const evaluation = evaluateCustomSlotBuild(custom);
+    const evaluation = evaluateCustomSlotBuild(custom)!;
+    expect(evaluation).not.toBeNull();
     const shareText = buildCustomSlotShareText(evaluation, custom, shareUrl);
     expect(shareText).toContain('【イカギア最安ナビ】部位ごとギア設計図');
     expect(shareText).toContain('スシ 1.3練習用★');

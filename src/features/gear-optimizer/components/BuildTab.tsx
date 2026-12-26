@@ -1,7 +1,7 @@
 import { IntroGuideCard, PlusIcon } from '../../../components';
 import type {
+  AbilityId,
   BuildMode,
-  CustomSlotBuildEvaluation,
   CustomSlotBuildTarget,
   GearSlot,
   MainCostMode,
@@ -20,10 +20,11 @@ interface BuildTabProps {
   mainCostMode: MainCostMode;
   incompleteTargets: readonly IncompleteTargetInfo[];
   customSlotBuild: CustomSlotBuildTarget;
-  customSlotEvaluation: CustomSlotBuildEvaluation;
+  selectedCustomSlot: GearSlot;
   showIntroGuide: boolean;
   isCustomized: boolean;
   onChangeBuildMode: (mode: BuildMode) => void;
+  onSelectCustomSlot: (slot: GearSlot) => void;
   onRunDemo: () => void;
   onDismissIntroGuide: () => void;
   // おまかせ最安・兼用モード用
@@ -37,11 +38,16 @@ interface BuildTabProps {
   // 部位ごとに作るモード用
   onOpenCustomSlotPresetPicker: () => void;
   onChangeCustomSlotLabel: (label: string) => void;
-  onOpenCustomSlotMainPicker: (slot: GearSlot) => void;
+  onSetCustomSlotMain: (slot: GearSlot, abilityId: AbilityId | null) => void;
   onToggleCustomSlotMainOwned: (slot: GearSlot) => void;
   onApplySameAsMain13: (slot: GearSlot) => void;
-  onOpenCustomSlotSubPicker: (slot: GearSlot, subIndex: 0 | 1 | 2) => void;
+  onSetCustomSlotSub: (
+    slot: GearSlot,
+    subIndex: 0 | 1 | 2,
+    abilityId: NormalAbilityId | null,
+  ) => void;
   onToggleCustomSlotSubOwned: (slot: GearSlot, subIndex: 0 | 1 | 2) => void;
+  onClearCustomSlot: (slot: GearSlot) => void;
 }
 
 export function BuildTab({
@@ -50,10 +56,11 @@ export function BuildTab({
   mainCostMode,
   incompleteTargets,
   customSlotBuild,
-  customSlotEvaluation,
+  selectedCustomSlot,
   showIntroGuide,
   isCustomized,
   onChangeBuildMode,
+  onSelectCustomSlot,
   onRunDemo,
   onDismissIntroGuide,
   onOpenAddPreset,
@@ -65,11 +72,12 @@ export function BuildTab({
   onChangeMainCostMode,
   onOpenCustomSlotPresetPicker,
   onChangeCustomSlotLabel,
-  onOpenCustomSlotMainPicker,
+  onSetCustomSlotMain,
   onToggleCustomSlotMainOwned,
   onApplySameAsMain13,
-  onOpenCustomSlotSubPicker,
+  onSetCustomSlotSub,
   onToggleCustomSlotSubOwned,
+  onClearCustomSlot,
 }: BuildTabProps) {
   const incompleteMap = new Map(
     incompleteTargets.map((info) => [info.instanceId, info]),
@@ -139,14 +147,16 @@ export function BuildTab({
       {buildMode === 'custom_slot' ? (
         <CustomSlotBuildSection
           build={customSlotBuild}
-          evaluation={customSlotEvaluation}
+          selectedSlot={selectedCustomSlot}
+          onSelectSlot={onSelectCustomSlot}
           onOpenPresetPicker={onOpenCustomSlotPresetPicker}
           onChangeLabel={onChangeCustomSlotLabel}
-          onOpenMainPicker={onOpenCustomSlotMainPicker}
+          onSetMain={onSetCustomSlotMain}
           onToggleMainOwned={onToggleCustomSlotMainOwned}
           onApplySameAsMain13={onApplySameAsMain13}
-          onOpenSubPicker={onOpenCustomSlotSubPicker}
+          onSetSub={onSetCustomSlotSub}
           onToggleSubOwned={onToggleCustomSlotSubOwned}
+          onClearSlot={onClearCustomSlot}
         />
       ) : (
         <>

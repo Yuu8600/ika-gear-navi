@@ -228,12 +228,12 @@ export interface OptimizationResult {
 export type BuildMode = 'optimal' | 'custom_slot';
 
 export interface CustomSlotSubEntry {
-  abilityId: NormalAbilityId;
+  abilityId: NormalAbilityId | null;
   owned: boolean;
 }
 
 export interface CustomGearSlotPlan {
-  main: AbilityId;
+  main: AbilityId | null;
   mainOwned: boolean;
   subs: [CustomSlotSubEntry, CustomSlotSubEntry, CustomSlotSubEntry];
 }
@@ -242,6 +242,36 @@ export interface CustomSlotBuildTarget {
   label: string;
   presetId?: string;
   slots: Record<GearSlot, CustomGearSlotPlan>;
+}
+
+/** 全枠確定済みのサブエントリ（計算・URLシェア用） */
+export interface CompleteCustomSlotSubEntry {
+  abilityId: NormalAbilityId;
+  owned: boolean;
+}
+
+/** 全4枠確定済みの1部位構成 */
+export interface CompleteCustomGearSlotPlan {
+  main: AbilityId;
+  mainOwned: boolean;
+  subs: [
+    CompleteCustomSlotSubEntry,
+    CompleteCustomSlotSubEntry,
+    CompleteCustomSlotSubEntry,
+  ];
+}
+
+/** 全12枠確定済みの部位ごと構成（評価・URLシェア用） */
+export interface CompleteCustomSlotBuildTarget {
+  label: string;
+  presetId?: string;
+  slots: Record<GearSlot, CompleteCustomGearSlotPlan>;
+}
+
+/** 未設定枠のサマリー（案B 完了ガード用） */
+export interface CustomSlotMissingSummary {
+  missingCount: number;
+  missingSlots: GearSlot[];
 }
 
 /** 1部位内の1通常ギアパワーに対する追加かけら内訳 */

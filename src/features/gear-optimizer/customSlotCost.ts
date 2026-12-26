@@ -1,11 +1,14 @@
 import { NORMAL_ABILITY_IDS, WEAPON_PRESETS } from '../../data';
 import type {
   ChunkInventory,
+  CompleteCustomGearSlotPlan,
+  CompleteCustomSlotBuildTarget,
+  CompleteCustomSlotSubEntry,
   CustomGearSlotPlan,
   CustomSlotBuildEvaluation,
   CustomSlotBuildTarget,
   CustomSlotEvaluation,
-  CustomSlotSubEntry,
+  CustomSlotMissingSummary,
   CustomSubAbilityStepDetail,
   GearSlot,
   NormalAbilityId,
@@ -27,11 +30,56 @@ const NORMAL_INDEX_MAP = new Map<NormalAbilityId, number>(
 );
 
 /**
+ * 1部位のメイン・サブ3枠がすべて設定済み（非 null）かを判定する型ガード
+ */
+export function isCustomSlotComplete(
+  slotPlan: CustomGearSlotPlan,
+): slotPlan is CompleteCustomGearSlotPlan {
+  return (
+    slotPlan.main !== null &&
+    slotPlan.subs.every((entry) => entry.abilityId !== null)
+  );
+}
+
+/**
+ * 頭・服・足の全12枠がすべて設定済み（非 null）かを判定する型ガード
+ */
+export function isCustomSlotBuildComplete(
+  target: CustomSlotBuildTarget,
+): target is CompleteCustomSlotBuildTarget {
+  return SLOTS.every((slot) => isCustomSlotComplete(target.slots[slot]));
+}
+
+/**
+ * 未設定枠の総数と、未設定が残っている部位リストを返す
+ */
+export function getMissingCustomSlotSummary(
+  target: CustomSlotBuildTarget,
+): CustomSlotMissingSummary {
+  let missingCount = 0;
+  const missingSlots: GearSlot[] = [];
+
+  for (const slot of SLOTS) {
+    const plan = target.slots[slot];
+    let slotMissing = plan.main === null ? 1 : 0;
+    for (const sub of plan.subs) {
+      if (sub.abilityId === null) slotMissing++;
+    }
+    if (slotMissing > 0) {
+      missingCount += slotMissing;
+      missingSlots.push(slot);
+    }
+  }
+
+  return { missingCount, missingSlots };
+}
+
+/**
  * 1部位の差分コスト・完了判定・未所持サブに基づくおすすめブランドを算出する純粋関数
  */
 function evaluateSingleSlot(
   slot: GearSlot,
-  plan: CustomGearSlotPlan,
+  plan: CompleteCustomGearSlotPlan,
 ): CustomSlotEvaluation {
   // メインコスト
   const fromScratchMainCost = getMainChunkCostSum(plan.main, 'rewrite_all');
@@ -118,12 +166,27 @@ function evaluateSingleSlot(
 }
 
 /**
+ * 1部位が設定済みのときのみ差分コスト評価を返す（未設定枠があれば null）
+ */
+export function evaluateSingleCustomSlot(
+  slot: GearSlot,
+  plan: CustomGearSlotPlan,
+): CustomSlotEvaluation | null {
+  if (!isCustomSlotComplete(plan)) return null;
+  return evaluateSingleSlot(slot, plan);
+}
+
+/**
  * 「部位ごとに作る」モードの3部位差分コスト・手持ち過不足・分散配置比較を算出する純粋関数
+ * 案B: 未設定枠（null）が1つでもある場合は計算を保留し null を返す
  */
 export function evaluateCustomSlotBuild(
   target: CustomSlotBuildTarget,
   inventory?: ChunkInventory,
-): CustomSlotBuildEvaluation {
+): CustomSlotBuildEvaluation | null {
+  if (!isCustomSlotBuildComplete(target)) {
+    return null;
+  }
   const headEval = evaluateSingleSlot('head', target.slots.head);
   const clothingEval = evaluateSingleSlot('clothing', target.slots.clothing);
   const shoesEval = evaluateSingleSlot('shoes', target.slots.shoes);
@@ -229,12 +292,17 @@ export function evaluateCustomSlotBuild(
 
 /**
  * 部位ごと設計のうち「未完了」の部位のみをゲソタウン照合用の PhysicalGearPlan[] へ変換するアダプタ
+ * 未設定枠（null）がある場合は安全に空配列を返す
  */
 export function customSlotToPhysicalPlans(
   target: CustomSlotBuildTarget,
-  evaluation?: CustomSlotBuildEvaluation,
+  evaluation?: CustomSlotBuildEvaluation | null,
 ): PhysicalGearPlan[] {
+  if (!isCustomSlotBuildComplete(target)) {
+    return [];
+  }
   const ev = evaluation ?? evaluateCustomSlotBuild(target);
+  if (!ev) return [];
   const plans: PhysicalGearPlan[] = [];
 
   for (const slot of SLOTS) {
@@ -276,7 +344,9 @@ export function customSlotToPhysicalPlans(
 /**
  * プリセットから部位ごと設計（CustomSlotBuildTarget）の初期値を生成する
  */
-export function createCustomSlotBuildFromPreset(presetId: string): CustomSlotBuildTarget {
+export function createCustomSlotBuildFromPreset(
+  presetId: string,
+): CompleteCustomSlotBuildTarget {
   const preset =
     WEAPON_PRESETS.find((p) => p.id === presetId) ?? WEAPON_PRESETS[0];
 
@@ -293,7 +363,11 @@ export function createCustomSlotBuildFromPreset(presetId: string): CustomSlotBui
     a: NormalAbilityId,
     b: NormalAbilityId,
     c: NormalAbilityId,
-  ): [CustomSlotSubEntry, CustomSlotSubEntry, CustomSlotSubEntry] => [
+  ): [
+    CompleteCustomSlotSubEntry,
+    CompleteCustomSlotSubEntry,
+    CompleteCustomSlotSubEntry,
+  ] => [
     { abilityId: a, owned: false },
     { abilityId: b, owned: false },
     { abilityId: c, owned: false },
@@ -337,7 +411,7 @@ export function createCustomSlotBuildFromPreset(presetId: string): CustomSlotBui
 /**
  * 初回表示用の分かりやすい部位ごと設計デフォルト（スプラシューター・イカ速1.3＋ステジャ＋アク強0.3＋お守り3種）
  */
-export function createDefaultCustomSlotBuild(): CustomSlotBuildTarget {
+export function createDefaultCustomSlotBuild(): CompleteCustomSlotBuildTarget {
   return {
     label: 'スプラシューター',
     presetId: 'splattershot',
