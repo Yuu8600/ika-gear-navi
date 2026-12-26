@@ -222,10 +222,10 @@ export interface OptimizationResult {
 
 /**
  * 作成モード
- * - optimal: おまかせ最安・兼用（1〜3ブキ分散＆共有）
- * - custom_slot: 部位ごとに作る（1.3構成・所持済み差分コスト計算）
+ * - custom_slot: ブキ構成をつくる（1ブキの頭・服・足＋ワンタップ最安並び替え）
+ * - free_gears: ギアを自由につくる（単体ギアを好きなだけ追加・合算設計）
  */
-export type BuildMode = 'optimal' | 'custom_slot';
+export type BuildMode = 'custom_slot' | 'free_gears';
 
 export interface CustomSlotSubEntry {
   abilityId: NormalAbilityId | null;
@@ -284,6 +284,83 @@ export interface CustomSlotSubOptimizationResult {
   optimizedShortageSum: number;
   savedShortage: number;
   canOptimize: boolean;
+}
+
+/** 「ギアを自由につくる」モードの単体ギア定義（未設定枠 null 許容） */
+export interface FreeGearItem {
+  id: string;
+  slot: GearSlot;
+  label: string;
+  main: AbilityId | null;
+  mainOwned: boolean;
+  subs: [CustomSlotSubEntry, CustomSlotSubEntry, CustomSlotSubEntry];
+  /** 設計図側で「作成済み」チェックしたか */
+  created: boolean;
+}
+
+/** 全4枠確定済みの単体ギア（評価・URLシェア用） */
+export interface CompleteFreeGearItem {
+  id: string;
+  slot: GearSlot;
+  label: string;
+  main: AbilityId;
+  mainOwned: boolean;
+  subs: [
+    CompleteCustomSlotSubEntry,
+    CompleteCustomSlotSubEntry,
+    CompleteCustomSlotSubEntry,
+  ];
+  created: boolean;
+}
+
+/** 未設定枠が残っている自由ギア1件のサマリー */
+export interface FreeGearMissingEntry {
+  id: string;
+  index: number;
+  slot: GearSlot;
+  displayName: string;
+  missingCount: number;
+}
+
+/** 自由ギアリスト全体の未設定枠サマリー（仕様A 保留ガード用） */
+export interface FreeGearsMissingSummary {
+  totalMissingSlots: number;
+  missingItems: FreeGearMissingEntry[];
+}
+
+/** 自由ギア1件の評価結果 */
+export interface FreeGearItemEvaluation {
+  id: string;
+  slot: GearSlot;
+  label: string;
+  displayName: string;
+  created: boolean;
+  slotEvaluation: CustomSlotEvaluation;
+  /** 未作成かつ未完了（合算必要かけら・ゲソタウン照合の対象）か */
+  isActiveTarget: boolean;
+  /** このギア単体で追加必要なかけら内訳（メイン＋サブ） */
+  gearChunksNeeded: Partial<Record<NormalAbilityId, number>>;
+  /** このギア単体だけなら現在在庫（inventory）だけで今すぐ作れるか */
+  canCraftNowWithInventory: boolean;
+}
+
+/** 自由ギアリスト全体の合算評価結果 */
+export interface FreeGearsEvaluation {
+  items: FreeGearItemEvaluation[];
+  totalGearCount: number;
+  activeGearCount: number;
+  doneGearCount: number;
+  /** 未作成・未完了ギアの必要かけら種別合計 */
+  totalChunksNeeded: ChunkMap;
+  /** 未作成・未完了ギアの必要かけら総数 */
+  totalChunksNeededSum: number;
+  remainingSubChunksSum: number;
+  remainingMainChunksSum: number;
+  savedByOwnedSubChunksSum: number;
+  savedByOwnedMainChunksSum: number;
+  shortageChunks: ChunkMap;
+  totalShortageSum: number;
+  allDone: boolean;
 }
 
 /** 1部位内の1通常ギアパワーに対する追加かけら内訳 */

@@ -62,9 +62,10 @@ export function IntroGuideCard({
     >
       {/* 1行キャッチコピー */}
       <p className="text-xs leading-relaxed font-bold text-slate-800">
-        <span className="text-cyan-700">おまかせ分散・兼用最安</span>も
-        <span className="text-emerald-700">1.3部位ごとの差分計算</span>も、
-        <span className="text-fuchsia-700">ゲソタウン買い時</span>まで自動判定
+        <span className="text-cyan-700">1ブキの頭・服・足セット</span>も、
+        <span className="text-emerald-700">ほしい単体ギアのまとめ買い</span>も。
+        必要かけらと<span className="text-fuchsia-700">ゲソタウンの買い時</span>
+        を自動計算
       </p>
 
       {/* 3ステップの流れ（横3列ミニカード） */}
@@ -77,7 +78,7 @@ export function IntroGuideCard({
             ① つくる
           </span>
           <span className="mt-0.5 text-[10px] leading-snug text-slate-500">
-            おまかせ最安／部位ごと1.3を選ぶ
+            ブキ構成 or ほしいギアを選ぶ
           </span>
         </li>
         <li className="flex flex-col items-center rounded-xl border border-slate-200/80 bg-white/90 px-1.5 py-2 text-center">
@@ -88,7 +89,7 @@ export function IntroGuideCard({
             ② 設計図
           </span>
           <span className="mt-0.5 text-[10px] leading-snug text-slate-500">
-            分散＆兼用でかけら節約プランを確認
+            必要かけら・最安並び替え・ブランドを確認
           </span>
         </li>
         <li className="flex flex-col items-center rounded-xl border border-slate-200/80 bg-white/90 px-1.5 py-2 text-center">
@@ -99,7 +100,7 @@ export function IntroGuideCard({
             ③ ゲソタウン
           </span>
           <span className="mt-0.5 text-[10px] leading-snug text-slate-500">
-            設計図と合う今だけの買い時をチェック
+            一致する今だけの買い時をチェック
           </span>
         </li>
       </ol>
@@ -112,7 +113,7 @@ export function IntroGuideCard({
             className="rounded-xl border border-amber-300 bg-amber-50 p-2.5 text-xs text-amber-950"
           >
             <p className="font-bold">
-              現在の構成がサンプル（スプラシューター＋.52ガロン）に置き換わります。試しますか？
+              現在のブキ構成がサンプル（スプラシューター）に置き換わります。試しますか？
             </p>
             <div className="mt-2 grid grid-cols-2 gap-2">
               <button
@@ -137,7 +138,7 @@ export function IntroGuideCard({
             onClick={handleDemoClick}
             className="inline-flex min-h-[44px] w-full items-center justify-center rounded-xl bg-fuchsia-600 px-3 py-2 text-xs font-extrabold text-white shadow-xs transition hover:bg-fuchsia-700 active:scale-[0.99]"
           >
-            例を見る：2ブキ兼用でかけら130個節約を試す →
+            例を見る：ブキ構成の設計図と節約プランを体験 →
           </button>
         )}
 

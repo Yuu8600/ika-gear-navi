@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { ABILITY_MAP, NORMAL_ABILITY_IDS, WEAPON_PRESETS } from '../../data';
+import { ABILITY_MAP, NORMAL_ABILITY_IDS } from '../../data';
 import type {
   AbilityId,
   BuildMode,
@@ -8,12 +8,12 @@ import type {
   CustomSlotBuildTarget,
   CustomSlotMissingSummary,
   CustomSlotSubOptimizationResult,
+  FreeGearItem,
+  FreeGearsEvaluation,
+  FreeGearsMissingSummary,
   GearSlot,
-  MainCostMode,
   NormalAbilityId,
-  OptimizationResult,
   PhysicalGearPlan,
-  WeaponTarget,
 } from '../../types/gear';
 import { createVer12Inventory } from './cost';
 import {
@@ -26,53 +26,54 @@ import {
   optimizeCustomSlotSubs,
 } from './customSlotCost';
 import {
+  createDefaultFreeGears,
+  evaluateFreeGears,
+  freeGearsToPhysicalPlans,
+  getFreeGearDisplayName,
+  getMissingFreeGearsSummary,
+  MAX_FREE_GEARS,
+} from './freeGearCost';
+import {
   CUSTOM_SLOT_SHARE_QUERY_PARAM,
   decodeCustomSlotPlanFromQuery,
-  decodePlanFromQuery,
-  SHARE_QUERY_PARAM,
+  decodeFreeGearsPlanFromQuery,
+  FREE_GEARS_SHARE_QUERY_PARAM,
+  LEGACY_SHARE_QUERY_PARAM,
 } from './shareUrl';
-import { optimizeGears } from './solver';
 
 export const GEAR_PLAN_STORAGE_KEY = 'ika-gear-navi:gear-plan:v1';
 
 const NORMAL_ID_SET = new Set<string>(NORMAL_ABILITY_IDS);
 const SLOTS: readonly GearSlot[] = ['head', 'clothing', 'shoes'];
-
-export interface EditableWeaponTarget {
-  instanceId: string;
-  label: string;
-  presetId: string;
-  main: Record<GearSlot, AbilityId>;
-  subCounts: Partial<Record<NormalAbilityId, number>>;
-}
+const SLOT_SET = new Set<string>(SLOTS);
 
 export interface PersistedGearPlanState {
-  version: 2;
+  version: 3;
   buildMode: BuildMode;
-  targets: EditableWeaponTarget[];
-  mainCostMode: MainCostMode;
   customSlotBuild: CustomSlotBuildTarget;
+  freeGears: FreeGearItem[];
   inventory: Partial<Record<NormalAbilityId, number>>;
   ver12PresetApplied: boolean;
-  checkedGearSignatures: string[];
 }
 
 /** 後方互換エイリアス */
 export type PersistedGearPlanV1 = PersistedGearPlanState;
-
-export interface IncompleteTargetInfo {
-  instanceId: string;
-  label: string;
-  subTotal: number;
-  diff: number;
-  message: string;
-}
 
 /** 「サブを最安配置に並び替え」適用前のスナップショット（セッション内メモリ保持） */
 export interface CustomSlotSubOptimizationSnapshot {
   previousSlots: CustomSlotBuildTarget['slots'];
   savedChunks: number;
   savedShortage: number;
+}
+
+/**
+ * 物理ギアの構成から決定論的な署名を生成（ゲソタウン判定・matcher.ts で使用）
+ */
+export function getGearSignature(
+  gear: Pick<PhysicalGearPlan, 'slot' | 'main' | 'subs'>,
+): string {
+  const sortedSubs = [...gear.subs].sort();
+  return `${gear.slot}:${gear.main}:${sortedSubs.join(',')}`;
 }
 
 function cloneCustomSlots(
@@ -94,94 +95,39 @@ function cloneCustomSlots(
   };
 }
 
-/**
- * 物理ギアの構成から決定論的な署名を生成（再計算後も同一構成なら作成済みチェックを維持）
- */
-export function getGearSignature(
-  gear: Pick<PhysicalGearPlan, 'slot' | 'main' | 'subs'>,
-): string {
-  const sortedSubs = [...gear.subs].sort();
-  return `${gear.slot}:${gear.main}:${sortedSubs.join(',')}`;
-}
-
-export function getSubTotal(
-  subCounts: Partial<Record<NormalAbilityId, number>>,
-): number {
-  let sum = 0;
-  for (const v of Object.values(subCounts)) {
-    if (typeof v === 'number' && v > 0) {
-      sum += v;
-    }
-  }
-  return sum;
-}
-
-function createTargetFromPreset(
-  presetId: string,
-  instanceId: string,
-  existingLabels: readonly string[] = [],
-): EditableWeaponTarget {
-  const preset =
-    WEAPON_PRESETS.find((p) => p.id === presetId) ?? WEAPON_PRESETS[0];
-
-  let label = preset.weaponNameJa;
-  if (existingLabels.includes(label)) {
-    let suffix = 2;
-    while (existingLabels.includes(`${preset.weaponNameJa} #${suffix}`)) {
-      suffix++;
-    }
-    label = `${preset.weaponNameJa} #${suffix}`;
-  }
-
-  return {
-    instanceId,
-    label,
-    presetId: preset.id,
-    main: { ...preset.main },
-    subCounts: { ...(preset.subCounts as Partial<Record<NormalAbilityId, number>>) },
-  };
-}
-
 export function createDefaultPersistedState(): PersistedGearPlanState {
   return {
-    version: 2,
-    buildMode: 'optimal',
-    targets: [createTargetFromPreset('splattershot', 'target-1')],
-    mainCostMode: 'shop_or_gesotown',
+    version: 3,
+    buildMode: 'custom_slot',
     customSlotBuild: createDefaultCustomSlotBuild(),
+    freeGears: createDefaultFreeGears(),
     inventory: {},
     ver12PresetApplied: false,
-    checkedGearSignatures: [],
   };
 }
 
-function isValidEditableTarget(value: unknown): value is EditableWeaponTarget {
-  if (!value || typeof value !== 'object') return false;
-  const t = value as Record<string, unknown>;
-  if (typeof t.instanceId !== 'string' || t.instanceId.trim() === '') return false;
-  if (typeof t.label !== 'string' || t.label.trim() === '') return false;
-  if (typeof t.presetId !== 'string') return false;
-  if (!t.main || typeof t.main !== 'object') return false;
-  if (!t.subCounts || typeof t.subCounts !== 'object') return false;
-
-  const mainObj = t.main as Record<string, unknown>;
-  for (const slot of SLOTS) {
-    const id = mainObj[slot];
-    if (typeof id !== 'string') return false;
-    const master = ABILITY_MAP[id as AbilityId];
-    if (!master || id === 'ability_doubler') return false;
+function isValidSlotPlan(slot: GearSlot, plan: unknown): plan is CustomGearSlotPlan {
+  if (!plan || typeof plan !== 'object') return false;
+  const p = plan as Record<string, unknown>;
+  if (p.main !== null) {
+    if (typeof p.main !== 'string') return false;
+    const master = ABILITY_MAP[p.main as AbilityId];
+    if (!master || p.main === 'ability_doubler') return false;
     if (master.allowedSlot !== 'any' && master.allowedSlot !== slot) return false;
   }
-
-  const subObj = t.subCounts as Record<string, unknown>;
-  for (const [k, v] of Object.entries(subObj)) {
-    if (v === undefined) continue;
-    if (!NORMAL_ID_SET.has(k)) return false;
-    if (typeof v !== 'number' || !Number.isInteger(v) || v < 0 || v > 9) {
+  if (typeof p.mainOwned !== 'boolean') return false;
+  if (!Array.isArray(p.subs) || p.subs.length !== 3) return false;
+  for (const sub of p.subs) {
+    if (!sub || typeof sub !== 'object') return false;
+    const s = sub as Record<string, unknown>;
+    if (
+      s.abilityId !== null &&
+      (typeof s.abilityId !== 'string' || !NORMAL_ID_SET.has(s.abilityId))
+    ) {
       return false;
     }
+    if (typeof s.owned !== 'boolean') return false;
   }
-
   return true;
 }
 
@@ -194,35 +140,38 @@ function isValidCustomSlotBuild(value: unknown): value is CustomSlotBuildTarget 
 
   const slotsObj = obj.slots as Record<string, unknown>;
   for (const slot of SLOTS) {
-    const plan = slotsObj[slot];
-    if (!plan || typeof plan !== 'object') return false;
-    const p = plan as Record<string, unknown>;
-    if (p.main !== null) {
-      if (typeof p.main !== 'string') return false;
-      const master = ABILITY_MAP[p.main as AbilityId];
-      if (!master || p.main === 'ability_doubler') return false;
-      if (master.allowedSlot !== 'any' && master.allowedSlot !== slot) return false;
-    }
-    if (typeof p.mainOwned !== 'boolean') return false;
-    if (!Array.isArray(p.subs) || p.subs.length !== 3) return false;
-    for (const sub of p.subs) {
-      if (!sub || typeof sub !== 'object') return false;
-      const s = sub as Record<string, unknown>;
-      if (
-        s.abilityId !== null &&
-        (typeof s.abilityId !== 'string' || !NORMAL_ID_SET.has(s.abilityId))
-      ) {
-        return false;
-      }
-      if (typeof s.owned !== 'boolean') return false;
-    }
+    if (!isValidSlotPlan(slot, slotsObj[slot])) return false;
   }
 
   return true;
 }
 
+function isValidFreeGearItem(value: unknown): value is FreeGearItem {
+  if (!value || typeof value !== 'object') return false;
+  const obj = value as Record<string, unknown>;
+  if (typeof obj.id !== 'string' || obj.id.trim() === '') return false;
+  if (typeof obj.slot !== 'string' || !SLOT_SET.has(obj.slot)) return false;
+  if (typeof obj.label !== 'string') return false;
+  if (typeof obj.created !== 'boolean') return false;
+  return isValidSlotPlan(obj.slot as GearSlot, obj);
+}
+
+function isValidFreeGearsList(value: unknown): value is FreeGearItem[] {
+  if (!Array.isArray(value) || value.length > MAX_FREE_GEARS) return false;
+  const seenIds = new Set<string>();
+  for (const item of value) {
+    if (!isValidFreeGearItem(item)) return false;
+    if (seenIds.has(item.id)) return false;
+    seenIds.add(item.id);
+  }
+  return true;
+}
+
 /**
- * LocalStorage から状態を読み込む（旧 version: 1 データも安全にマイグレーションして引き継ぐ）
+ * LocalStorage から状態を読み込む（旧 version: 1 / 2 データも無損失で v3 へマイグレーション）
+ * - customSlotBuild と inventory は必ずそのまま引き継ぐ
+ * - 旧 buildMode === 'optimal' は安全に 'custom_slot' へ移行
+ * - freeGears 未保存時はサンプルを補完
  */
 export function loadPersistedGearPlan(): PersistedGearPlanState {
   try {
@@ -238,28 +187,9 @@ export function loadPersistedGearPlan(): PersistedGearPlanState {
       return createDefaultPersistedState();
     }
     const data = parsed as Record<string, unknown>;
-    if (data.version !== 1 && data.version !== 2) {
+    if (data.version !== 1 && data.version !== 2 && data.version !== 3) {
       return createDefaultPersistedState();
     }
-    if (
-      !Array.isArray(data.targets) ||
-      data.targets.length < 1 ||
-      data.targets.length > 3
-    ) {
-      return createDefaultPersistedState();
-    }
-
-    const seenIds = new Set<string>();
-    const validTargets: EditableWeaponTarget[] = [];
-    for (const item of data.targets) {
-      if (!isValidEditableTarget(item)) return createDefaultPersistedState();
-      if (seenIds.has(item.instanceId)) return createDefaultPersistedState();
-      seenIds.add(item.instanceId);
-      validTargets.push(item);
-    }
-
-    const mainCostMode: MainCostMode =
-      data.mainCostMode === 'rewrite_all' ? 'rewrite_all' : 'shop_or_gesotown';
 
     const inventory: Partial<Record<NormalAbilityId, number>> = {};
     if (data.inventory && typeof data.inventory === 'object') {
@@ -271,28 +201,27 @@ export function loadPersistedGearPlan(): PersistedGearPlanState {
     }
 
     const ver12PresetApplied = Boolean(data.ver12PresetApplied);
-    const checkedGearSignatures = Array.isArray(data.checkedGearSignatures)
-      ? data.checkedGearSignatures.filter((x): x is string => typeof x === 'string')
-      : [];
 
-    // version: 1 の既存データなら buildMode='optimal' + デフォルト customSlotBuild を補完
     const buildMode: BuildMode =
-      data.buildMode === 'custom_slot' ? 'custom_slot' : 'optimal';
+      data.buildMode === 'free_gears' ? 'free_gears' : 'custom_slot';
+
     const customSlotBuild: CustomSlotBuildTarget = isValidCustomSlotBuild(
       data.customSlotBuild,
     )
       ? data.customSlotBuild
       : createDefaultCustomSlotBuild();
 
+    const freeGears: FreeGearItem[] = isValidFreeGearsList(data.freeGears)
+      ? data.freeGears
+      : createDefaultFreeGears();
+
     return {
-      version: 2,
+      version: 3,
       buildMode,
-      targets: validTargets,
-      mainCostMode,
       customSlotBuild,
+      freeGears,
       inventory,
       ver12PresetApplied,
-      checkedGearSignatures,
     };
   } catch {
     return createDefaultPersistedState();
@@ -308,24 +237,23 @@ function savePersistedGearPlan(state: PersistedGearPlanState): void {
   }
 }
 
-function generateNextInstanceId(targets: readonly EditableWeaponTarget[]): string {
-  const existing = new Set(targets.map((t) => t.instanceId));
-  let n = targets.length + 1;
-  while (existing.has(`target-${n}`)) {
+function generateNextFreeGearId(items: readonly FreeGearItem[]): string {
+  const existing = new Set(items.map((item) => item.id));
+  let n = items.length + 1;
+  while (existing.has(`free-${n}`)) {
     n++;
   }
-  return `target-${n}`;
+  return `free-${n}`;
 }
 
 type SharedBootstrapResult =
   | {
-      kind: 'optimal';
-      targets: EditableWeaponTarget[];
-      mainCostMode: MainCostMode;
-    }
-  | {
       kind: 'custom_slot';
       customSlotBuild: CustomSlotBuildTarget;
+    }
+  | {
+      kind: 'free_gears';
+      freeGears: FreeGearItem[];
     };
 
 function readInitialPlanFromUrl(): {
@@ -337,6 +265,22 @@ function readInitialPlanFromUrl(): {
       return { sharedPlan: null, invalidNotice: null };
     }
     const params = new URLSearchParams(window.location.search);
+
+    if (params.has(FREE_GEARS_SHARE_QUERY_PARAM)) {
+      const raw = params.get(FREE_GEARS_SHARE_QUERY_PARAM) ?? '';
+      const decoded = decodeFreeGearsPlanFromQuery(raw);
+      if (!decoded) {
+        return {
+          sharedPlan: null,
+          invalidNotice:
+            '共有URLを読み込めなかったため、保存済みの構成を表示しています',
+        };
+      }
+      return {
+        sharedPlan: { kind: 'free_gears', freeGears: decoded },
+        invalidNotice: null,
+      };
+    }
 
     if (params.has(CUSTOM_SLOT_SHARE_QUERY_PARAM)) {
       const raw = params.get(CUSTOM_SLOT_SHARE_QUERY_PARAM) ?? '';
@@ -354,23 +298,11 @@ function readInitialPlanFromUrl(): {
       };
     }
 
-    if (params.has(SHARE_QUERY_PARAM)) {
-      const raw = params.get(SHARE_QUERY_PARAM) ?? '';
-      const decoded = decodePlanFromQuery(raw);
-      if (!decoded) {
-        return {
-          sharedPlan: null,
-          invalidNotice:
-            '共有URLを読み込めなかったため、保存済みの構成を表示しています',
-        };
-      }
+    if (params.has(LEGACY_SHARE_QUERY_PARAM)) {
       return {
-        sharedPlan: {
-          kind: 'optimal',
-          targets: decoded.targets,
-          mainCostMode: decoded.mainCostMode,
-        },
-        invalidNotice: null,
+        sharedPlan: null,
+        invalidNotice:
+          '旧「おまかせ最安」形式の共有URLは終了しました。現在のモードをご利用ください',
       };
     }
 
@@ -388,11 +320,13 @@ function clearPlanQueryFromUrl(): void {
   try {
     if (typeof window === 'undefined' || !window.history?.replaceState) return;
     const url = new URL(window.location.href);
-    const hasPlan = url.searchParams.has(SHARE_QUERY_PARAM);
+    const hasLegacy = url.searchParams.has(LEGACY_SHARE_QUERY_PARAM);
     const hasSplan = url.searchParams.has(CUSTOM_SLOT_SHARE_QUERY_PARAM);
-    if (!hasPlan && !hasSplan) return;
-    url.searchParams.delete(SHARE_QUERY_PARAM);
+    const hasFplan = url.searchParams.has(FREE_GEARS_SHARE_QUERY_PARAM);
+    if (!hasLegacy && !hasSplan && !hasFplan) return;
+    url.searchParams.delete(LEGACY_SHARE_QUERY_PARAM);
     url.searchParams.delete(CUSTOM_SLOT_SHARE_QUERY_PARAM);
+    url.searchParams.delete(FREE_GEARS_SHARE_QUERY_PARAM);
     window.history.replaceState(null, '', url.toString());
   } catch {
     // 無視して続行
@@ -403,13 +337,12 @@ export function useGearPlanState() {
   const initialBootstrap = useMemo(() => {
     const persisted = loadPersistedGearPlan();
     const { sharedPlan, invalidNotice } = readInitialPlanFromUrl();
-    if (sharedPlan?.kind === 'optimal') {
+    if (sharedPlan?.kind === 'free_gears') {
       return {
         initialState: {
           ...persisted,
-          buildMode: 'optimal' as BuildMode,
-          targets: sharedPlan.targets,
-          mainCostMode: sharedPlan.mainCostMode,
+          buildMode: 'free_gears' as BuildMode,
+          freeGears: sharedPlan.freeGears,
         },
         isViewingSharedPlan: true,
         invalidNotice: null,
@@ -451,59 +384,7 @@ export function useGearPlanState() {
     savePersistedGearPlan(state);
   }, [state, isViewingSharedPlan]);
 
-  const incompleteTargets: IncompleteTargetInfo[] = useMemo(() => {
-    const list: IncompleteTargetInfo[] = [];
-    for (const target of state.targets) {
-      const subTotal = getSubTotal(target.subCounts);
-      if (subTotal !== 9) {
-        const diff = 9 - subTotal;
-        const message =
-          diff > 0
-            ? `「${target.label}」のサブ枠をあと${diff}枠選んでください（現在 ${subTotal}/9）`
-            : `「${target.label}」のサブ枠を${Math.abs(diff)}枠減らしてください（現在 ${subTotal}/9）`;
-        list.push({
-          instanceId: target.instanceId,
-          label: target.label,
-          subTotal,
-          diff,
-          message,
-        });
-      }
-    }
-    return list;
-  }, [state.targets]);
-
-  const { optimizationResult, solverError } = useMemo<{
-    optimizationResult: OptimizationResult | null;
-    solverError: string | null;
-  }>(() => {
-    if (incompleteTargets.length > 0) {
-      return { optimizationResult: null, solverError: null };
-    }
-    try {
-      const solverTargets: WeaponTarget[] = state.targets.map((t) => ({
-        weaponId: t.instanceId,
-        nameJa: t.label,
-        main: t.main,
-        subCounts: t.subCounts,
-      }));
-      const result = optimizeGears({
-        targets: solverTargets,
-        options: {
-          mainCostMode: state.mainCostMode,
-          inventory: state.inventory,
-          allowSharing: true,
-        },
-      });
-      return { optimizationResult: result, solverError: null };
-    } catch (err) {
-      return {
-        optimizationResult: null,
-        solverError: err instanceof Error ? err.message : '最適化計算でエラーが発生しました',
-      };
-    }
-  }, [incompleteTargets.length, state.targets, state.mainCostMode, state.inventory]);
-
+  // ===== ブキ構成をつくる（custom_slot）評価 =====
   const customSlotEvaluation: CustomSlotBuildEvaluation | null = useMemo(
     () => evaluateCustomSlotBuild(state.customSlotBuild, state.inventory),
     [state.customSlotBuild, state.inventory],
@@ -527,128 +408,50 @@ export function useGearPlanState() {
     [state.customSlotBuild, customSlotEvaluation],
   );
 
+  // ===== ギアを自由につくる（free_gears）評価 =====
+  const freeGearsEvaluation: FreeGearsEvaluation | null = useMemo(
+    () => evaluateFreeGears(state.freeGears, state.inventory),
+    [state.freeGears, state.inventory],
+  );
+
+  const freeGearsMissingSummary: FreeGearsMissingSummary = useMemo(
+    () => getMissingFreeGearsSummary(state.freeGears),
+    [state.freeGears],
+  );
+
+  const freeGearsPhysicalPlans: PhysicalGearPlan[] = useMemo(
+    () => freeGearsToPhysicalPlans(state.freeGears, freeGearsEvaluation),
+    [state.freeGears, freeGearsEvaluation],
+  );
+
   const targetLabelMap = useMemo(() => {
     const map = new Map<string, string>();
-    for (const t of state.targets) {
-      map.set(t.instanceId, t.label);
-    }
     map.set('custom-slot', state.customSlotBuild.label || 'カスタム構成');
+    state.freeGears.forEach((item, idx) => {
+      map.set(item.id, getFreeGearDisplayName(item, idx));
+    });
     return map;
-  }, [state.targets, state.customSlotBuild.label]);
+  }, [state.customSlotBuild.label, state.freeGears]);
 
   const setBuildMode = useCallback((buildMode: BuildMode) => {
     setState((prev) => ({ ...prev, buildMode }));
   }, []);
 
-  // ===== おまかせ最安・兼用モード用アクション =====
-  const addWeaponFromPreset = useCallback((presetId: string) => {
-    setState((prev) => {
-      if (prev.targets.length >= 3) return prev;
-      const instanceId = generateNextInstanceId(prev.targets);
-      const nextTarget = createTargetFromPreset(
-        presetId,
-        instanceId,
-        prev.targets.map((t) => t.label),
-      );
-      return {
-        ...prev,
-        targets: [...prev.targets, nextTarget],
-      };
-    });
-  }, []);
-
-  const replaceWeaponPreset = useCallback((instanceId: string, presetId: string) => {
-    setState((prev) => {
-      const otherLabels = prev.targets
-        .filter((t) => t.instanceId !== instanceId)
-        .map((t) => t.label);
-      const replaced = createTargetFromPreset(presetId, instanceId, otherLabels);
-      return {
-        ...prev,
-        targets: prev.targets.map((t) => (t.instanceId === instanceId ? replaced : t)),
-      };
-    });
-  }, []);
-
-  const removeWeapon = useCallback((instanceId: string) => {
-    setState((prev) => {
-      if (prev.targets.length <= 1) return prev;
-      return {
-        ...prev,
-        targets: prev.targets.filter((t) => t.instanceId !== instanceId),
-      };
-    });
-  }, []);
-
-  const setTargetMain = useCallback(
-    (instanceId: string, slot: GearSlot, abilityId: AbilityId) => {
-      setState((prev) => ({
-        ...prev,
-        targets: prev.targets.map((t) =>
-          t.instanceId === instanceId
-            ? { ...t, main: { ...t.main, [slot]: abilityId } }
-            : t,
-        ),
-      }));
-    },
-    [],
-  );
-
-  const addTargetSub = useCallback(
-    (instanceId: string, abilityId: NormalAbilityId) => {
-      setState((prev) => ({
-        ...prev,
-        targets: prev.targets.map((t) => {
-          if (t.instanceId !== instanceId) return t;
-          if (getSubTotal(t.subCounts) >= 9) return t;
-          const current = t.subCounts[abilityId] ?? 0;
-          return {
-            ...t,
-            subCounts: {
-              ...t.subCounts,
-              [abilityId]: current + 1,
-            },
-          };
-        }),
-      }));
-    },
-    [],
-  );
-
-  const removeTargetSub = useCallback(
-    (instanceId: string, abilityId: NormalAbilityId) => {
-      setState((prev) => ({
-        ...prev,
-        targets: prev.targets.map((t) => {
-          if (t.instanceId !== instanceId) return t;
-          const current = t.subCounts[abilityId] ?? 0;
-          if (current <= 0) return t;
-          const nextCounts = { ...t.subCounts };
-          if (current === 1) {
-            delete nextCounts[abilityId];
-          } else {
-            nextCounts[abilityId] = current - 1;
-          }
-          return {
-            ...t,
-            subCounts: nextCounts,
-          };
-        }),
-      }));
-    },
-    [],
-  );
-
-  const setMainCostMode = useCallback((mainCostMode: MainCostMode) => {
-    setState((prev) => ({ ...prev, mainCostMode }));
-  }, []);
-
-  // ===== 部位ごとに作るモード用アクション =====
+  // ===== ブキ構成をつくる（custom_slot）アクション =====
   const loadCustomSlotFromPreset = useCallback((presetId: string) => {
     setSubOptimizationSnapshot(null);
     setState((prev) => ({
       ...prev,
       customSlotBuild: createCustomSlotBuildFromPreset(presetId),
+    }));
+  }, []);
+
+  const loadCustomSlotDemoSample = useCallback(() => {
+    setSubOptimizationSnapshot(null);
+    setState((prev) => ({
+      ...prev,
+      buildMode: 'custom_slot',
+      customSlotBuild: createDefaultCustomSlotBuild(),
     }));
   }, []);
 
@@ -729,7 +532,6 @@ export function useGearPlanState() {
             ? { abilityId: null, owned: false }
             : {
                 abilityId,
-                // 同じパワーなら所持状態を維持し、変わった枠／空枠からの新規セットは未所持にリセット
                 owned: prevEntry.abilityId === abilityId ? prevEntry.owned : false,
               };
         return {
@@ -868,6 +670,239 @@ export function useGearPlanState() {
     setSubOptimizationSnapshot(null);
   }, [subOptimizationSnapshot]);
 
+  // ===== ギアを自由につくる（free_gears）アクション =====
+  const addFreeGear = useCallback(
+    (slot: GearSlot): string | null => {
+      if (state.freeGears.length >= MAX_FREE_GEARS) return null;
+      const newId = generateNextFreeGearId(state.freeGears);
+      const newItem: FreeGearItem = {
+        id: newId,
+        slot,
+        label: '',
+        main: null,
+        mainOwned: false,
+        subs: [
+          { abilityId: null, owned: false },
+          { abilityId: null, owned: false },
+          { abilityId: null, owned: false },
+        ],
+        created: false,
+      };
+      setState((prev) => {
+        if (prev.freeGears.length >= MAX_FREE_GEARS) return prev;
+        return {
+          ...prev,
+          freeGears: [...prev.freeGears, newItem],
+        };
+      });
+      return newId;
+    },
+    [state.freeGears],
+  );
+
+  const duplicateFreeGear = useCallback(
+    (id: string): string | null => {
+      if (state.freeGears.length >= MAX_FREE_GEARS) return null;
+      const source = state.freeGears.find((item) => item.id === id);
+      if (!source) return null;
+      const newId = generateNextFreeGearId(state.freeGears);
+      const copiedLabel = source.label.trim()
+        ? `${source.label.trim().slice(0, 34)} コピー`
+        : '';
+      const duplicated: FreeGearItem = {
+        id: newId,
+        slot: source.slot,
+        label: copiedLabel,
+        main: source.main,
+        mainOwned: source.mainOwned,
+        subs: [
+          { ...source.subs[0] },
+          { ...source.subs[1] },
+          { ...source.subs[2] },
+        ],
+        created: false,
+      };
+      setState((prev) => {
+        if (prev.freeGears.length >= MAX_FREE_GEARS) return prev;
+        const idx = prev.freeGears.findIndex((item) => item.id === id);
+        if (idx === -1) return prev;
+        const next = [...prev.freeGears];
+        next.splice(idx + 1, 0, duplicated);
+        return { ...prev, freeGears: next };
+      });
+      return newId;
+    },
+    [state.freeGears],
+  );
+
+  const removeFreeGear = useCallback((id: string) => {
+    setState((prev) => ({
+      ...prev,
+      freeGears: prev.freeGears.filter((item) => item.id !== id),
+    }));
+  }, []);
+
+  const setFreeGearSlot = useCallback((id: string, slot: GearSlot) => {
+    setState((prev) => ({
+      ...prev,
+      freeGears: prev.freeGears.map((item) => {
+        if (item.id !== id) return item;
+        if (item.slot === slot) return item;
+        let nextMain = item.main;
+        let nextMainOwned = item.mainOwned;
+        if (nextMain !== null) {
+          const master = ABILITY_MAP[nextMain];
+          if (master && master.allowedSlot !== 'any' && master.allowedSlot !== slot) {
+            nextMain = null;
+            nextMainOwned = false;
+          }
+        }
+        return {
+          ...item,
+          slot,
+          main: nextMain,
+          mainOwned: nextMainOwned,
+        };
+      }),
+    }));
+  }, []);
+
+  const setFreeGearLabel = useCallback((id: string, label: string) => {
+    setState((prev) => ({
+      ...prev,
+      freeGears: prev.freeGears.map((item) =>
+        item.id === id ? { ...item, label: label.slice(0, 40) } : item,
+      ),
+    }));
+  }, []);
+
+  const setFreeGearMain = useCallback(
+    (id: string, abilityId: AbilityId | null) => {
+      setState((prev) => ({
+        ...prev,
+        freeGears: prev.freeGears.map((item) => {
+          if (item.id !== id) return item;
+          const nextMainOwned =
+            abilityId === null
+              ? false
+              : item.main === abilityId
+                ? item.mainOwned
+                : true;
+          return {
+            ...item,
+            main: abilityId,
+            mainOwned: nextMainOwned,
+          };
+        }),
+      }));
+    },
+    [],
+  );
+
+  const toggleFreeGearMainOwned = useCallback((id: string) => {
+    setState((prev) => ({
+      ...prev,
+      freeGears: prev.freeGears.map((item) => {
+        if (item.id !== id || item.main === null) return item;
+        return { ...item, mainOwned: !item.mainOwned };
+      }),
+    }));
+  }, []);
+
+  const setFreeGearSub = useCallback(
+    (id: string, subIndex: 0 | 1 | 2, abilityId: NormalAbilityId | null) => {
+      setState((prev) => ({
+        ...prev,
+        freeGears: prev.freeGears.map((item) => {
+          if (item.id !== id) return item;
+          const nextSubs: FreeGearItem['subs'] = [
+            { ...item.subs[0] },
+            { ...item.subs[1] },
+            { ...item.subs[2] },
+          ];
+          const prevEntry = nextSubs[subIndex];
+          nextSubs[subIndex] =
+            abilityId === null
+              ? { abilityId: null, owned: false }
+              : {
+                  abilityId,
+                  owned: prevEntry.abilityId === abilityId ? prevEntry.owned : false,
+                };
+          return { ...item, subs: nextSubs };
+        }),
+      }));
+    },
+    [],
+  );
+
+  const toggleFreeGearSubOwned = useCallback(
+    (id: string, subIndex: 0 | 1 | 2) => {
+      setState((prev) => ({
+        ...prev,
+        freeGears: prev.freeGears.map((item) => {
+          if (item.id !== id || item.subs[subIndex].abilityId === null) return item;
+          const nextSubs: FreeGearItem['subs'] = [
+            { ...item.subs[0] },
+            { ...item.subs[1] },
+            { ...item.subs[2] },
+          ];
+          nextSubs[subIndex] = {
+            ...nextSubs[subIndex],
+            owned: !nextSubs[subIndex].owned,
+          };
+          return { ...item, subs: nextSubs };
+        }),
+      }));
+    },
+    [],
+  );
+
+  const applyFreeGearMain13 = useCallback((id: string) => {
+    setState((prev) => ({
+      ...prev,
+      freeGears: prev.freeGears.map((item) => {
+        if (item.id !== id || item.main === null) return item;
+        const master = ABILITY_MAP[item.main];
+        if (!master || master.category !== 'normal') return item;
+        const targetSubId = master.id as NormalAbilityId;
+        const nextSubs = item.subs.map((entry) => ({
+          abilityId: targetSubId,
+          owned: entry.abilityId === targetSubId ? entry.owned : false,
+        })) as FreeGearItem['subs'];
+        return { ...item, subs: nextSubs };
+      }),
+    }));
+  }, []);
+
+  const clearFreeGear = useCallback((id: string) => {
+    setState((prev) => ({
+      ...prev,
+      freeGears: prev.freeGears.map((item) =>
+        item.id === id
+          ? {
+              ...item,
+              main: null,
+              mainOwned: false,
+              subs: [
+                { abilityId: null, owned: false },
+                { abilityId: null, owned: false },
+                { abilityId: null, owned: false },
+              ],
+            }
+          : item,
+      ),
+    }));
+  }, []);
+
+  const toggleFreeGearCreated = useCallback((id: string) => {
+    setState((prev) => ({
+      ...prev,
+      freeGears: prev.freeGears.map((item) =>
+        item.id === id ? { ...item, created: !item.created } : item,
+      ),
+    }));
+  }, []);
+
   // ===== 共通アクション =====
   const applyVer12Inventory = useCallback(() => {
     setState((prev) => ({
@@ -908,29 +943,6 @@ export function useGearPlanState() {
     [],
   );
 
-  const toggleGearChecked = useCallback((signature: string) => {
-    setState((prev) => {
-      const exists = prev.checkedGearSignatures.includes(signature);
-      return {
-        ...prev,
-        checkedGearSignatures: exists
-          ? prev.checkedGearSignatures.filter((s) => s !== signature)
-          : [...prev.checkedGearSignatures, signature],
-      };
-    });
-  }, []);
-
-  const loadTwoWeaponSample = useCallback(() => {
-    setState((prev) => ({
-      ...prev,
-      buildMode: 'optimal',
-      targets: [
-        createTargetFromPreset('splattershot', 'target-1'),
-        createTargetFromPreset('52_gal', 'target-2', ['スプラシューター']),
-      ],
-    }));
-  }, []);
-
   const saveSharedPlanToLocal = useCallback(() => {
     setIsViewingSharedPlan(false);
     setSharedUrlNotice(null);
@@ -956,24 +968,18 @@ export function useGearPlanState() {
     state,
     isViewingSharedPlan,
     sharedUrlNotice,
-    incompleteTargets,
-    optimizationResult,
-    solverError,
     customSlotEvaluation,
     customSlotMissingSummary,
     customSlotSubOptimization,
     subOptimizationSnapshot,
     customSlotPhysicalPlans,
+    freeGearsEvaluation,
+    freeGearsMissingSummary,
+    freeGearsPhysicalPlans,
     targetLabelMap,
     setBuildMode,
-    addWeaponFromPreset,
-    replaceWeaponPreset,
-    removeWeapon,
-    setTargetMain,
-    addTargetSub,
-    removeTargetSub,
-    setMainCostMode,
     loadCustomSlotFromPreset,
+    loadCustomSlotDemoSample,
     setCustomSlotLabel,
     setCustomSlotMain,
     toggleCustomSlotMainOwned,
@@ -983,11 +989,21 @@ export function useGearPlanState() {
     applySameAsMain13,
     applyOptimizedCustomSlotSubs,
     revertOptimizedCustomSlotSubs,
+    addFreeGear,
+    duplicateFreeGear,
+    removeFreeGear,
+    setFreeGearSlot,
+    setFreeGearLabel,
+    setFreeGearMain,
+    toggleFreeGearMainOwned,
+    setFreeGearSub,
+    toggleFreeGearSubOwned,
+    applyFreeGearMain13,
+    clearFreeGear,
+    toggleFreeGearCreated,
     applyVer12Inventory,
     resetInventory,
     setInventoryCount,
-    toggleGearChecked,
-    loadTwoWeaponSample,
     saveSharedPlanToLocal,
     discardSharedPlan,
     dismissSharedUrlNotice,
