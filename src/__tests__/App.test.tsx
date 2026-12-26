@@ -558,4 +558,62 @@ describe('イカギア最安ナビ UI統合テスト', () => {
     fireEvent.click(screen.getByRole('button', { name: '② 設計図を見る →' }));
     expect(screen.getByText('部位ごと設計（差分計算）')).toBeInTheDocument();
   });
+
+  it('17. 部位ごとモードの3ギアプレビューで「サブを最安配置に並び替え」＆「元に戻す」往復・タブ跨ぎ維持・手動編集での自動解除・未完時非表示が機能すること', () => {
+    render(<App />);
+
+    // 部位ごとに作るへ切替（デフォルト構成：頭30 + 服60 + 足60 = 150個 → 最安90個・-60個）
+    fireEvent.click(screen.getByRole('tab', { name: /部位ごとに作る/ }));
+
+    const optimizeBtn = screen.getByRole('button', {
+      name: 'サブを最安配置に並び替え（-60個）',
+    });
+    expect(optimizeBtn).toBeInTheDocument();
+    expect(screen.getByText('150個')).toBeInTheDocument();
+
+    // 並び替え実行 → 150個 → 90個に減少し、「最安配置を適用中（-60個）」と「元に戻す」へ切替
+    fireEvent.click(optimizeBtn);
+    expect(screen.getByText('90個')).toBeInTheDocument();
+    expect(screen.getByText('最安配置を適用中（-60個）')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '元に戻す' })).toBeInTheDocument();
+
+    // タブ2「設計図」へ移動して戻っても「元に戻す」状態が維持されること
+    fireEvent.click(screen.getByRole('button', { name: '② 設計図を見る →' }));
+    expect(screen.getByText('部位ごと設計（差分計算）')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: '① つくる' }));
+    expect(screen.getByText('最安配置を適用中（-60個）')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '元に戻す' })).toBeInTheDocument();
+
+    // 「元に戻す」押下で 150個へ復元し、再び並び替えボタンが出ること（往復確認）
+    fireEvent.click(screen.getByRole('button', { name: '元に戻す' }));
+    expect(screen.getByText('150個')).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: 'サブを最安配置に並び替え（-60個）' }),
+    ).toBeInTheDocument();
+
+    // 再度並び替えたあと、手動で1枠の「所持済」を切り替えると「元に戻す」が自動解除されること
+    fireEvent.click(
+      screen.getByRole('button', { name: 'サブを最安配置に並び替え（-60個）' }),
+    );
+    expect(screen.getByRole('button', { name: '元に戻す' })).toBeInTheDocument();
+
+    fireEvent.click(
+      screen.getByRole('button', {
+        name: /アタマのサブ1枠目（.*）を所持済みにする/,
+      }),
+    );
+    expect(
+      screen.queryByRole('button', { name: '元に戻す' }),
+    ).not.toBeInTheDocument();
+    expect(screen.getByText('すでにサブ最安配置です')).toBeInTheDocument();
+
+    // 1部位クリアして未設定枠がある間は並び替えボタンが非表示になり、案内テキストが出ること
+    fireEvent.click(screen.getByRole('button', { name: 'この部位をクリア' }));
+    expect(
+      screen.queryByRole('button', { name: /並び替え/ }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.getByText('全12枠を設定すると、サブの最安並び替えが使えます'),
+    ).toBeInTheDocument();
+  });
 });

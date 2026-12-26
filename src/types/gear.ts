@@ -274,6 +274,18 @@ export interface CustomSlotMissingSummary {
   missingSlots: GearSlot[];
 }
 
+/** 「部位ごとに作る」モードの所持済固定・未所持サブ最安再配置結果 */
+export interface CustomSlotSubOptimizationResult {
+  optimizedTarget: CompleteCustomSlotBuildTarget;
+  currentSubCostSum: number;
+  optimizedSubCostSum: number;
+  savedChunks: number;
+  currentShortageSum: number;
+  optimizedShortageSum: number;
+  savedShortage: number;
+  canOptimize: boolean;
+}
+
 /** 1部位内の1通常ギアパワーに対する追加かけら内訳 */
 export interface CustomSubAbilityStepDetail {
   abilityId: NormalAbilityId;

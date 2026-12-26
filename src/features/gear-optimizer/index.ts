@@ -30,6 +30,7 @@ export {
   getMissingCustomSlotSummary,
   isCustomSlotBuildComplete,
   isCustomSlotComplete,
+  optimizeCustomSlotSubs,
 } from './customSlotCost';
 export { presetToWeaponTarget, validateOptimizeInput } from './validation';
 
@@ -47,6 +48,7 @@ export type {
   CustomSlotEvaluation,
   CustomSlotMissingSummary,
   CustomSlotSubEntry,
+  CustomSlotSubOptimizationResult,
   CustomSubAbilityStepDetail,
   MainCostMode,
   OptimizationResult,

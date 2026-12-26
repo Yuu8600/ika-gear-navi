@@ -3,11 +3,13 @@ import type {
   AbilityId,
   BuildMode,
   CustomSlotBuildTarget,
+  CustomSlotSubOptimizationResult,
   GearSlot,
   MainCostMode,
   NormalAbilityId,
 } from '../../../types/gear';
 import type {
+  CustomSlotSubOptimizationSnapshot,
   EditableWeaponTarget,
   IncompleteTargetInfo,
 } from '../useGearPlanState';
@@ -21,6 +23,8 @@ interface BuildTabProps {
   incompleteTargets: readonly IncompleteTargetInfo[];
   customSlotBuild: CustomSlotBuildTarget;
   selectedCustomSlot: GearSlot;
+  customSlotSubOptimization: CustomSlotSubOptimizationResult | null;
+  subOptimizationSnapshot: CustomSlotSubOptimizationSnapshot | null;
   showIntroGuide: boolean;
   isCustomized: boolean;
   onChangeBuildMode: (mode: BuildMode) => void;
@@ -48,6 +52,8 @@ interface BuildTabProps {
   ) => void;
   onToggleCustomSlotSubOwned: (slot: GearSlot, subIndex: 0 | 1 | 2) => void;
   onClearCustomSlot: (slot: GearSlot) => void;
+  onApplyOptimizedCustomSlotSubs: () => void;
+  onRevertOptimizedCustomSlotSubs: () => void;
 }
 
 export function BuildTab({
@@ -57,6 +63,8 @@ export function BuildTab({
   incompleteTargets,
   customSlotBuild,
   selectedCustomSlot,
+  customSlotSubOptimization,
+  subOptimizationSnapshot,
   showIntroGuide,
   isCustomized,
   onChangeBuildMode,
@@ -78,6 +86,8 @@ export function BuildTab({
   onSetCustomSlotSub,
   onToggleCustomSlotSubOwned,
   onClearCustomSlot,
+  onApplyOptimizedCustomSlotSubs,
+  onRevertOptimizedCustomSlotSubs,
 }: BuildTabProps) {
   const incompleteMap = new Map(
     incompleteTargets.map((info) => [info.instanceId, info]),
@@ -148,6 +158,8 @@ export function BuildTab({
         <CustomSlotBuildSection
           build={customSlotBuild}
           selectedSlot={selectedCustomSlot}
+          subOptimization={customSlotSubOptimization}
+          subOptimizationSnapshot={subOptimizationSnapshot}
           onSelectSlot={onSelectCustomSlot}
           onOpenPresetPicker={onOpenCustomSlotPresetPicker}
           onChangeLabel={onChangeCustomSlotLabel}
@@ -157,6 +169,8 @@ export function BuildTab({
           onSetSub={onSetCustomSlotSub}
           onToggleSubOwned={onToggleCustomSlotSubOwned}
           onClearSlot={onClearCustomSlot}
+          onApplyOptimizedSubs={onApplyOptimizedCustomSlotSubs}
+          onRevertOptimizedSubs={onRevertOptimizedCustomSlotSubs}
         />
       ) : (
         <>

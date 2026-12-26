@@ -9,6 +9,7 @@ import type {
   CustomSlotBuildTarget,
   CustomSlotEvaluation,
   CustomSlotMissingSummary,
+  CustomSlotSubOptimizationResult,
   CustomSubAbilityStepDetail,
   GearSlot,
   NormalAbilityId,
@@ -444,5 +445,293 @@ export function createDefaultCustomSlotBuild(): CompleteCustomSlotBuildTarget {
         ],
       },
     },
+  };
+}
+
+function cloneCompleteTarget(
+  target: CompleteCustomSlotBuildTarget,
+): CompleteCustomSlotBuildTarget {
+  const cloneSlot = (slot: GearSlot): CompleteCustomGearSlotPlan => ({
+    main: target.slots[slot].main,
+    mainOwned: target.slots[slot].mainOwned,
+    subs: [
+      { ...target.slots[slot].subs[0] },
+      { ...target.slots[slot].subs[1] },
+      { ...target.slots[slot].subs[2] },
+    ],
+  });
+  return {
+    label: target.label,
+    ...(target.presetId !== undefined ? { presetId: target.presetId } : {}),
+    slots: {
+      head: cloneSlot('head'),
+      clothing: cloneSlot('clothing'),
+      shoes: cloneSlot('shoes'),
+    },
+  };
+}
+
+/**
+ * メイン枠および owned=true のサブ枠を完全固定し、未所持サブ（owned=false）だけの
+ * 配置をバックトラッキング厳密探索で最適化する純粋関数
+ *
+ * 評価優先順位:
+ * 1. 3部位合計の追加必要サブかけら数（最小）
+ * 2. 手持ちかけら（inventory）を考慮した全体の不足かけら合計（最小）
+ * 3. 元の部位に留まる未所持サブの個数（最大）
+ */
+export function optimizeCustomSlotSubs(
+  target: CompleteCustomSlotBuildTarget,
+  inventory?: ChunkInventory,
+): CustomSlotSubOptimizationResult {
+  const currentEval = evaluateCustomSlotBuild(target, inventory);
+  const currentSubCostSum = currentEval ? currentEval.remainingSubChunksSum : 0;
+  const currentShortageSum = currentEval ? currentEval.totalShortageSum : 0;
+
+  // 各部位の未所持枠容量・所持済みカウント・元の未所持カウントを集計
+  const capacity: [number, number, number] = [0, 0, 0];
+  const ownedCounts: [
+    Record<NormalAbilityId, number>,
+    Record<NormalAbilityId, number>,
+    Record<NormalAbilityId, number>,
+  ] = [createEmptyChunkMap(), createEmptyChunkMap(), createEmptyChunkMap()];
+  const origUnownedCounts: [
+    Record<NormalAbilityId, number>,
+    Record<NormalAbilityId, number>,
+    Record<NormalAbilityId, number>,
+  ] = [createEmptyChunkMap(), createEmptyChunkMap(), createEmptyChunkMap()];
+  const totalUnowned = createEmptyChunkMap();
+
+  // 未所持メイン分のかけら必要数（探索中不変）
+  const baseMainNeeded = createEmptyChunkMap();
+
+  for (let s = 0; s < 3; s++) {
+    const slot = SLOTS[s];
+    const plan = target.slots[slot];
+    if (!plan.mainOwned) {
+      const mainBreakdown = getMainChunkBreakdown(plan.main, 'rewrite_all');
+      for (const [id, cost] of Object.entries(mainBreakdown) as [
+        NormalAbilityId,
+        number,
+      ][]) {
+        baseMainNeeded[id] += cost;
+      }
+    }
+    for (const entry of plan.subs) {
+      if (entry.owned) {
+        ownedCounts[s][entry.abilityId]++;
+      } else {
+        capacity[s]++;
+        origUnownedCounts[s][entry.abilityId]++;
+        totalUnowned[entry.abilityId]++;
+      }
+    }
+  }
+
+  const activeAbilities = NORMAL_ABILITY_IDS.filter((id) => totalUnowned[id] > 0);
+  const totalUnownedCount = capacity[0] + capacity[1] + capacity[2];
+
+  // 全サブ所持済みの場合は即座に不変結果を返す
+  if (totalUnownedCount === 0 || activeAbilities.length === 0) {
+    return {
+      optimizedTarget: cloneCompleteTarget(target),
+      currentSubCostSum,
+      optimizedSubCostSum: currentSubCostSum,
+      savedChunks: 0,
+      currentShortageSum,
+      optimizedShortageSum: currentShortageSum,
+      savedShortage: 0,
+      canOptimize: false,
+    };
+  }
+
+  // 在庫マップを非負整数で正規化
+  const invMap = createEmptyChunkMap();
+  if (inventory) {
+    for (const id of NORMAL_ABILITY_IDS) {
+      const raw = inventory[id];
+      if (typeof raw === 'number' && Number.isFinite(raw) && raw > 0) {
+        invMap[id] = Math.floor(raw);
+      }
+    }
+  }
+
+  // 未所持サブに含まれない能力のメイン不足分（探索中定数）
+  const activeSet = new Set<NormalAbilityId>(activeAbilities);
+  let fixedShortageBase = 0;
+  for (const id of NORMAL_ABILITY_IDS) {
+    if (!activeSet.has(id)) {
+      fixedShortageBase += Math.max(0, baseMainNeeded[id] - invMap[id]);
+    }
+  }
+
+  // 初期ベスト解を「現在の配置」に設定（第1優先での枝刈り基準にもなる）
+  let bestSubCostSum = currentSubCostSum;
+  let bestShortageSum = currentShortageSum;
+  let bestStayCount = totalUnownedCount;
+  let bestAssignment: [number, number, number][] = activeAbilities.map((id) => [
+    origUnownedCounts[0][id],
+    origUnownedCounts[1][id],
+    origUnownedCounts[2][id],
+  ]);
+
+  const curAssignment: [number, number, number][] = activeAbilities.map(() => [0, 0, 0]);
+  const curAbilitySubCost: number[] = new Array(activeAbilities.length).fill(0);
+  const remCap: [number, number, number] = [capacity[0], capacity[1], capacity[2]];
+
+  const dfs = (idx: number, subCostAcc: number, stayAcc: number): void => {
+    if (idx === activeAbilities.length) {
+      // 全体の不足かけら合計を計算
+      let shortageSum = fixedShortageBase;
+      for (let i = 0; i < activeAbilities.length; i++) {
+        const id = activeAbilities[i];
+        const needed = baseMainNeeded[id] + curAbilitySubCost[i];
+        if (needed > invMap[id]) {
+          shortageSum += needed - invMap[id];
+        }
+      }
+
+      const isBetter =
+        subCostAcc < bestSubCostSum ||
+        (subCostAcc === bestSubCostSum &&
+          (shortageSum < bestShortageSum ||
+            (shortageSum === bestShortageSum && stayAcc > bestStayCount)));
+
+      if (isBetter) {
+        bestSubCostSum = subCostAcc;
+        bestShortageSum = shortageSum;
+        bestStayCount = stayAcc;
+        bestAssignment = curAssignment.map(([a, b, c]) => [a, b, c]);
+      }
+      return;
+    }
+
+    const id = activeAbilities[idx];
+    const cnt = totalUnowned[id];
+    const k0 = ownedCounts[0][id];
+    const k1 = ownedCounts[1][id];
+    const k2 = ownedCounts[2][id];
+    const o0 = origUnownedCounts[0][id];
+    const o1 = origUnownedCounts[1][id];
+    const o2 = origUnownedCounts[2][id];
+
+    const u0Min = Math.max(0, cnt - remCap[1] - remCap[2]);
+    const u0Max = Math.min(cnt, remCap[0]);
+
+    for (let u0 = u0Min; u0 <= u0Max; u0++) {
+      const c0 = u0 === 0 ? 0 : subCountToChunks(k0 + u0) - subCountToChunks(k0);
+      if (subCostAcc + c0 > bestSubCostSum) continue;
+
+      const remAfter0 = cnt - u0;
+      const u1Min = Math.max(0, remAfter0 - remCap[2]);
+      const u1Max = Math.min(remAfter0, remCap[1]);
+
+      for (let u1 = u1Min; u1 <= u1Max; u1++) {
+        const u2 = remAfter0 - u1;
+        const c1 = u1 === 0 ? 0 : subCountToChunks(k1 + u1) - subCountToChunks(k1);
+        const c2 = u2 === 0 ? 0 : subCountToChunks(k2 + u2) - subCountToChunks(k2);
+        const abilityCost = c0 + c1 + c2;
+        const nextSubCost = subCostAcc + abilityCost;
+        if (nextSubCost > bestSubCostSum) continue;
+
+        const nextStay =
+          stayAcc + Math.min(u0, o0) + Math.min(u1, o1) + Math.min(u2, o2);
+
+        remCap[0] -= u0;
+        remCap[1] -= u1;
+        remCap[2] -= u2;
+        curAssignment[idx][0] = u0;
+        curAssignment[idx][1] = u1;
+        curAssignment[idx][2] = u2;
+        curAbilitySubCost[idx] = abilityCost;
+
+        dfs(idx + 1, nextSubCost, nextStay);
+
+        remCap[0] += u0;
+        remCap[1] += u1;
+        remCap[2] += u2;
+      }
+    }
+  };
+
+  dfs(0, 0, 0);
+
+  const savedChunks = Math.max(0, currentSubCostSum - bestSubCostSum);
+  const savedShortage = Math.max(0, currentShortageSum - bestShortageSum);
+  const canOptimize = savedChunks > 0 || savedShortage > 0;
+
+  if (!canOptimize) {
+    return {
+      optimizedTarget: cloneCompleteTarget(target),
+      currentSubCostSum,
+      optimizedSubCostSum: currentSubCostSum,
+      savedChunks: 0,
+      currentShortageSum,
+      optimizedShortageSum: currentShortageSum,
+      savedShortage: 0,
+      canOptimize: false,
+    };
+  }
+
+  // 最適配置を自然なスロット位置へ書き戻す（owned=true固定、同部位に残る未所持は元インデックス優先）
+  const optimizedTarget = cloneCompleteTarget(target);
+
+  for (let s = 0; s < 3; s++) {
+    const slot = SLOTS[s];
+    const origSubs = target.slots[slot].subs;
+    const assigned = createEmptyChunkMap();
+    for (let i = 0; i < activeAbilities.length; i++) {
+      assigned[activeAbilities[i]] = bestAssignment[i][s];
+    }
+
+    const nextSubs: CompleteCustomGearSlotPlan['subs'] = [
+      { ...origSubs[0] },
+      { ...origSubs[1] },
+      { ...origSubs[2] },
+    ];
+    const unfilledIndices: (0 | 1 | 2)[] = [];
+
+    // 第1パス: 未所持スロットのうち、元のパワーが同部位に残る枠は元のインデックスを維持
+    for (const idx of [0, 1, 2] as const) {
+      if (origSubs[idx].owned) continue;
+      const origId = origSubs[idx].abilityId;
+      if (assigned[origId] > 0) {
+        nextSubs[idx] = { abilityId: origId, owned: false };
+        assigned[origId]--;
+      } else {
+        unfilledIndices.push(idx);
+      }
+    }
+
+    // 第2パス: 残りの割り当てを NORMAL_ABILITY_IDS 順で空きインデックスへ配置
+    const remainingPool: NormalAbilityId[] = [];
+    for (const id of NORMAL_ABILITY_IDS) {
+      for (let c = 0; c < assigned[id]; c++) {
+        remainingPool.push(id);
+      }
+    }
+    for (let p = 0; p < unfilledIndices.length; p++) {
+      nextSubs[unfilledIndices[p]] = {
+        abilityId: remainingPool[p],
+        owned: false,
+      };
+    }
+
+    optimizedTarget.slots[slot] = {
+      main: target.slots[slot].main,
+      mainOwned: target.slots[slot].mainOwned,
+      subs: nextSubs,
+    };
+  }
+
+  return {
+    optimizedTarget,
+    currentSubCostSum,
+    optimizedSubCostSum: bestSubCostSum,
+    savedChunks,
+    currentShortageSum,
+    optimizedShortageSum: bestShortageSum,
+    savedShortage,
+    canOptimize: true,
   };
 }

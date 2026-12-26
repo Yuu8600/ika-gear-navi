@@ -5,6 +5,7 @@ import type {
   AbilityId,
   CustomGearSlotPlan,
   CustomSlotBuildTarget,
+  CustomSlotSubOptimizationResult,
   GearSlot,
   NormalAbilityId,
 } from '../../../types/gear';
@@ -12,6 +13,7 @@ import {
   evaluateSingleCustomSlot,
   isCustomSlotComplete,
 } from '../customSlotCost';
+import type { CustomSlotSubOptimizationSnapshot } from '../useGearPlanState';
 
 const SLOT_LABELS: Record<GearSlot, string> = {
   head: 'アタマ',
@@ -75,6 +77,8 @@ function countSlotMissing(plan: CustomGearSlotPlan): number {
 interface CustomSlotBuildSectionProps {
   build: CustomSlotBuildTarget;
   selectedSlot: GearSlot;
+  subOptimization: CustomSlotSubOptimizationResult | null;
+  subOptimizationSnapshot: CustomSlotSubOptimizationSnapshot | null;
   onSelectSlot: (slot: GearSlot) => void;
   onOpenPresetPicker: () => void;
   onChangeLabel: (label: string) => void;
@@ -88,11 +92,15 @@ interface CustomSlotBuildSectionProps {
   onToggleSubOwned: (slot: GearSlot, subIndex: 0 | 1 | 2) => void;
   onApplySameAsMain13: (slot: GearSlot) => void;
   onClearSlot: (slot: GearSlot) => void;
+  onApplyOptimizedSubs: () => void;
+  onRevertOptimizedSubs: () => void;
 }
 
 export function CustomSlotBuildSection({
   build,
   selectedSlot,
+  subOptimization,
+  subOptimizationSnapshot,
   onSelectSlot,
   onOpenPresetPicker,
   onChangeLabel,
@@ -102,6 +110,8 @@ export function CustomSlotBuildSection({
   onToggleSubOwned,
   onApplySameAsMain13,
   onClearSlot,
+  onApplyOptimizedSubs,
+  onRevertOptimizedSubs,
 }: CustomSlotBuildSectionProps) {
   const currentPlan = build.slots[selectedSlot];
 
@@ -716,6 +726,66 @@ export function CustomSlotBuildSection({
               </button>
             );
           })}
+        </div>
+
+        {/* サブ最安配置への並び替え＆元に戻す（所持済固定） */}
+        <div className="mt-3 border-t border-slate-100 pt-3">
+          {subOptimization === null ? (
+            <p className="rounded-xl bg-slate-50 px-3 py-2 text-center text-[11px] font-semibold text-slate-500">
+              全12枠を設定すると、サブの最安並び替えが使えます
+            </p>
+          ) : subOptimizationSnapshot !== null ? (
+            <div className="space-y-2">
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-emerald-200 bg-emerald-50/80 px-3 py-2">
+                <span className="inline-flex items-center gap-1 text-xs font-extrabold text-emerald-900">
+                  <CheckIcon className="h-4 w-4 shrink-0 text-emerald-600" />
+                  <span>
+                    {subOptimizationSnapshot.savedChunks > 0
+                      ? `最安配置を適用中（-${subOptimizationSnapshot.savedChunks}個）`
+                      : `最安配置を適用中（不足 -${subOptimizationSnapshot.savedShortage}個）`}
+                  </span>
+                </span>
+                <button
+                  type="button"
+                  onClick={onRevertOptimizedSubs}
+                  className="inline-flex min-h-[44px] shrink-0 items-center justify-center rounded-xl border border-slate-300 bg-white px-3.5 text-xs font-extrabold text-slate-800 shadow-xs transition hover:bg-slate-50"
+                >
+                  元に戻す
+                </button>
+              </div>
+              <p className="text-[10px] leading-relaxed text-slate-500">
+                ※「所持済」の枠は固定して、未所持サブだけを並び替えます
+              </p>
+            </div>
+          ) : subOptimization.canOptimize ? (
+            <div className="space-y-1.5">
+              <button
+                type="button"
+                onClick={onApplyOptimizedSubs}
+                className="flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-cyan-600 to-fuchsia-600 px-3 py-2 text-xs font-extrabold text-white shadow-xs transition hover:from-cyan-700 hover:to-fuchsia-700"
+              >
+                <SwapIcon className="h-4 w-4 shrink-0" />
+                <span>
+                  {subOptimization.savedChunks > 0
+                    ? `サブを最安配置に並び替え（-${subOptimization.savedChunks}個）`
+                    : `不足が最小になる配置に並び替え（不足 -${subOptimization.savedShortage}個）`}
+                </span>
+              </button>
+              <p className="text-[10px] leading-relaxed text-slate-500">
+                ※「所持済」の枠は固定して、未所持サブだけを並び替えます
+              </p>
+            </div>
+          ) : (
+            <div className="space-y-1.5">
+              <div className="flex items-center justify-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50/70 px-3 py-2 text-xs font-extrabold text-emerald-800">
+                <CheckIcon className="h-4 w-4 shrink-0 text-emerald-600" />
+                <span>すでにサブ最安配置です</span>
+              </div>
+              <p className="text-[10px] leading-relaxed text-slate-500">
+                ※「所持済」の枠は固定して、未所持サブだけを並び替えます
+              </p>
+            </div>
+          )}
         </div>
       </section>
     </div>
