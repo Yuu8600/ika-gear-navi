@@ -45,24 +45,14 @@ jobs:
             test -f public/data/gesotown.json
           fi
 
-      - name: Verify sanitized gesotown.json has zero forbidden URLs or image patterns
-        run: |
-          if grep -iE "(http|nintendo|image|\.png|\.webp)" public/data/gesotown.json; then
-            echo "::error::Forbidden pattern detected in public/data/gesotown.json"
-            exit 1
-          fi
-
-      - name: Run tests
-        run: npm test
-
       - name: Setup Pages
         uses: actions/configure-pages@v5
 
-      - name: Build production bundle
+      - name: Run typecheck, tests, build, and clean audit
         env:
           # 通常はリポジトリ名から /<repo>/ を自動設定。カスタムドメイン配信時は Repository Variables に VITE_BASE_PATH="/" を設定
           VITE_BASE_PATH: ${{ vars.VITE_BASE_PATH != '' && vars.VITE_BASE_PATH || format('/{0}/', github.event.repository.name) }}
-        run: npm run build
+        run: npm run ci
 
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v3

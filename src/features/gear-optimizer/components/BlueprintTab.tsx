@@ -142,39 +142,74 @@ function PhysicalGearCard({
           </button>
         </div>
 
-        {/* メイン枠 */}
-        <div className="mt-3 rounded-xl bg-slate-50 p-2.5">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-2">
-              <span className="text-[11px] font-bold text-slate-500">メイン</span>
-              <AbilityBadge abilityId={gear.main} />
-            </div>
+        {/* メイン1枠（大タイル）＋ サブ3枠（コンパクトタイル横並び） */}
+        <div className="mt-3 rounded-xl border border-slate-200/80 bg-slate-50/80 p-3">
+          <div className="mb-2 flex flex-wrap items-center justify-between gap-1.5 text-[11px]">
+            <span className="font-bold text-slate-500">
+              メイン1枠 ＋ サブ3枠（最安分散配置）
+            </span>
             <div className="flex items-center gap-2">
               {gear.mainChunkCost > 0 ? (
-                <span className="text-xs font-bold text-slate-700">
-                  書換 {gear.mainChunkCost}個
+                <span className="font-bold text-slate-700">
+                  メイン書換 {gear.mainChunkCost}個
                 </span>
               ) : (
-                <span className="text-[11px] font-medium text-slate-500">
-                  ベース購入 (0個)
-                </span>
+                <span className="font-medium text-slate-500">メイン 0個</span>
               )}
-              {hasExclusiveRecipe && mainCostMode === 'shop_or_gesotown' ? (
-                <button
-                  type="button"
-                  onClick={() => setRecipeExpanded((v) => !v)}
-                  className="inline-flex min-h-[36px] items-center gap-0.5 rounded-lg border border-slate-200 bg-white px-2 text-[11px] font-semibold text-slate-600 hover:bg-slate-100"
-                >
-                  <span>レシピ</span>
-                  <ChevronDownIcon
-                    className={`h-3.5 w-3.5 transition-transform ${
-                      recipeExpanded ? 'rotate-180' : ''
-                    }`}
-                  />
-                </button>
-              ) : null}
+              <span className="font-extrabold text-cyan-700">
+                サブ計{gear.subChunkCost}個
+              </span>
             </div>
           </div>
+
+          <div className="flex items-center gap-2.5">
+            {/* メイン（大タイル） */}
+            <div className="flex shrink-0 flex-col items-center rounded-xl border border-slate-200 bg-white px-2.5 py-2 shadow-xs">
+              <span className="mb-1 text-[9px] font-extrabold tracking-wide text-slate-400">
+                MAIN
+              </span>
+              <AbilityBadge abilityId={gear.main} variant="tile" />
+            </div>
+
+            {/* 区切り */}
+            <span className="shrink-0 text-sm font-extrabold text-slate-300" aria-hidden="true">
+              ＋
+            </span>
+
+            {/* サブ3枠（横並び） */}
+            <div className="grid min-w-0 flex-1 grid-cols-3 gap-1.5">
+              {gear.subs.map((subId, idx) => (
+                <div
+                  key={`${subId}-${idx}`}
+                  className="flex items-center justify-center rounded-xl border border-slate-200 bg-white px-1 py-2"
+                >
+                  <AbilityBadge
+                    abilityId={subId}
+                    variant="tile-sm"
+                    className="w-full"
+                  />
+                </div>
+              ))}
+            </div>
+          </div>
+
+          {/* 部位専用メインの書き換えレシピ */}
+          {hasExclusiveRecipe && mainCostMode === 'shop_or_gesotown' ? (
+            <div className="mt-2 flex justify-end">
+              <button
+                type="button"
+                onClick={() => setRecipeExpanded((v) => !v)}
+                className="inline-flex min-h-[36px] items-center gap-0.5 rounded-lg border border-slate-200 bg-white px-2.5 text-[11px] font-semibold text-slate-600 hover:bg-slate-100"
+              >
+                <span>専用メイン書換レシピ</span>
+                <ChevronDownIcon
+                  className={`h-3.5 w-3.5 transition-transform ${
+                    recipeExpanded ? 'rotate-180' : ''
+                  }`}
+                />
+              </button>
+            </div>
+          ) : null}
 
           {showRecipe && mainMaster.exclusiveRecipe ? (
             <div className="mt-2 flex flex-wrap items-center gap-1.5 border-t border-slate-200/80 pt-2 text-[11px]">
@@ -186,32 +221,6 @@ function PhysicalGearCard({
               ))}
             </div>
           ) : null}
-        </div>
-
-        {/* サブ3枠 */}
-        <div className="mt-2.5">
-          <div className="mb-1.5 flex items-center justify-between">
-            <span className="text-[11px] font-bold text-slate-500">
-              サブ3枠（最安分散配置）
-            </span>
-            <span className="text-xs font-bold text-cyan-700">
-              計{gear.subChunkCost}個
-            </span>
-          </div>
-          <div className="grid grid-cols-3 gap-1.5">
-            {gear.subs.map((subId, idx) => (
-              <div
-                key={`${subId}-${idx}`}
-                className="flex items-center justify-center rounded-xl border border-slate-200 bg-white p-1.5"
-              >
-                <AbilityBadge
-                  abilityId={subId}
-                  size="sm"
-                  className="max-w-full border-0 bg-transparent px-0 py-0"
-                />
-              </div>
-            ))}
-          </div>
         </div>
 
         {/* おすすめブランド */}

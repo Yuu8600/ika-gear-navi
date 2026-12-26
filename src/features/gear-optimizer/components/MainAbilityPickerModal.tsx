@@ -1,4 +1,4 @@
-import { ABILITIES, ABILITY_MAP } from '../../../data';
+import { ABILITIES } from '../../../data';
 import { AbilityBadge, ModalSheet } from '../../../components';
 import type { AbilityId, GearSlot } from '../../../types/gear';
 
@@ -56,36 +56,33 @@ export function MainAbilityPickerModal({
                     onSelect(ability.id);
                     onClose();
                   }}
-                  className={`flex min-h-[44px] w-full flex-col gap-1.5 rounded-xl border p-3 text-left transition ${
+                  className={`flex min-h-[44px] w-full items-start gap-3 rounded-xl border p-3 text-left transition ${
                     selected
                       ? 'border-cyan-500 bg-cyan-50/70 ring-1 ring-cyan-400'
                       : 'border-slate-200 bg-white hover:bg-slate-50'
                   }`}
                 >
-                  <div className="flex items-center justify-between gap-2">
-                    <AbilityBadge abilityId={ability.id} />
-                    <span className="truncate text-xs font-medium text-slate-500">
-                      {ability.nameJa}
-                    </span>
+                  <div className="shrink-0 pt-0.5">
+                    <AbilityBadge abilityId={ability.id} variant="tile" />
                   </div>
-                  <p className="text-xs leading-relaxed text-slate-600">
-                    {ability.onePointTip}
-                  </p>
-                  {ability.exclusiveRecipe ? (
-                    <div className="flex flex-wrap items-center gap-1 pt-0.5 text-[11px] text-slate-500">
-                      <span className="font-semibold text-slate-600">
-                        書換レシピ(各15):
-                      </span>
-                      {ability.exclusiveRecipe.map((ing) => (
-                        <span
-                          key={ing}
-                          className="rounded bg-slate-100 px-1.5 py-0.5 font-medium text-slate-700"
-                        >
-                          {ABILITY_MAP[ing].shortNameJa}
+                  <div className="min-w-0 flex-1 space-y-1">
+                    <p className="text-xs font-extrabold text-slate-900">
+                      {ability.nameJa}
+                    </p>
+                    <p className="text-xs leading-relaxed text-slate-600">
+                      {ability.onePointTip}
+                    </p>
+                    {ability.exclusiveRecipe ? (
+                      <div className="flex flex-wrap items-center gap-1 pt-0.5 text-[11px] text-slate-500">
+                        <span className="font-semibold text-slate-600">
+                          書換(各15):
                         </span>
-                      ))}
-                    </div>
-                  ) : null}
+                        {ability.exclusiveRecipe.map((ing) => (
+                          <AbilityBadge key={ing} abilityId={ing} size="sm" />
+                        ))}
+                      </div>
+                    ) : null}
+                  </div>
                 </button>
               );
             })}
@@ -96,7 +93,7 @@ export function MainAbilityPickerModal({
           <h3 className="mb-2 text-xs font-bold tracking-wide text-slate-500">
             通常ギアパワー（14種）
           </h3>
-          <div className="grid grid-cols-2 gap-2">
+          <div className="grid grid-cols-4 gap-2">
             {normalOptions.map((ability) => {
               const selected = ability.id === currentAbilityId;
               return (
@@ -107,13 +104,17 @@ export function MainAbilityPickerModal({
                     onSelect(ability.id);
                     onClose();
                   }}
-                  className={`flex min-h-[44px] items-center justify-start rounded-xl border px-2.5 py-2 text-left transition ${
+                  className={`flex min-h-[64px] min-w-[44px] items-center justify-center rounded-xl border px-1 py-2 transition ${
                     selected
                       ? 'border-cyan-500 bg-cyan-50/70 ring-1 ring-cyan-400'
                       : 'border-slate-200 bg-white hover:bg-slate-50'
                   }`}
                 >
-                  <AbilityBadge abilityId={ability.id} size="sm" />
+                  <AbilityBadge
+                    abilityId={ability.id}
+                    variant="tile-sm"
+                    className="w-full"
+                  />
                 </button>
               );
             })}

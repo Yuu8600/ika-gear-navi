@@ -62,8 +62,8 @@ export function InventoryModal({
                 key={abilityId}
                 className="flex flex-wrap items-center justify-between gap-2 py-2.5"
               >
-                <div className="min-w-[110px]">
-                  <AbilityBadge abilityId={abilityId} size="sm" />
+                <div className="min-w-[116px]">
+                  <AbilityBadge abilityId={abilityId} size="md" />
                 </div>
                 <div className="flex items-center gap-1">
                   <button

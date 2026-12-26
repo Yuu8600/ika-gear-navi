@@ -2,7 +2,7 @@
 
 ## プロジェクト概要
 Nintendo Switch用ゲーム『スプラトゥーン3』の初心者向け非公式Webツール **「イカギア最安ナビ」**（リポジトリ名：`ika-gear-navi`）の開発規約と設計方針を定めます。
-Step 2 以降の実装・品質基準については [DEV_GUIDELINES.md](./DEV_GUIDELINES.md) もあわせて参照してください。
+Step 2 以降の実装・品質基準については [DEV_GUIDELINES.md](./DEV_GUIDELINES.md)、Git / PR の運用ルールについては [GIT_WORKFLOW.md](./GIT_WORKFLOW.md) もあわせて参照してください。
 最終的には以下の機能を1つのモバイルファーストSPAとしてGitHub Pagesで公開します。
 
 - かけら最小コストの分散配置＋複数ブキ兼用ギア設計図の自動生成

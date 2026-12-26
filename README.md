@@ -36,6 +36,9 @@ npm test
 
 # 5. 型チェック＋本番ビルド
 npm run build
+
+# 6. ローカル一括CI検証（型チェック・テスト・ビルド・クリーン構成監査）
+npm run ci
 ```
 
 ---
@@ -57,10 +60,23 @@ npm run build
 
 ---
 
+## ローカル一括CI・運用ルール
+
+PR 作成前や変更後の確認は、以下の単一コマンドで型チェック・テスト・ビルド・クリーン構成監査を一括実行できます。
+
+```bash
+npm run ci
+```
+
+ブランチ運用・PR 作成・承認ゲートの詳細は [docs/GIT_WORKFLOW.md](./docs/GIT_WORKFLOW.md) を参照してください。
+
+---
+
 ## 規約・設計ドキュメント
 
 - [docs/RULES.md](./docs/RULES.md) — プロジェクト全体の絶対厳守規約とロードマップ
 - [docs/DEV_GUIDELINES.md](./docs/DEV_GUIDELINES.md) — 開発・テスト・モバイルUI基準
+- [docs/GIT_WORKFLOW.md](./docs/GIT_WORKFLOW.md) — Git / PR 運用ルールと CI 方針
 
 ---
 

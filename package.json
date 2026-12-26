@@ -10,7 +10,9 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "typecheck": "tsc --noEmit",
-    "fetch:gesotown": "node scripts/fetchGesotown.mjs"
+    "fetch:gesotown": "node scripts/fetchGesotown.mjs",
+    "audit:clean": "node scripts/auditClean.mjs --check-dist",
+    "ci": "npm run typecheck && npm test && npm run build && npm run audit:clean"
   },
   "dependencies": {
     "react": "^19.3.1",
