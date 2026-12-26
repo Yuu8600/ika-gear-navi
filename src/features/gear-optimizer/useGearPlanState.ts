@@ -7,6 +7,7 @@ import type {
   CustomSlotBuildEvaluation,
   CustomSlotBuildTarget,
   CustomSlotMissingSummary,
+  CustomSlotSubOptimizationResult,
   GearSlot,
   MainCostMode,
   NormalAbilityId,
@@ -21,6 +22,8 @@ import {
   customSlotToPhysicalPlans,
   evaluateCustomSlotBuild,
   getMissingCustomSlotSummary,
+  isCustomSlotBuildComplete,
+  optimizeCustomSlotSubs,
 } from './customSlotCost';
 import {
   CUSTOM_SLOT_SHARE_QUERY_PARAM,
@@ -63,6 +66,32 @@ export interface IncompleteTargetInfo {
   subTotal: number;
   diff: number;
   message: string;
+}
+
+/** 「サブを最安配置に並び替え」適用前のスナップショット（セッション内メモリ保持） */
+export interface CustomSlotSubOptimizationSnapshot {
+  previousSlots: CustomSlotBuildTarget['slots'];
+  savedChunks: number;
+  savedShortage: number;
+}
+
+function cloneCustomSlots(
+  slots: CustomSlotBuildTarget['slots'],
+): CustomSlotBuildTarget['slots'] {
+  const cloneOne = (slot: GearSlot): CustomGearSlotPlan => ({
+    main: slots[slot].main,
+    mainOwned: slots[slot].mainOwned,
+    subs: [
+      { ...slots[slot].subs[0] },
+      { ...slots[slot].subs[1] },
+      { ...slots[slot].subs[2] },
+    ],
+  });
+  return {
+    head: cloneOne('head'),
+    clothing: cloneOne('clothing'),
+    shoes: cloneOne('shoes'),
+  };
 }
 
 /**
@@ -413,6 +442,8 @@ export function useGearPlanState() {
   const [sharedUrlNotice, setSharedUrlNotice] = useState<string | null>(
     initialBootstrap.invalidNotice,
   );
+  const [subOptimizationSnapshot, setSubOptimizationSnapshot] =
+    useState<CustomSlotSubOptimizationSnapshot | null>(null);
 
   useEffect(() => {
     // 共有URLプレビュー中は既存の LocalStorage を無断上書きしない
@@ -481,6 +512,14 @@ export function useGearPlanState() {
   const customSlotMissingSummary: CustomSlotMissingSummary = useMemo(
     () => getMissingCustomSlotSummary(state.customSlotBuild),
     [state.customSlotBuild],
+  );
+
+  const customSlotSubOptimization: CustomSlotSubOptimizationResult | null = useMemo(
+    () =>
+      isCustomSlotBuildComplete(state.customSlotBuild)
+        ? optimizeCustomSlotSubs(state.customSlotBuild, state.inventory)
+        : null,
+    [state.customSlotBuild, state.inventory],
   );
 
   const customSlotPhysicalPlans: PhysicalGearPlan[] = useMemo(
@@ -606,6 +645,7 @@ export function useGearPlanState() {
 
   // ===== 部位ごとに作るモード用アクション =====
   const loadCustomSlotFromPreset = useCallback((presetId: string) => {
+    setSubOptimizationSnapshot(null);
     setState((prev) => ({
       ...prev,
       customSlotBuild: createCustomSlotBuildFromPreset(presetId),
@@ -624,6 +664,7 @@ export function useGearPlanState() {
 
   const setCustomSlotMain = useCallback(
     (slot: GearSlot, abilityId: AbilityId | null) => {
+      setSubOptimizationSnapshot(null);
       setState((prev) => {
         const currentSlot = prev.customSlotBuild.slots[slot];
         const nextMainOwned =
@@ -652,6 +693,7 @@ export function useGearPlanState() {
   );
 
   const toggleCustomSlotMainOwned = useCallback((slot: GearSlot) => {
+    setSubOptimizationSnapshot(null);
     setState((prev) => {
       const currentSlot = prev.customSlotBuild.slots[slot];
       if (currentSlot.main === null) return prev;
@@ -673,6 +715,7 @@ export function useGearPlanState() {
 
   const setCustomSlotSub = useCallback(
     (slot: GearSlot, subIndex: 0 | 1 | 2, abilityId: NormalAbilityId | null) => {
+      setSubOptimizationSnapshot(null);
       setState((prev) => {
         const currentSlot = prev.customSlotBuild.slots[slot];
         const nextSubs: CustomGearSlotPlan['subs'] = [
@@ -709,6 +752,7 @@ export function useGearPlanState() {
 
   const toggleCustomSlotSubOwned = useCallback(
     (slot: GearSlot, subIndex: 0 | 1 | 2) => {
+      setSubOptimizationSnapshot(null);
       setState((prev) => {
         const currentSlot = prev.customSlotBuild.slots[slot];
         if (currentSlot.subs[subIndex].abilityId === null) return prev;
@@ -740,6 +784,7 @@ export function useGearPlanState() {
   );
 
   const clearCustomSlot = useCallback((slot: GearSlot) => {
+    setSubOptimizationSnapshot(null);
     setState((prev) => ({
       ...prev,
       customSlotBuild: {
@@ -761,6 +806,7 @@ export function useGearPlanState() {
   }, []);
 
   const applySameAsMain13 = useCallback((slot: GearSlot) => {
+    setSubOptimizationSnapshot(null);
     setState((prev) => {
       const currentSlot = prev.customSlotBuild.slots[slot];
       if (currentSlot.main === null) return prev;
@@ -789,6 +835,38 @@ export function useGearPlanState() {
       };
     });
   }, []);
+
+  const applyOptimizedCustomSlotSubs = useCallback(() => {
+    if (!isCustomSlotBuildComplete(state.customSlotBuild)) return;
+    const result = optimizeCustomSlotSubs(state.customSlotBuild, state.inventory);
+    if (!result.canOptimize) return;
+
+    setSubOptimizationSnapshot({
+      previousSlots: cloneCustomSlots(state.customSlotBuild.slots),
+      savedChunks: result.savedChunks,
+      savedShortage: result.savedShortage,
+    });
+    setState((prev) => ({
+      ...prev,
+      customSlotBuild: {
+        ...prev.customSlotBuild,
+        slots: cloneCustomSlots(result.optimizedTarget.slots),
+      },
+    }));
+  }, [state.customSlotBuild, state.inventory]);
+
+  const revertOptimizedCustomSlotSubs = useCallback(() => {
+    if (!subOptimizationSnapshot) return;
+    const restoredSlots = cloneCustomSlots(subOptimizationSnapshot.previousSlots);
+    setState((prev) => ({
+      ...prev,
+      customSlotBuild: {
+        ...prev.customSlotBuild,
+        slots: restoredSlots,
+      },
+    }));
+    setSubOptimizationSnapshot(null);
+  }, [subOptimizationSnapshot]);
 
   // ===== 共通アクション =====
   const applyVer12Inventory = useCallback(() => {
@@ -862,6 +940,7 @@ export function useGearPlanState() {
 
   const discardSharedPlan = useCallback(() => {
     const persisted = loadPersistedGearPlan();
+    setSubOptimizationSnapshot(null);
     setState(persisted);
     setIsViewingSharedPlan(false);
     setSharedUrlNotice(null);
@@ -882,6 +961,8 @@ export function useGearPlanState() {
     solverError,
     customSlotEvaluation,
     customSlotMissingSummary,
+    customSlotSubOptimization,
+    subOptimizationSnapshot,
     customSlotPhysicalPlans,
     targetLabelMap,
     setBuildMode,
@@ -900,6 +981,8 @@ export function useGearPlanState() {
     toggleCustomSlotSubOwned,
     clearCustomSlot,
     applySameAsMain13,
+    applyOptimizedCustomSlotSubs,
+    revertOptimizedCustomSlotSubs,
     applyVer12Inventory,
     resetInventory,
     setInventoryCount,

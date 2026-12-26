@@ -44,6 +44,8 @@ export default function App() {
     solverError,
     customSlotEvaluation,
     customSlotMissingSummary,
+    customSlotSubOptimization,
+    subOptimizationSnapshot,
     customSlotPhysicalPlans,
     targetLabelMap,
     setBuildMode,
@@ -62,6 +64,8 @@ export default function App() {
     toggleCustomSlotSubOwned,
     clearCustomSlot,
     applySameAsMain13,
+    applyOptimizedCustomSlotSubs,
+    revertOptimizedCustomSlotSubs,
     applyVer12Inventory,
     resetInventory,
     setInventoryCount,
@@ -318,6 +322,8 @@ export default function App() {
             incompleteTargets={incompleteTargets}
             customSlotBuild={state.customSlotBuild}
             selectedCustomSlot={selectedCustomSlot}
+            customSlotSubOptimization={customSlotSubOptimization}
+            subOptimizationSnapshot={subOptimizationSnapshot}
             showIntroGuide={!introDismissed}
             isCustomized={isCustomized}
             onChangeBuildMode={setBuildMode}
@@ -345,6 +351,8 @@ export default function App() {
             onSetCustomSlotSub={setCustomSlotSub}
             onToggleCustomSlotSubOwned={toggleCustomSlotSubOwned}
             onClearCustomSlot={clearCustomSlot}
+            onApplyOptimizedCustomSlotSubs={applyOptimizedCustomSlotSubs}
+            onRevertOptimizedCustomSlotSubs={revertOptimizedCustomSlotSubs}
           />
         ) : null}
 

@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { ABILITY_MAP } from '../../../data';
-import type { CustomSlotBuildTarget, NormalAbilityId } from '../../../types/gear';
+import type {
+  CompleteCustomSlotBuildTarget,
+  CustomSlotBuildTarget,
+  GearSlot,
+  NormalAbilityId,
+} from '../../../types/gear';
 import { createVer12Inventory } from '../cost';
 import {
   createDefaultCustomSlotBuild,
@@ -10,6 +15,7 @@ import {
   getMissingCustomSlotSummary,
   isCustomSlotBuildComplete,
   isCustomSlotComplete,
+  optimizeCustomSlotSubs,
 } from '../customSlotCost';
 
 function makeBuild(
@@ -318,5 +324,273 @@ describe('部位ごと差分コスト計算 (evaluateCustomSlotBuild / customSlo
     // 全体評価は案Bにより null、ゲソタウン用プランも空配列
     expect(evaluateCustomSlotBuild(partialTarget)).toBeNull();
     expect(customSlotToPhysicalPlans(partialTarget)).toEqual([]);
+  });
+});
+
+function assertSubOptimizationInvariants(
+  before: CompleteCustomSlotBuildTarget,
+  after: CompleteCustomSlotBuildTarget,
+) {
+  const slots: readonly GearSlot[] = ['head', 'clothing', 'shoes'];
+  const beforeUnowned = new Map<NormalAbilityId, number>();
+  const afterUnowned = new Map<NormalAbilityId, number>();
+
+  for (const slot of slots) {
+    // メイン枠と mainOwned は完全不変
+    expect(after.slots[slot].main).toBe(before.slots[slot].main);
+    expect(after.slots[slot].mainOwned).toBe(before.slots[slot].mainOwned);
+
+    for (let i = 0; i < 3; i++) {
+      const b = before.slots[slot].subs[i];
+      const a = after.slots[slot].subs[i];
+      if (b.owned) {
+        // owned=true の枠は元の部位・元のスロット位置に完全固定
+        expect(a.owned).toBe(true);
+        expect(a.abilityId).toBe(b.abilityId);
+      } else {
+        expect(a.owned).toBe(false);
+        beforeUnowned.set(b.abilityId, (beforeUnowned.get(b.abilityId) ?? 0) + 1);
+        afterUnowned.set(a.abilityId, (afterUnowned.get(a.abilityId) ?? 0) + 1);
+      }
+    }
+  }
+
+  // 未所持サブのマルチセットが完全一致
+  expect(afterUnowned).toEqual(beforeUnowned);
+}
+
+describe('所持済固定・サブ最安再配置 (optimizeCustomSlotSubs)', () => {
+  it('3部位1.3構成（すべて未所持・計180個）が均等分散で計90個（savedChunks=90）になること', () => {
+    const target: CompleteCustomSlotBuildTarget = {
+      label: '3部位1.3テスト',
+      slots: {
+        head: {
+          main: 'swim_speed_up',
+          mainOwned: true,
+          subs: [
+            { abilityId: 'swim_speed_up', owned: false },
+            { abilityId: 'swim_speed_up', owned: false },
+            { abilityId: 'swim_speed_up', owned: false },
+          ],
+        },
+        clothing: {
+          main: 'ink_resistance_up',
+          mainOwned: true,
+          subs: [
+            { abilityId: 'ink_resistance_up', owned: false },
+            { abilityId: 'ink_resistance_up', owned: false },
+            { abilityId: 'ink_resistance_up', owned: false },
+          ],
+        },
+        shoes: {
+          main: 'intensify_action',
+          mainOwned: true,
+          subs: [
+            { abilityId: 'intensify_action', owned: false },
+            { abilityId: 'intensify_action', owned: false },
+            { abilityId: 'intensify_action', owned: false },
+          ],
+        },
+      },
+    };
+
+    const res = optimizeCustomSlotSubs(target);
+    expect(res.currentSubCostSum).toBe(180);
+    expect(res.optimizedSubCostSum).toBe(90);
+    expect(res.savedChunks).toBe(90);
+    expect(res.canOptimize).toBe(true);
+    assertSubOptimizationInvariants(target, res.optimizedTarget);
+
+    // 実際に evaluateCustomSlotBuild で再評価しても 90個と一致すること
+    const ev = evaluateCustomSlotBuild(res.optimizedTarget)!;
+    expect(ev.remainingSubChunksSum).toBe(90);
+  });
+
+  it('一部所持済（頭のイカ速1個がowned=true、計170個）でowned枠を元の位置に固定したまま計80個（savedChunks=90）になること', () => {
+    const target: CompleteCustomSlotBuildTarget = {
+      label: '一部所持1.3テスト',
+      slots: {
+        head: {
+          main: 'swim_speed_up',
+          mainOwned: true,
+          subs: [
+            { abilityId: 'swim_speed_up', owned: false },
+            { abilityId: 'swim_speed_up', owned: true }, // index 1 に固定
+            { abilityId: 'swim_speed_up', owned: false },
+          ],
+        },
+        clothing: {
+          main: 'ink_resistance_up',
+          mainOwned: false,
+          subs: [
+            { abilityId: 'ink_resistance_up', owned: false },
+            { abilityId: 'ink_resistance_up', owned: false },
+            { abilityId: 'ink_resistance_up', owned: false },
+          ],
+        },
+        shoes: {
+          main: 'intensify_action',
+          mainOwned: true,
+          subs: [
+            { abilityId: 'intensify_action', owned: false },
+            { abilityId: 'intensify_action', owned: false },
+            { abilityId: 'intensify_action', owned: false },
+          ],
+        },
+      },
+    };
+
+    const res = optimizeCustomSlotSubs(target);
+    expect(res.currentSubCostSum).toBe(170);
+    expect(res.optimizedSubCostSum).toBe(80);
+    expect(res.savedChunks).toBe(90);
+    expect(res.canOptimize).toBe(true);
+    assertSubOptimizationInvariants(target, res.optimizedTarget);
+    // 頭の index 1 がそのまま owned=true の swim_speed_up であること
+    expect(res.optimizedTarget.slots.head.subs[1]).toEqual({
+      abilityId: 'swim_speed_up',
+      owned: true,
+    });
+  });
+
+  it('すでに最安の分散配置では canOptimize=false / savedChunks=0 で不変であること', () => {
+    const target: CompleteCustomSlotBuildTarget = {
+      label: 'すでに分散済み',
+      slots: {
+        head: {
+          main: 'comeback',
+          mainOwned: true,
+          subs: [
+            { abilityId: 'swim_speed_up', owned: false },
+            { abilityId: 'ink_resistance_up', owned: false },
+            { abilityId: 'intensify_action', owned: false },
+          ],
+        },
+        clothing: {
+          main: 'swim_speed_up',
+          mainOwned: true,
+          subs: [
+            { abilityId: 'swim_speed_up', owned: false },
+            { abilityId: 'ink_resistance_up', owned: false },
+            { abilityId: 'intensify_action', owned: false },
+          ],
+        },
+        shoes: {
+          main: 'stealth_jump',
+          mainOwned: true,
+          subs: [
+            { abilityId: 'swim_speed_up', owned: false },
+            { abilityId: 'ink_resistance_up', owned: false },
+            { abilityId: 'intensify_action', owned: false },
+          ],
+        },
+      },
+    };
+
+    const res = optimizeCustomSlotSubs(target);
+    expect(res.currentSubCostSum).toBe(90);
+    expect(res.optimizedSubCostSum).toBe(90);
+    expect(res.savedChunks).toBe(0);
+    expect(res.savedShortage).toBe(0);
+    expect(res.canOptimize).toBe(false);
+    expect(res.optimizedTarget).toEqual(target);
+  });
+
+  it('同コストの複数配置があるとき、手持ち在庫 inventory による不足数が減る配置を優先すること', () => {
+    // 頭: [イカ速(所持), 安全靴(所持), イカ速(未所持)] → イカ速2個目(20)
+    // 服: [スパ短(所持), スパ短(所持), 安全靴(未所持)] → 安全靴1個目(10)
+    // 足: 全所持
+    // 現状サブ合計 = 30（イカ速20, 安全靴10）
+    // 入れ替え後サブ合計 = 30（イカ速10, 安全靴20）
+    const target: CompleteCustomSlotBuildTarget = {
+      label: '在庫不足タイブレーク',
+      slots: {
+        head: {
+          main: 'comeback',
+          mainOwned: true,
+          subs: [
+            { abilityId: 'swim_speed_up', owned: true },
+            { abilityId: 'ink_resistance_up', owned: true },
+            { abilityId: 'swim_speed_up', owned: false },
+          ],
+        },
+        clothing: {
+          main: 'swim_speed_up',
+          mainOwned: true,
+          subs: [
+            { abilityId: 'quick_super_jump', owned: true },
+            { abilityId: 'quick_super_jump', owned: true },
+            { abilityId: 'ink_resistance_up', owned: false },
+          ],
+        },
+        shoes: {
+          main: 'stealth_jump',
+          mainOwned: true,
+          subs: [
+            { abilityId: 'intensify_action', owned: true },
+            { abilityId: 'intensify_action', owned: true },
+            { abilityId: 'intensify_action', owned: true },
+          ],
+        },
+      },
+    };
+
+    // 在庫: イカ速10・安全靴20 → 入れ替えれば不足 10 → 0 に改善
+    const res = optimizeCustomSlotSubs(target, {
+      swim_speed_up: 10,
+      ink_resistance_up: 20,
+    });
+    expect(res.currentSubCostSum).toBe(30);
+    expect(res.optimizedSubCostSum).toBe(30);
+    expect(res.savedChunks).toBe(0);
+    expect(res.currentShortageSum).toBe(10);
+    expect(res.optimizedShortageSum).toBe(0);
+    expect(res.savedShortage).toBe(10);
+    expect(res.canOptimize).toBe(true);
+    assertSubOptimizationInvariants(target, res.optimizedTarget);
+    expect(res.optimizedTarget.slots.head.subs[2].abilityId).toBe('ink_resistance_up');
+    expect(res.optimizedTarget.slots.clothing.subs[2].abilityId).toBe('swim_speed_up');
+  });
+
+  it('全9枠が owned=true の場合は配置不変・canOptimize=false になること', () => {
+    const allOwned: CompleteCustomSlotBuildTarget = {
+      label: '全サブ所持済み',
+      slots: {
+        head: {
+          main: 'comeback',
+          mainOwned: true,
+          subs: [
+            { abilityId: 'swim_speed_up', owned: true },
+            { abilityId: 'swim_speed_up', owned: true },
+            { abilityId: 'swim_speed_up', owned: true },
+          ],
+        },
+        clothing: {
+          main: 'swim_speed_up',
+          mainOwned: true,
+          subs: [
+            { abilityId: 'ink_resistance_up', owned: true },
+            { abilityId: 'ink_resistance_up', owned: true },
+            { abilityId: 'ink_resistance_up', owned: true },
+          ],
+        },
+        shoes: {
+          main: 'stealth_jump',
+          mainOwned: true,
+          subs: [
+            { abilityId: 'intensify_action', owned: true },
+            { abilityId: 'intensify_action', owned: true },
+            { abilityId: 'intensify_action', owned: true },
+          ],
+        },
+      },
+    };
+
+    const res = optimizeCustomSlotSubs(allOwned);
+    expect(res.currentSubCostSum).toBe(0);
+    expect(res.optimizedSubCostSum).toBe(0);
+    expect(res.savedChunks).toBe(0);
+    expect(res.canOptimize).toBe(false);
+    expect(res.optimizedTarget).toEqual(allOwned);
   });
 });
