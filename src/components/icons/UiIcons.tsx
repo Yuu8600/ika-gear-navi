@@ -135,3 +135,13 @@ export function CopyIcon({ className = 'h-4 w-4' }: IconProps) {
     </svg>
   );
 }
+
+export function HelpIcon({ className = 'h-5 w-5' }: IconProps) {
+  return (
+    <svg {...baseProps} className={className}>
+      <circle cx="12" cy="12" r="9" />
+      <path d="M9.5 9.5a2.5 2.5 0 0 1 4.8.9c0 1.6-2.3 2.1-2.3 3.4" />
+      <circle cx="12" cy="17.2" r="0.9" fill="currentColor" stroke="none" />
+    </svg>
+  );
+}

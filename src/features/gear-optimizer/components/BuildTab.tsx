@@ -1,4 +1,4 @@
-import { PlusIcon, ShareStarIcon } from '../../../components';
+import { IntroGuideCard, PlusIcon } from '../../../components';
 import type { GearSlot, MainCostMode, NormalAbilityId } from '../../../types/gear';
 import type {
   EditableWeaponTarget,
@@ -10,6 +10,10 @@ interface BuildTabProps {
   targets: readonly EditableWeaponTarget[];
   mainCostMode: MainCostMode;
   incompleteTargets: readonly IncompleteTargetInfo[];
+  showIntroGuide: boolean;
+  isCustomized: boolean;
+  onRunDemo: () => void;
+  onDismissIntroGuide: () => void;
   onOpenAddPreset: () => void;
   onOpenReplacePreset: (instanceId: string) => void;
   onRemoveWeapon: (instanceId: string) => void;
@@ -17,13 +21,16 @@ interface BuildTabProps {
   onAddSub: (instanceId: string, abilityId: NormalAbilityId) => void;
   onRemoveSub: (instanceId: string, abilityId: NormalAbilityId) => void;
   onChangeMainCostMode: (mode: MainCostMode) => void;
-  onLoadTwoWeaponSample: () => void;
 }
 
 export function BuildTab({
   targets,
   mainCostMode,
   incompleteTargets,
+  showIntroGuide,
+  isCustomized,
+  onRunDemo,
+  onDismissIntroGuide,
   onOpenAddPreset,
   onOpenReplacePreset,
   onRemoveWeapon,
@@ -31,7 +38,6 @@ export function BuildTab({
   onAddSub,
   onRemoveSub,
   onChangeMainCostMode,
-  onLoadTwoWeaponSample,
 }: BuildTabProps) {
   const incompleteMap = new Map(
     incompleteTargets.map((info) => [info.instanceId, info]),
@@ -39,70 +45,78 @@ export function BuildTab({
 
   return (
     <div className="space-y-4">
-      {/* 初回1ブキ時の複数ブキ兼用ワンタップ案内 */}
-      {targets.length === 1 ? (
-        <section className="rounded-2xl border border-fuchsia-200 bg-gradient-to-br from-fuchsia-50 via-white to-cyan-50 p-3.5 shadow-xs">
-          <div className="flex items-center gap-1.5 text-xs font-bold text-fuchsia-800">
-            <ShareStarIcon className="h-4 w-4 text-fuchsia-600" />
-            <span>複数ブキの兼用ギアを自動で見つけられます</span>
+      {/* 折りたたみ式の導入ガイドカード */}
+      {showIntroGuide ? (
+        <IntroGuideCard
+          isCustomized={isCustomized}
+          onRunDemo={onRunDemo}
+          onDismiss={onDismissIntroGuide}
+        />
+      ) : null}
+
+      {/* STEP 1: ブキ選択 */}
+      <div className="space-y-3">
+        <div className="flex items-center justify-between gap-2 px-0.5">
+          <div className="flex items-center gap-2">
+            <span className="rounded-md bg-cyan-600 px-1.5 py-0.5 text-[10px] font-extrabold tracking-wide text-white">
+              STEP 1
+            </span>
+            <h2 className="text-xs font-extrabold text-slate-800">
+              作りたいブキを選ぶ（1〜3ブキ）
+            </h2>
           </div>
-          <p className="mt-1 text-xs leading-relaxed text-slate-600">
-            2〜3ブキ登録すると、共通パーツを使い回して作成ギア数とかけらをさらに節約できます。
-          </p>
-          <div className="mt-2.5 flex flex-col gap-2">
+          <span className="text-[11px] font-bold text-slate-500">
+            {targets.length}/3ブキ
+          </span>
+        </div>
+
+        {/* ブキ目標カード一覧（1〜3枚） */}
+        <div className="space-y-4">
+          {targets.map((target) => (
+            <WeaponTargetCard
+              key={target.instanceId}
+              target={target}
+              canRemove={targets.length >= 2}
+              incompleteInfo={incompleteMap.get(target.instanceId)}
+              onOpenReplacePreset={() => onOpenReplacePreset(target.instanceId)}
+              onRemove={() => onRemoveWeapon(target.instanceId)}
+              onOpenMainPicker={(slot) => onOpenMainPicker(target.instanceId, slot)}
+              onAddSub={(abilityId) => onAddSub(target.instanceId, abilityId)}
+              onRemoveSub={(abilityId) => onRemoveSub(target.instanceId, abilityId)}
+            />
+          ))}
+        </div>
+
+        {/* ブキ追加エリア（3ブキ未満のとき） */}
+        {targets.length < 3 ? (
+          <div className="space-y-1.5">
+            <p className="px-0.5 text-[11px] text-slate-500">
+              2〜3ブキ入れると、共通パーツの使い回しを自動で探します
+            </p>
             <button
               type="button"
               onClick={onOpenAddPreset}
-              className="inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-xl bg-cyan-600 px-3 py-2 text-xs font-bold text-white shadow-xs transition hover:bg-cyan-700"
+              className="flex min-h-[48px] w-full items-center justify-center gap-1.5 rounded-2xl border-2 border-dashed border-cyan-300 bg-cyan-50/50 px-4 py-3 text-sm font-bold text-cyan-800 transition hover:border-cyan-400 hover:bg-cyan-50"
             >
               <PlusIcon className="h-4 w-4" />
-              <span>2ブキ目を追加して兼用節約を試す</span>
-            </button>
-            <button
-              type="button"
-              onClick={onLoadTwoWeaponSample}
-              className="inline-flex min-h-[44px] w-full items-center justify-center rounded-xl border border-fuchsia-300 bg-white px-3 py-2 text-xs font-bold text-fuchsia-700 transition hover:bg-fuchsia-50"
-            >
-              2ブキ兼用サンプル（スシ＋.52ガロン）を試す
+              <span>ブキを追加（最大3ブキ・兼用パーツを自動探索）</span>
             </button>
           </div>
-        </section>
-      ) : null}
-
-      {/* ブキ目標カード一覧（1〜3枚） */}
-      <div className="space-y-4">
-        {targets.map((target) => (
-          <WeaponTargetCard
-            key={target.instanceId}
-            target={target}
-            canRemove={targets.length >= 2}
-            incompleteInfo={incompleteMap.get(target.instanceId)}
-            onOpenReplacePreset={() => onOpenReplacePreset(target.instanceId)}
-            onRemove={() => onRemoveWeapon(target.instanceId)}
-            onOpenMainPicker={(slot) => onOpenMainPicker(target.instanceId, slot)}
-            onAddSub={(abilityId) => onAddSub(target.instanceId, abilityId)}
-            onRemoveSub={(abilityId) => onRemoveSub(target.instanceId, abilityId)}
-          />
-        ))}
+        ) : null}
       </div>
 
-      {/* ブキ追加ボタン（3ブキ未満のとき） */}
-      {targets.length < 3 ? (
-        <button
-          type="button"
-          onClick={onOpenAddPreset}
-          className="flex min-h-[48px] w-full items-center justify-center gap-1.5 rounded-2xl border-2 border-dashed border-cyan-300 bg-cyan-50/50 px-4 py-3 text-sm font-bold text-cyan-800 transition hover:border-cyan-400 hover:bg-cyan-50"
-        >
-          <PlusIcon className="h-4 w-4" />
-          <span>ブキを追加（最大3ブキ・兼用パーツを自動探索）</span>
-        </button>
-      ) : null}
-
-      {/* メイン変更方針トグル */}
+      {/* STEP 3: メイン変更方針トグル */}
       <section className="rounded-2xl border border-slate-200 bg-white p-3.5 shadow-xs">
-        <h2 className="text-xs font-bold text-slate-500">メインギアパワーの調達方針</h2>
+        <div className="flex items-center gap-2">
+          <span className="rounded-md bg-cyan-600 px-1.5 py-0.5 text-[10px] font-extrabold tracking-wide text-white">
+            STEP 3
+          </span>
+          <h2 className="text-xs font-extrabold text-slate-800">
+            かけら計算の前提を選ぶ
+          </h2>
+        </div>
         <div
-          className="mt-2 grid grid-cols-2 gap-1.5 rounded-xl bg-slate-100 p-1"
+          className="mt-2.5 grid grid-cols-2 gap-1.5 rounded-xl bg-slate-100 p-1"
           role="radiogroup"
           aria-label="メインギアパワーの調達方針"
         >

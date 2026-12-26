@@ -117,11 +117,22 @@ export function WeaponTargetCard({
         </div>
       </div>
 
-      {/* メイン3枠（大きめカラータイル） */}
-      <div className="mt-3">
-        <p className="mb-1.5 text-xs font-bold text-slate-500">
-          メインギアパワー（タップで変更）
-        </p>
+      {/* STEP 2: メイン・サブ調整 */}
+      <div className="mt-3 border-t border-slate-100 pt-3">
+        <div className="mb-2 flex items-center gap-2">
+          <span className="rounded-md bg-slate-800 px-1.5 py-0.5 text-[10px] font-extrabold tracking-wide text-white">
+            STEP 2
+          </span>
+          <span className="text-xs font-extrabold text-slate-800">
+            メイン・サブを調整する
+          </span>
+        </div>
+
+        {/* メイン3枠（大きめカラータイル） */}
+        <div className="mb-1.5 flex items-baseline justify-between gap-2">
+          <p className="text-xs font-bold text-slate-600">メインギアパワー</p>
+          <span className="text-[11px] text-slate-400">各枠をタップして変更</span>
+        </div>
         <div className="grid grid-cols-3 gap-2">
           {(['head', 'clothing', 'shoes'] as const).map((slot) => (
             <button
@@ -148,11 +159,14 @@ export function WeaponTargetCard({
       {/* サブ9枠エディタ */}
       <div className="mt-4">
         <div className="flex items-center justify-between gap-2">
-          <p className="text-xs font-bold text-slate-500">
-            現在のサブ構成（タップで1枠削除）
-          </p>
+          <div>
+            <p className="text-xs font-bold text-slate-600">サブギアパワー（9枠）</p>
+            <p className="text-[11px] text-slate-400">
+              選択中の枠をタップで削除 ／ 下のタイルをタップで追加
+            </p>
+          </div>
           <span
-            className={`rounded-full px-2.5 py-0.5 text-xs font-bold ${
+            className={`shrink-0 rounded-full px-2.5 py-0.5 text-xs font-bold ${
               subTotal === 9
                 ? 'bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200'
                 : 'bg-amber-50 text-amber-800 ring-1 ring-amber-300'
