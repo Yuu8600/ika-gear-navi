@@ -346,24 +346,26 @@ describe('イカギア最安ナビ UI統合テスト', () => {
     expect(screen.getAllByText(/2ブキ兼用/).length).toBeGreaterThanOrEqual(1);
   });
 
-  it('13. 部位ごとに作るモードへ切替・1.3ボタン・所持済トグルによるリアルタイム差分計算（60→50→30→0）と設計図比較表示が機能すること', () => {
+  it('13. 部位ごとに作るモードへ切替・タブ切替・1.3ボタン・所持済トグルによるリアルタイム差分計算（60→50→30→0）と設計図比較表示が機能すること', () => {
     render(<App />);
 
     // モード切替: 部位ごとに作る
     fireEvent.click(screen.getByRole('tab', { name: /部位ごとに作る/ }));
 
-    // アタマ（カムバック＝部位専用）の「メインと同じ1.3にする」は disabled、フク（イカ速＝通常）は enabled
-    const sameAsMainButtons = screen.getAllByRole('button', {
-      name: 'メインと同じ1.3にする',
-    });
-    expect(sameAsMainButtons).toHaveLength(3);
-    expect(sameAsMainButtons[0]).toBeDisabled(); // head: comeback
-    expect(sameAsMainButtons[1]).not.toBeDisabled(); // clothing: swim_speed_up
-    expect(sameAsMainButtons[2]).toBeDisabled(); // shoes: stealth_jump
+    // 初期選択はアタマ（カムバック＝部位専用）→「メインと同じ1.3にする」は disabled
+    expect(
+      screen.getByRole('button', { name: 'メインと同じ1.3にする' }),
+    ).toBeDisabled();
+
+    // フクタブへ切替（イカ速＝通常）→「メインと同じ1.3にする」は enabled
+    fireEvent.click(screen.getByRole('tab', { name: /フク/ }));
+    expect(
+      screen.getByRole('button', { name: 'メインと同じ1.3にする' }),
+    ).not.toBeDisabled();
 
     // フク（デフォルト: イカ速1.3、残り60個）のサブ所持済トグルを順にON → 60 → 50 → 30 → 0
-    const clothingSection = screen.getByRole('region', { name: 'フクの部位設定' });
-    expect(clothingSection).toHaveTextContent('あと 60個');
+    const editorSection = screen.getByRole('region', { name: '部位ごとギアエディタ' });
+    expect(editorSection).toHaveTextContent('あと 60個');
 
     const sub1Btn = screen.getByRole('button', {
       name: /フクのサブ1枠目（.*）を所持済みにする/,
@@ -376,13 +378,13 @@ describe('イカギア最安ナビ UI統合テスト', () => {
     });
 
     fireEvent.click(sub1Btn);
-    expect(clothingSection).toHaveTextContent('あと 50個');
+    expect(editorSection).toHaveTextContent('あと 50個');
 
     fireEvent.click(sub2Btn);
-    expect(clothingSection).toHaveTextContent('あと 30個');
+    expect(editorSection).toHaveTextContent('あと 30個');
 
     fireEvent.click(sub3Btn);
-    expect(clothingSection).toHaveTextContent('完成済み');
+    expect(editorSection).toHaveTextContent('完成済み');
 
     // タブ2「設計図」へ遷移して差分サマリー＋分散比較ボックスを確認
     fireEvent.click(screen.getByRole('button', { name: '② 設計図を見る →' }));
@@ -422,9 +424,10 @@ describe('イカギア最安ナビ UI統合テスト', () => {
     expect(screen.getByText('旧保存スプラローラー')).toBeInTheDocument();
     expect(screen.getByText('Ver.12')).toBeInTheDocument();
 
-    // 部位ごとに作るへ切り替えても初期カスタム構成が補完されていること
+    // 部位ごとに作るへ切り替えても初期カスタム構成の3タブエディタとまとめプレビューが補完されていること
     fireEvent.click(screen.getByRole('tab', { name: /部位ごとに作る/ }));
-    expect(screen.getByRole('region', { name: 'アタマの部位設定' })).toBeInTheDocument();
+    expect(screen.getByRole('region', { name: '部位ごとギアエディタ' })).toBeInTheDocument();
+    expect(screen.getByRole('region', { name: '3ギアまとめプレビュー' })).toBeInTheDocument();
   });
 
   it('15. 有効な ?splan=... クエリ付き起動時に部位ごと共有プランが復元されること', () => {
@@ -441,5 +444,118 @@ describe('イカギア最安ナビ UI統合テスト', () => {
     ).toBeInTheDocument();
     expect(screen.getByText('部位ごと設計（差分計算）')).toBeInTheDocument();
     expect(screen.getByText('共有1.3ビルド')).toBeInTheDocument();
+  });
+
+  it('16. 部位ごと3タブエディタ：クリア→4連続入力→枠外し入れ直し→3ギアプレビュー連動→案B保留ガードが正しく動作すること', () => {
+    render(<App />);
+
+    // 部位ごとに作るへ切替（初期はアタマタブ選択中）
+    fireEvent.click(screen.getByRole('tab', { name: /部位ごとに作る/ }));
+
+    // 下の3ギアまとめプレビューのクツ行をタップするとクツタブへ切り替わること
+    fireEvent.click(
+      screen.getByRole('button', { name: 'クツのプレビュー（タップで編集）' }),
+    );
+    expect(screen.getByRole('tab', { name: /クツ/ })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
+
+    // アタマタブへ戻り「この部位をクリア」→ アタマのみ空になり他部位（フク・クツ）は保持、メイン枠がハイライト
+    fireEvent.click(screen.getByRole('tab', { name: /アタマ/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'この部位をクリア' }));
+
+    expect(
+      screen.getByRole('button', { name: 'アタマのメインを選択中にする' }),
+    ).toHaveAttribute('aria-current', 'step');
+    // 空枠の「所持済」トグルは disabled
+    expect(
+      screen.getByRole('switch', { name: 'アタマのメイン所持済み' }),
+    ).toBeDisabled();
+    expect(
+      screen.getByRole('button', { name: 'アタマのサブ1枠目を所持済みにする' }),
+    ).toBeDisabled();
+
+    // 3ギアまとめプレビューでアタマのみ未設定4枠、フクはあと60個で保持されていること
+    const preview = screen.getByRole('region', { name: '3ギアまとめプレビュー' });
+    expect(preview).toHaveTextContent('未設定 4枠');
+    expect(preview).toHaveTextContent('あと 60個');
+
+    // 案Bガード：固定CTAバーの「② 設計図を見る →」は無効化され、未設定案内が表示されること
+    expect(
+      screen.getByText(/未設定の枠があと 4 枠あります（アタマ）/),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: '② 設計図を見る →' }),
+    ).toBeDisabled();
+
+    // タブ2「設計図」を開いても保留カードが表示され、「① つくる に戻って設定する」でアタマへ戻れること
+    fireEvent.click(screen.getByRole('button', { name: '② 設計図' }));
+    expect(
+      screen.getByText('すべてのギア枠（頭・服・足）を設定すると設計図が計算されます'),
+    ).toBeInTheDocument();
+    fireEvent.click(
+      screen.getByRole('button', { name: '① つくる に戻って設定する' }),
+    );
+    expect(screen.getByRole('tab', { name: /アタマ/ })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
+
+    // メイン枠ハイライト中はアタマ専用パワーが表示される → 4連続タップでメイン→サブ1→サブ2→サブ3の順に埋まる
+    fireEvent.click(
+      screen.getByRole('button', { name: 'ラストスパートをアタマのメインに設定' }),
+    );
+    // サブ1枠目ハイライト時は部位専用パワーが非表示になること
+    expect(
+      screen.queryByRole('button', { name: /ラストスパート/ }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: 'アタマのサブ1枠目を選択中にする' }),
+    ).toHaveAttribute('aria-current', 'step');
+
+    fireEvent.click(
+      screen.getByRole('button', { name: 'イカダッシュ速度アップをアタマのサブ1枠目に設定' }),
+    );
+    fireEvent.click(
+      screen.getByRole('button', { name: 'スーパージャンプ時間短縮をアタマのサブ2枠目に設定' }),
+    );
+    fireEvent.click(
+      screen.getByRole('button', { name: '相手インク影響軽減をアタマのサブ3枠目に設定' }),
+    );
+
+    // 全12枠が埋まり、固定CTAバーの「② 設計図を見る →」が有効化されること
+    expect(
+      screen.getByRole('button', { name: '② 設計図を見る →' }),
+    ).not.toBeDisabled();
+    expect(
+      screen.getByText('入れ替えたい枠を上でタップしてください（外して選び直せます）'),
+    ).toBeInTheDocument();
+
+    // 埋まっているサブ2枠目をタップすると外れてハイライトされ、別パワーを入れ直せること
+    fireEvent.click(
+      screen.getByRole('button', { name: 'アタマのサブ2枠目（スパ短）を外して選び直す' }),
+    );
+    expect(
+      screen.getByRole('button', { name: 'アタマのサブ2枠目を選択中にする' }),
+    ).toHaveAttribute('aria-current', 'step');
+    expect(
+      screen.getByRole('button', { name: '② 設計図を見る →' }),
+    ).toBeDisabled();
+
+    fireEvent.click(
+      screen.getByRole('button', { name: 'サブ影響軽減をアタマのサブ2枠目に設定' }),
+    );
+    // 入れ直し完了で再び有効化され、所持済トグルも独立して動作すること
+    const sub2OwnedBtn = screen.getByRole('button', {
+      name: 'アタマのサブ2枠目（サブ軽減）を所持済みにする',
+    });
+    expect(sub2OwnedBtn).not.toBeDisabled();
+    fireEvent.click(sub2OwnedBtn);
+    expect(sub2OwnedBtn).toHaveAttribute('aria-pressed', 'true');
+
+    // 設計図タブで計算結果が表示されること
+    fireEvent.click(screen.getByRole('button', { name: '② 設計図を見る →' }));
+    expect(screen.getByText('部位ごと設計（差分計算）')).toBeInTheDocument();
   });
 });

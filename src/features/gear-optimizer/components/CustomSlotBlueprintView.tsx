@@ -12,9 +12,11 @@ import {
 import type {
   CustomSlotBuildEvaluation,
   CustomSlotBuildTarget,
+  CustomSlotMissingSummary,
   GearSlot,
   NormalAbilityId,
 } from '../../../types/gear';
+import { isCustomSlotBuildComplete } from '../customSlotCost';
 import {
   buildCustomSlotShareText,
   buildCustomSlotShareUrl,
@@ -31,19 +33,60 @@ const SLOTS: readonly GearSlot[] = ['head', 'clothing', 'shoes'];
 
 interface CustomSlotBlueprintViewProps {
   build: CustomSlotBuildTarget;
-  evaluation: CustomSlotBuildEvaluation;
+  evaluation: CustomSlotBuildEvaluation | null;
+  missingSummary: CustomSlotMissingSummary;
   inventory: Partial<Record<NormalAbilityId, number>>;
   onOpenInventory: () => void;
+  onGoToBuildSlot: (slot: GearSlot) => void;
 }
 
 export function CustomSlotBlueprintView({
   build,
   evaluation,
+  missingSummary,
   inventory,
   onOpenInventory,
+  onGoToBuildSlot,
 }: CustomSlotBlueprintViewProps) {
   const [breakdownOpen, setBreakdownOpen] = useState(false);
   const [copyFeedback, setCopyFeedback] = useState<string | null>(null);
+
+  if (!evaluation || !isCustomSlotBuildComplete(build)) {
+    const firstMissingSlot = missingSummary.missingSlots[0] ?? 'head';
+    return (
+      <section
+        role="status"
+        className="rounded-2xl border border-amber-300 bg-amber-50 p-5 text-center shadow-xs"
+      >
+        <p className="text-sm font-extrabold text-amber-950">
+          すべてのギア枠（頭・服・足）を設定すると設計図が計算されます
+        </p>
+        <p className="mt-2 text-xs font-bold text-amber-900">
+          未設定の枠があと {missingSummary.missingCount} 枠あります
+        </p>
+        {missingSummary.missingSlots.length > 0 ? (
+          <div className="mt-2.5 flex flex-wrap items-center justify-center gap-1.5">
+            {missingSummary.missingSlots.map((slot) => (
+              <span
+                key={slot}
+                className="inline-flex items-center gap-1 rounded-full bg-white px-2.5 py-1 text-xs font-extrabold text-amber-900 ring-1 ring-amber-300"
+              >
+                <SlotIcon slot={slot} className="h-3.5 w-3.5" />
+                <span>{SLOT_LABELS[slot]}</span>
+              </span>
+            ))}
+          </div>
+        ) : null}
+        <button
+          type="button"
+          onClick={() => onGoToBuildSlot(firstMissingSlot)}
+          className="mt-4 inline-flex min-h-[44px] items-center justify-center rounded-xl bg-cyan-600 px-5 text-xs font-extrabold text-white shadow-xs transition hover:bg-cyan-700"
+        >
+          ① つくる に戻って設定する
+        </button>
+      </section>
+    );
+  }
 
   const savedByOwnedTotal =
     evaluation.savedByOwnedSubChunksSum + evaluation.savedByOwnedMainChunksSum;

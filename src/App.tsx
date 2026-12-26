@@ -18,7 +18,6 @@ import { CustomSlotBlueprintView } from './features/gear-optimizer/components/Cu
 import { InventoryModal } from './features/gear-optimizer/components/InventoryModal';
 import { MainAbilityPickerModal } from './features/gear-optimizer/components/MainAbilityPickerModal';
 import { PresetPickerModal } from './features/gear-optimizer/components/PresetPickerModal';
-import { SubAbilityPickerModal } from './features/gear-optimizer/components/SubAbilityPickerModal';
 import { useGearPlanState } from './features/gear-optimizer/useGearPlanState';
 import {
   evaluateGesotownMatches,
@@ -29,6 +28,12 @@ import type { GearSlot, NormalAbilityId } from './types/gear';
 
 type ActiveTab = 'build' | 'blueprint' | 'gesotown';
 
+const SLOT_LABELS: Record<GearSlot, string> = {
+  head: 'アタマ',
+  clothing: 'フク',
+  shoes: 'クツ',
+};
+
 export default function App() {
   const {
     state,
@@ -38,6 +43,7 @@ export default function App() {
     optimizationResult,
     solverError,
     customSlotEvaluation,
+    customSlotMissingSummary,
     customSlotPhysicalPlans,
     targetLabelMap,
     setBuildMode,
@@ -54,6 +60,7 @@ export default function App() {
     toggleCustomSlotMainOwned,
     setCustomSlotSub,
     toggleCustomSlotSubOwned,
+    clearCustomSlot,
     applySameAsMain13,
     applyVer12Inventory,
     resetInventory,
@@ -97,6 +104,7 @@ export default function App() {
   const [activeTab, setActiveTab] = useState<ActiveTab>(
     isViewingSharedPlan ? 'blueprint' : 'build',
   );
+  const [selectedCustomSlot, setSelectedCustomSlot] = useState<GearSlot>('head');
   const [introDismissed, setIntroDismissed] = useState<boolean>(() =>
     loadIntroDismissed(),
   );
@@ -108,14 +116,9 @@ export default function App() {
     | { mode: 'custom_slot' }
     | null
   >(null);
-  const [mainPickerState, setMainPickerState] = useState<
-    | { mode: 'optimal'; instanceId: string; slot: GearSlot }
-    | { mode: 'custom_slot'; slot: GearSlot }
-    | null
-  >(null);
-  const [subPickerState, setSubPickerState] = useState<{
+  const [mainPickerState, setMainPickerState] = useState<{
+    instanceId: string;
     slot: GearSlot;
-    subIndex: 0 | 1 | 2;
   } | null>(null);
 
   // ユーザーが初期構成（スプラシューター1ブキ・初期メイン＆サブ）から編集済みか判定
@@ -175,25 +178,24 @@ export default function App() {
   };
 
   const mainPickerCurrentAbility = mainPickerState
-    ? mainPickerState.mode === 'optimal'
-      ? (state.targets.find((t) => t.instanceId === mainPickerState.instanceId)
-          ?.main[mainPickerState.slot] ?? null)
-      : state.customSlotBuild.slots[mainPickerState.slot].main
+    ? (state.targets.find((t) => t.instanceId === mainPickerState.instanceId)
+        ?.main[mainPickerState.slot] ?? null)
     : null;
 
-  const subPickerCurrentAbility = subPickerState
-    ? state.customSlotBuild.slots[subPickerState.slot].subs[subPickerState.subIndex]
-        .abilityId
-    : null;
-
-  const customSavedByOwnedTotal =
-    customSlotEvaluation.savedByOwnedSubChunksSum +
-    customSlotEvaluation.savedByOwnedMainChunksSum;
+  const customSavedByOwnedTotal = customSlotEvaluation
+    ? customSlotEvaluation.savedByOwnedSubChunksSum +
+      customSlotEvaluation.savedByOwnedMainChunksSum
+    : 0;
 
   const blueprintBadgeSavings =
     state.buildMode === 'custom_slot'
       ? customSavedByOwnedTotal
       : (optimizationResult?.savedVsUniform ?? 0);
+
+  const handleGoToBuildSlot = (slot: GearSlot) => {
+    setSelectedCustomSlot(slot);
+    setActiveTab('build');
+  };
 
   return (
     <div className="min-h-screen overflow-x-hidden bg-slate-50 text-slate-900">
@@ -315,10 +317,11 @@ export default function App() {
             mainCostMode={state.mainCostMode}
             incompleteTargets={incompleteTargets}
             customSlotBuild={state.customSlotBuild}
-            customSlotEvaluation={customSlotEvaluation}
+            selectedCustomSlot={selectedCustomSlot}
             showIntroGuide={!introDismissed}
             isCustomized={isCustomized}
             onChangeBuildMode={setBuildMode}
+            onSelectCustomSlot={setSelectedCustomSlot}
             onRunDemo={handleRunDemo}
             onDismissIntroGuide={handleDismissIntro}
             onOpenAddPreset={() => setPresetModalState({ mode: 'add' })}
@@ -327,7 +330,7 @@ export default function App() {
             }
             onRemoveWeapon={removeWeapon}
             onOpenMainPicker={(instanceId, slot) =>
-              setMainPickerState({ mode: 'optimal', instanceId, slot })
+              setMainPickerState({ instanceId, slot })
             }
             onAddSub={addTargetSub}
             onRemoveSub={removeTargetSub}
@@ -336,15 +339,12 @@ export default function App() {
               setPresetModalState({ mode: 'custom_slot' })
             }
             onChangeCustomSlotLabel={setCustomSlotLabel}
-            onOpenCustomSlotMainPicker={(slot) =>
-              setMainPickerState({ mode: 'custom_slot', slot })
-            }
+            onSetCustomSlotMain={setCustomSlotMain}
             onToggleCustomSlotMainOwned={toggleCustomSlotMainOwned}
             onApplySameAsMain13={applySameAsMain13}
-            onOpenCustomSlotSubPicker={(slot, subIndex) =>
-              setSubPickerState({ slot, subIndex })
-            }
+            onSetCustomSlotSub={setCustomSlotSub}
             onToggleCustomSlotSubOwned={toggleCustomSlotSubOwned}
+            onClearCustomSlot={clearCustomSlot}
           />
         ) : null}
 
@@ -353,8 +353,10 @@ export default function App() {
             <CustomSlotBlueprintView
               build={state.customSlotBuild}
               evaluation={customSlotEvaluation}
+              missingSummary={customSlotMissingSummary}
               inventory={state.inventory}
               onOpenInventory={() => setInventoryModalOpen(true)}
+              onGoToBuildSlot={handleGoToBuildSlot}
             />
           ) : (
             <BlueprintTab
@@ -377,17 +379,28 @@ export default function App() {
         {activeTab === 'gesotown' ? (
           <GesotownTab
             buildMode={state.buildMode}
+            customSlotMissingCount={customSlotMissingSummary.missingCount}
             status={gesotown.status}
             data={gesotown.data}
             evaluation={gesotownEvaluation}
             hasTargetBlueprint={
-              state.buildMode === 'custom_slot' ? true : optimizationResult !== null
+              state.buildMode === 'custom_slot'
+                ? customSlotEvaluation !== null
+                : optimizationResult !== null
             }
             excludeCheckedGears={excludeCheckedGears}
             targetLabelMap={targetLabelMap}
             onToggleExcludeCheckedGears={() => setExcludeCheckedGears((v) => !v)}
             onReload={gesotown.reload}
-            onGoToBuildTab={() => setActiveTab('build')}
+            onGoToBuildTab={() => {
+              if (
+                state.buildMode === 'custom_slot' &&
+                customSlotMissingSummary.missingSlots.length > 0
+              ) {
+                setSelectedCustomSlot(customSlotMissingSummary.missingSlots[0]);
+              }
+              setActiveTab('build');
+            }}
           />
         ) : null}
 
@@ -399,30 +412,67 @@ export default function App() {
         <div className="fixed inset-x-0 bottom-[60px] z-30 border-t border-slate-200 bg-white/95 shadow-[0_-4px_12px_rgba(15,23,42,0.06)] backdrop-blur">
           <div className="mx-auto flex max-w-lg items-center justify-between gap-2 px-3 py-2">
             {state.buildMode === 'custom_slot' ? (
-              <>
-                <div className="min-w-0">
-                  <p className="text-xs font-bold text-slate-900">
-                    あと必要かけら{' '}
-                    <span className="text-base font-extrabold text-cyan-700">
-                      {customSlotEvaluation.totalChunksNeededSum}個
-                    </span>
-                  </p>
-                  <p className="truncate text-[11px] font-semibold text-emerald-700">
-                    {customSlotEvaluation.allCompleted
-                      ? '3部位すべて完成済み！'
-                      : customSavedByOwnedTotal > 0
-                        ? `所持分で ${customSavedByOwnedTotal}個 お得！`
-                        : '所持済みチェックで差分を計算'}
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setActiveTab('blueprint')}
-                  className="inline-flex min-h-[44px] shrink-0 items-center justify-center rounded-xl bg-cyan-600 px-3.5 text-xs font-extrabold text-white shadow-xs transition hover:bg-cyan-700"
-                >
-                  ② 設計図を見る →
-                </button>
-              </>
+              customSlotEvaluation ? (
+                <>
+                  <div className="min-w-0">
+                    <p className="text-xs font-bold text-slate-900">
+                      あと必要かけら{' '}
+                      <span className="text-base font-extrabold text-cyan-700">
+                        {customSlotEvaluation.totalChunksNeededSum}個
+                      </span>
+                    </p>
+                    <p className="truncate text-[11px] font-semibold text-emerald-700">
+                      {customSlotEvaluation.allCompleted
+                        ? '3部位すべて完成済み！'
+                        : customSavedByOwnedTotal > 0
+                          ? `所持分で ${customSavedByOwnedTotal}個 お得！`
+                          : '所持済みチェックで差分を計算'}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab('blueprint')}
+                    className="inline-flex min-h-[44px] shrink-0 items-center justify-center rounded-xl bg-cyan-600 px-3.5 text-xs font-extrabold text-white shadow-xs transition hover:bg-cyan-700"
+                  >
+                    ② 設計図を見る →
+                  </button>
+                </>
+              ) : (
+                <>
+                  <div
+                    role="status"
+                    className="min-w-0 flex-1 rounded-xl border border-amber-300 bg-amber-50 px-2.5 py-1.5"
+                  >
+                    <p className="text-[11px] font-extrabold text-amber-950">
+                      未設定の枠があと {customSlotMissingSummary.missingCount} 枠あります（
+                      {customSlotMissingSummary.missingSlots
+                        .map((s) => SLOT_LABELS[s])
+                        .join('・')}
+                      ）
+                    </p>
+                    {customSlotMissingSummary.missingSlots.length > 0 &&
+                    customSlotMissingSummary.missingSlots[0] !== selectedCustomSlot ? (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setSelectedCustomSlot(customSlotMissingSummary.missingSlots[0])
+                        }
+                        className="mt-0.5 text-[11px] font-extrabold text-cyan-700 underline underline-offset-2"
+                      >
+                        {SLOT_LABELS[customSlotMissingSummary.missingSlots[0]]}
+                        タブへ移動 →
+                      </button>
+                    ) : null}
+                  </div>
+                  <button
+                    type="button"
+                    disabled
+                    className="inline-flex min-h-[44px] shrink-0 cursor-not-allowed items-center justify-center rounded-xl bg-slate-200 px-3 text-xs font-extrabold text-slate-400"
+                  >
+                    ② 設計図を見る →
+                  </button>
+                </>
+              )
             ) : optimizationResult ? (
               <>
                 <div className="min-w-0">
@@ -574,33 +624,16 @@ export default function App() {
         onClose={() => setPresetModalState(null)}
       />
 
-      {/* メインギアパワー選択モーダル */}
+      {/* メインギアパワー選択モーダル（おまかせ最安・兼用モード用） */}
       <MainAbilityPickerModal
         open={mainPickerState !== null}
         slot={mainPickerState?.slot ?? null}
         currentAbilityId={mainPickerCurrentAbility}
         onSelect={(abilityId) => {
           if (!mainPickerState) return;
-          if (mainPickerState.mode === 'optimal') {
-            setTargetMain(mainPickerState.instanceId, mainPickerState.slot, abilityId);
-          } else {
-            setCustomSlotMain(mainPickerState.slot, abilityId);
-          }
+          setTargetMain(mainPickerState.instanceId, mainPickerState.slot, abilityId);
         }}
         onClose={() => setMainPickerState(null)}
-      />
-
-      {/* サブギアパワー選択モーダル（部位ごとに作るモード用） */}
-      <SubAbilityPickerModal
-        open={subPickerState !== null}
-        slot={subPickerState?.slot ?? null}
-        subIndex={subPickerState?.subIndex ?? null}
-        currentAbilityId={subPickerCurrentAbility}
-        onSelect={(abilityId) => {
-          if (!subPickerState) return;
-          setCustomSlotSub(subPickerState.slot, subPickerState.subIndex, abilityId);
-        }}
-        onClose={() => setSubPickerState(null)}
       />
     </div>
   );

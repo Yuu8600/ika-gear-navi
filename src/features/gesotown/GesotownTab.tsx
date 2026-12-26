@@ -265,6 +265,7 @@ function OtherItemRow({
 
 interface GesotownTabProps {
   buildMode?: BuildMode;
+  customSlotMissingCount?: number;
   status: GesotownLoadStatus;
   data: SanitizedGesotownData | null;
   evaluation: GesotownEvaluationResult;
@@ -278,6 +279,7 @@ interface GesotownTabProps {
 
 export function GesotownTab({
   buildMode = 'optimal',
+  customSlotMissingCount = 0,
   status,
   data,
   evaluation,
@@ -381,16 +383,23 @@ export function GesotownTab({
       {status === 'ready' ? (
         <>
           {!hasTargetBlueprint ? (
-            <section className="rounded-2xl border border-amber-200 bg-amber-50 p-4 text-center">
+            <section
+              role="status"
+              className="rounded-2xl border border-amber-200 bg-amber-50 p-4 text-center"
+            >
               <p className="text-xs font-bold text-amber-950">
-                設計図が未完成のため買い時判定を行えません。タブ1でサブ枠を 9/9 に揃えてください。
+                {buildMode === 'custom_slot' && customSlotMissingCount > 0
+                  ? '部位ごと設計に未設定の枠があるため、全枠の設定完了後に買い時判定が表示されます'
+                  : '設計図が未完成のため買い時判定を行えません。タブ1でサブ枠を 9/9 に揃えてください。'}
               </p>
               <button
                 type="button"
                 onClick={onGoToBuildTab}
                 className="mt-3 inline-flex min-h-[44px] items-center justify-center rounded-xl bg-cyan-600 px-4 text-xs font-bold text-white hover:bg-cyan-700"
               >
-                「つくる」タブへ戻る
+                {buildMode === 'custom_slot' && customSlotMissingCount > 0
+                  ? '① つくる に戻って設定する'
+                  : '「つくる」タブへ戻る'}
               </button>
             </section>
           ) : evaluation.matches.length > 0 ? (

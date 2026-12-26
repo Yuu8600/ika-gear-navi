@@ -6,6 +6,10 @@ import {
   createDefaultCustomSlotBuild,
   customSlotToPhysicalPlans,
   evaluateCustomSlotBuild,
+  evaluateSingleCustomSlot,
+  getMissingCustomSlotSummary,
+  isCustomSlotBuildComplete,
+  isCustomSlotComplete,
 } from '../customSlotCost';
 
 function makeBuild(
@@ -40,7 +44,8 @@ describe('部位ごと差分コスト計算 (evaluateCustomSlotBuild / customSlo
         },
       });
 
-      const res = evaluateCustomSlotBuild(target);
+      const res = evaluateCustomSlotBuild(target)!;
+      expect(res).not.toBeNull();
       const clothing = res.slots.clothing;
 
       expect(clothing.remainingSubCost).toBe(expectedRemaining[ownedCount]);
@@ -91,7 +96,8 @@ describe('部位ごと差分コスト計算 (evaluateCustomSlotBuild / customSlo
       },
     });
 
-    const res = evaluateCustomSlotBuild(target);
+    const res = evaluateCustomSlotBuild(target)!;
+    expect(res).not.toBeNull();
     expect(res.slots.head.remainingSubCost).toBe(30);
     expect(res.slots.head.fromScratchSubCost).toBe(40);
     expect(res.slots.head.savedSubCost).toBe(10);
@@ -149,7 +155,8 @@ describe('部位ごと差分コスト計算 (evaluateCustomSlotBuild / customSlo
       },
     });
 
-    const res = evaluateCustomSlotBuild(target);
+    const res = evaluateCustomSlotBuild(target)!;
+    expect(res).not.toBeNull();
     expect(res.slots.head.completed).toBe(true);
     expect(res.slots.clothing.completed).toBe(false);
     expect(res.slots.shoes.completed).toBe(false);
@@ -174,18 +181,19 @@ describe('部位ごと差分コスト計算 (evaluateCustomSlotBuild / customSlo
     const target = createDefaultCustomSlotBuild();
     // デフォルト: head(お守り3種=30) + clothing(イカ速3=60) + shoes(アク強3=60) = 150
     // 同じ9枠を分散配置で作ると各部位に均等配分されて 90個（10×9）になる
-    const noInvRes = evaluateCustomSlotBuild(target);
+    const noInvRes = evaluateCustomSlotBuild(target)!;
+    expect(noInvRes).not.toBeNull();
     expect(noInvRes.optimalSubComparison.customRemainingSubSum).toBe(150);
     expect(noInvRes.optimalSubComparison.customFromScratchSubSum).toBe(150);
     expect(noInvRes.optimalSubComparison.distributedFromScratchSubSum).toBe(90);
     expect(noInvRes.totalShortageSum).toBe(150);
 
     // Ver.12配布かけら（全14種×100個）を適用すると不足0
-    const ver12Res = evaluateCustomSlotBuild(target, createVer12Inventory());
+    const ver12Res = evaluateCustomSlotBuild(target, createVer12Inventory())!;
     expect(ver12Res.totalShortageSum).toBe(0);
 
     // 一部在庫あり（イカ速40個所持）→ イカ速不足20個
-    const partialRes = evaluateCustomSlotBuild(target, { swim_speed_up: 40 });
+    const partialRes = evaluateCustomSlotBuild(target, { swim_speed_up: 40 })!;
     expect(partialRes.shortageChunks.swim_speed_up).toBe(20);
     expect(partialRes.totalShortageSum).toBe(110);
   });
@@ -260,9 +268,55 @@ describe('部位ごと差分コスト計算 (evaluateCustomSlotBuild / customSlo
       shoes: { main: 'stealth_jump', mainOwned: true, subs: allOwnedSub },
     });
 
-    const ev = evaluateCustomSlotBuild(target);
+    const ev = evaluateCustomSlotBuild(target)!;
+    expect(ev).not.toBeNull();
     expect(ev.allCompleted).toBe(true);
     expect(ev.totalChunksNeededSum).toBe(0);
     expect(customSlotToPhysicalPlans(target, ev)).toEqual([]);
+  });
+
+  it('未設定枠（null）を含む場合は案Bガードにより evaluateCustomSlotBuild=null・customSlotToPhysicalPlans=[] になること', () => {
+    const partialTarget = makeBuild({
+      // アタマを4枠すべてクリア
+      head: {
+        main: null,
+        mainOwned: false,
+        subs: [
+          { abilityId: null, owned: false },
+          { abilityId: null, owned: false },
+          { abilityId: null, owned: false },
+        ],
+      },
+      // クツのサブ2枠目だけ未設定
+      shoes: {
+        main: 'stealth_jump',
+        mainOwned: true,
+        subs: [
+          { abilityId: 'intensify_action', owned: true },
+          { abilityId: null, owned: false },
+          { abilityId: 'intensify_action', owned: false },
+        ],
+      },
+    });
+
+    expect(isCustomSlotComplete(partialTarget.slots.head)).toBe(false);
+    expect(isCustomSlotComplete(partialTarget.slots.clothing)).toBe(true);
+    expect(isCustomSlotComplete(partialTarget.slots.shoes)).toBe(false);
+    expect(isCustomSlotBuildComplete(partialTarget)).toBe(false);
+
+    const missing = getMissingCustomSlotSummary(partialTarget);
+    expect(missing.missingCount).toBe(5);
+    expect(missing.missingSlots).toEqual(['head', 'shoes']);
+
+    // 単一部位評価は埋まっているフクのみ結果を返し、未完部位は null
+    expect(evaluateSingleCustomSlot('head', partialTarget.slots.head)).toBeNull();
+    expect(
+      evaluateSingleCustomSlot('clothing', partialTarget.slots.clothing)?.remainingSubCost,
+    ).toBe(60);
+    expect(evaluateSingleCustomSlot('shoes', partialTarget.slots.shoes)).toBeNull();
+
+    // 全体評価は案Bにより null、ゲソタウン用プランも空配列
+    expect(evaluateCustomSlotBuild(partialTarget)).toBeNull();
+    expect(customSlotToPhysicalPlans(partialTarget)).toEqual([]);
   });
 });

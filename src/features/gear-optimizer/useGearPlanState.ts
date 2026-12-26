@@ -6,6 +6,7 @@ import type {
   CustomGearSlotPlan,
   CustomSlotBuildEvaluation,
   CustomSlotBuildTarget,
+  CustomSlotMissingSummary,
   GearSlot,
   MainCostMode,
   NormalAbilityId,
@@ -19,6 +20,7 @@ import {
   createDefaultCustomSlotBuild,
   customSlotToPhysicalPlans,
   evaluateCustomSlotBuild,
+  getMissingCustomSlotSummary,
 } from './customSlotCost';
 import {
   CUSTOM_SLOT_SHARE_QUERY_PARAM,
@@ -166,16 +168,21 @@ function isValidCustomSlotBuild(value: unknown): value is CustomSlotBuildTarget 
     const plan = slotsObj[slot];
     if (!plan || typeof plan !== 'object') return false;
     const p = plan as Record<string, unknown>;
-    if (typeof p.main !== 'string') return false;
-    const master = ABILITY_MAP[p.main as AbilityId];
-    if (!master || p.main === 'ability_doubler') return false;
-    if (master.allowedSlot !== 'any' && master.allowedSlot !== slot) return false;
+    if (p.main !== null) {
+      if (typeof p.main !== 'string') return false;
+      const master = ABILITY_MAP[p.main as AbilityId];
+      if (!master || p.main === 'ability_doubler') return false;
+      if (master.allowedSlot !== 'any' && master.allowedSlot !== slot) return false;
+    }
     if (typeof p.mainOwned !== 'boolean') return false;
     if (!Array.isArray(p.subs) || p.subs.length !== 3) return false;
     for (const sub of p.subs) {
       if (!sub || typeof sub !== 'object') return false;
       const s = sub as Record<string, unknown>;
-      if (typeof s.abilityId !== 'string' || !NORMAL_ID_SET.has(s.abilityId)) {
+      if (
+        s.abilityId !== null &&
+        (typeof s.abilityId !== 'string' || !NORMAL_ID_SET.has(s.abilityId))
+      ) {
         return false;
       }
       if (typeof s.owned !== 'boolean') return false;
@@ -466,9 +473,14 @@ export function useGearPlanState() {
     }
   }, [incompleteTargets.length, state.targets, state.mainCostMode, state.inventory]);
 
-  const customSlotEvaluation: CustomSlotBuildEvaluation = useMemo(
+  const customSlotEvaluation: CustomSlotBuildEvaluation | null = useMemo(
     () => evaluateCustomSlotBuild(state.customSlotBuild, state.inventory),
     [state.customSlotBuild, state.inventory],
+  );
+
+  const customSlotMissingSummary: CustomSlotMissingSummary = useMemo(
+    () => getMissingCustomSlotSummary(state.customSlotBuild),
+    [state.customSlotBuild],
   );
 
   const customSlotPhysicalPlans: PhysicalGearPlan[] = useMemo(
@@ -610,40 +622,57 @@ export function useGearPlanState() {
     }));
   }, []);
 
-  const setCustomSlotMain = useCallback((slot: GearSlot, abilityId: AbilityId) => {
-    setState((prev) => ({
-      ...prev,
-      customSlotBuild: {
-        ...prev.customSlotBuild,
-        slots: {
-          ...prev.customSlotBuild.slots,
-          [slot]: {
-            ...prev.customSlotBuild.slots[slot],
-            main: abilityId,
+  const setCustomSlotMain = useCallback(
+    (slot: GearSlot, abilityId: AbilityId | null) => {
+      setState((prev) => {
+        const currentSlot = prev.customSlotBuild.slots[slot];
+        const nextMainOwned =
+          abilityId === null
+            ? false
+            : currentSlot.main === abilityId
+              ? currentSlot.mainOwned
+              : true;
+        return {
+          ...prev,
+          customSlotBuild: {
+            ...prev.customSlotBuild,
+            slots: {
+              ...prev.customSlotBuild.slots,
+              [slot]: {
+                ...currentSlot,
+                main: abilityId,
+                mainOwned: nextMainOwned,
+              },
+            },
           },
-        },
-      },
-    }));
-  }, []);
+        };
+      });
+    },
+    [],
+  );
 
   const toggleCustomSlotMainOwned = useCallback((slot: GearSlot) => {
-    setState((prev) => ({
-      ...prev,
-      customSlotBuild: {
-        ...prev.customSlotBuild,
-        slots: {
-          ...prev.customSlotBuild.slots,
-          [slot]: {
-            ...prev.customSlotBuild.slots[slot],
-            mainOwned: !prev.customSlotBuild.slots[slot].mainOwned,
+    setState((prev) => {
+      const currentSlot = prev.customSlotBuild.slots[slot];
+      if (currentSlot.main === null) return prev;
+      return {
+        ...prev,
+        customSlotBuild: {
+          ...prev.customSlotBuild,
+          slots: {
+            ...prev.customSlotBuild.slots,
+            [slot]: {
+              ...currentSlot,
+              mainOwned: !currentSlot.mainOwned,
+            },
           },
         },
-      },
-    }));
+      };
+    });
   }, []);
 
   const setCustomSlotSub = useCallback(
-    (slot: GearSlot, subIndex: 0 | 1 | 2, abilityId: NormalAbilityId) => {
+    (slot: GearSlot, subIndex: 0 | 1 | 2, abilityId: NormalAbilityId | null) => {
       setState((prev) => {
         const currentSlot = prev.customSlotBuild.slots[slot];
         const nextSubs: CustomGearSlotPlan['subs'] = [
@@ -652,11 +681,14 @@ export function useGearPlanState() {
           { ...currentSlot.subs[2] },
         ];
         const prevEntry = nextSubs[subIndex];
-        nextSubs[subIndex] = {
-          abilityId,
-          // 同じパワーなら所持状態を維持し、変わった枠だけ未所持にリセット
-          owned: prevEntry.abilityId === abilityId ? prevEntry.owned : false,
-        };
+        nextSubs[subIndex] =
+          abilityId === null
+            ? { abilityId: null, owned: false }
+            : {
+                abilityId,
+                // 同じパワーなら所持状態を維持し、変わった枠／空枠からの新規セットは未所持にリセット
+                owned: prevEntry.abilityId === abilityId ? prevEntry.owned : false,
+              };
         return {
           ...prev,
           customSlotBuild: {
@@ -679,6 +711,7 @@ export function useGearPlanState() {
     (slot: GearSlot, subIndex: 0 | 1 | 2) => {
       setState((prev) => {
         const currentSlot = prev.customSlotBuild.slots[slot];
+        if (currentSlot.subs[subIndex].abilityId === null) return prev;
         const nextSubs: CustomGearSlotPlan['subs'] = [
           { ...currentSlot.subs[0] },
           { ...currentSlot.subs[1] },
@@ -706,9 +739,31 @@ export function useGearPlanState() {
     [],
   );
 
+  const clearCustomSlot = useCallback((slot: GearSlot) => {
+    setState((prev) => ({
+      ...prev,
+      customSlotBuild: {
+        ...prev.customSlotBuild,
+        slots: {
+          ...prev.customSlotBuild.slots,
+          [slot]: {
+            main: null,
+            mainOwned: false,
+            subs: [
+              { abilityId: null, owned: false },
+              { abilityId: null, owned: false },
+              { abilityId: null, owned: false },
+            ],
+          },
+        },
+      },
+    }));
+  }, []);
+
   const applySameAsMain13 = useCallback((slot: GearSlot) => {
     setState((prev) => {
       const currentSlot = prev.customSlotBuild.slots[slot];
+      if (currentSlot.main === null) return prev;
       const master = ABILITY_MAP[currentSlot.main];
       if (!master || master.category !== 'normal') {
         return prev;
@@ -826,6 +881,7 @@ export function useGearPlanState() {
     optimizationResult,
     solverError,
     customSlotEvaluation,
+    customSlotMissingSummary,
     customSlotPhysicalPlans,
     targetLabelMap,
     setBuildMode,
@@ -842,6 +898,7 @@ export function useGearPlanState() {
     toggleCustomSlotMainOwned,
     setCustomSlotSub,
     toggleCustomSlotSubOwned,
+    clearCustomSlot,
     applySameAsMain13,
     applyVer12Inventory,
     resetInventory,
