@@ -9,6 +9,7 @@ export {
   ChunkHexIcon,
   CloseIcon,
   CopyIcon,
+  HelpIcon,
   InfoIcon,
   LinkIcon,
   PlusIcon,

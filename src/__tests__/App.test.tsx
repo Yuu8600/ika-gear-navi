@@ -3,6 +3,7 @@ import '@testing-library/jest-dom/vitest';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import App from '../App';
+import { INTRO_DISMISSED_STORAGE_KEY } from '../components';
 import { WEAPON_PRESETS } from '../data';
 import { encodePlanToQuery } from '../features/gear-optimizer/shareUrl';
 import { GEAR_PLAN_STORAGE_KEY } from '../features/gear-optimizer/useGearPlanState';
@@ -54,7 +55,7 @@ function mockFetchSuccess(data: SanitizedGesotownData = MOCK_GESOTOWN_DATA) {
   );
 }
 
-describe('イカギア最安ナビ UI統合テスト (Step 3〜4)', () => {
+describe('イカギア最安ナビ UI統合テスト', () => {
   beforeEach(() => {
     window.localStorage.clear();
     window.history.replaceState(null, '', '/');
@@ -66,31 +67,35 @@ describe('イカギア最安ナビ UI統合テスト (Step 3〜4)', () => {
     vi.unstubAllGlobals();
   });
 
-  it('1. 初期表示でプリセット1ブキ（スプラシューター）が読み込まれ、エラーなく最適化サマリーが表示されること', () => {
+  it('1. 初期表示で導入ガイドカード・プリセット1ブキ・最適化サマリーが表示されること', () => {
     render(<App />);
 
     expect(screen.getByText('イカギア最安ナビ')).toBeInTheDocument();
+    // 導入ガイドカード（3ステップ＋1タップ体験デモCTA）
+    expect(screen.getByRole('region', { name: '使い方ガイド' })).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', {
+        name: '例を見る：2ブキ兼用でかけら130個節約を試す →',
+      }),
+    ).toBeInTheDocument();
+
     expect(screen.getByText('スプラシューター')).toBeInTheDocument();
     expect(screen.getByText('9/9')).toBeInTheDocument();
     expect(screen.getByText(/必要かけら/)).toBeInTheDocument();
     expect(screen.getByText(/統一ギアより.*お得！/)).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: '設計図を見る →' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '② 設計図を見る →' })).toBeInTheDocument();
   });
 
-  it('2. 2ブキ目を追加して「設計図」タブへ切り替えると、兼用パーツ（兼用表示）と節約かけら数が描画されること', () => {
+  it('2. 体験デモCTAを押すと2ブキ構成がロードされタブ2「設計図」へ遷移し、兼用パーツと節約かけら数が描画されること', () => {
     render(<App />);
 
     fireEvent.click(
       screen.getByRole('button', {
-        name: '2ブキ兼用サンプル（スシ＋.52ガロン）を試す',
+        name: '例を見る：2ブキ兼用でかけら130個節約を試す →',
       }),
     );
 
-    expect(screen.getByText('スプラシューター')).toBeInTheDocument();
-    expect(screen.getByText('.52ガロン')).toBeInTheDocument();
-
-    fireEvent.click(screen.getByRole('button', { name: '設計図を見る →' }));
-
+    // そのままタブ2「設計図」へ自動遷移し、兼用パーツ帯と圧縮・節約表示が描画されること
     const sharedLabels = screen.getAllByText(/2ブキ兼用/);
     expect(sharedLabels.length).toBeGreaterThanOrEqual(1);
     expect(screen.getByText(/2個圧縮に成功！/)).toBeInTheDocument();
@@ -101,10 +106,13 @@ describe('イカギア最安ナビ UI統合テスト (Step 3〜4)', () => {
   it('3. 手持ちかけらモーダルで「Ver.12配布かけら」をセットすると不足0に更新されること', () => {
     render(<App />);
 
-    fireEvent.click(screen.getByRole('button', { name: '設計図を見る →' }));
+    fireEvent.click(screen.getByRole('button', { name: '② 設計図を見る →' }));
     expect(screen.getByText(/不足かけら合計：/)).toBeInTheDocument();
+    expect(
+      screen.getByText(/Ver\.12配布かけら（全14種×各100個）を1タップで反映できます/),
+    ).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole('button', { name: /手持ちかけら$/ }));
+    fireEvent.click(screen.getByRole('button', { name: '手持ちかけら設定' }));
     expect(screen.getByRole('dialog', { name: '手持ちかけら設定' })).toBeInTheDocument();
 
     fireEvent.click(
@@ -140,19 +148,19 @@ describe('イカギア最安ナビ UI統合テスト (Step 3〜4)', () => {
   it('5. LocalStorageへの保存と再マウント復元、および破損JSONからの安全フォールバックが機能すること', () => {
     const { unmount } = render(<App />);
 
+    // 体験デモCTAで2ブキロード＆タブ2へ遷移
     fireEvent.click(
       screen.getByRole('button', {
-        name: '2ブキ兼用サンプル（スシ＋.52ガロン）を試す',
+        name: '例を見る：2ブキ兼用でかけら130個節約を試す →',
       }),
     );
-    fireEvent.click(screen.getByRole('button', { name: /手持ちかけら/ }));
+    fireEvent.click(screen.getByRole('button', { name: '手持ちかけら設定' }));
     fireEvent.click(
       screen.getByRole('button', {
         name: 'Ver.12配布かけら（全14種×各100個）をセット',
       }),
     );
     fireEvent.click(screen.getByRole('button', { name: '閉じる' }));
-    fireEvent.click(screen.getByRole('button', { name: '設計図を見る →' }));
 
     const checkButtons = screen.getAllByRole('button', { name: '作成済み' });
     fireEvent.click(checkButtons[0]);
@@ -167,7 +175,7 @@ describe('イカギア最安ナビ UI統合テスト (Step 3〜4)', () => {
     expect(screen.getByText('.52ガロン')).toBeInTheDocument();
     expect(screen.getByText('Ver.12')).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole('button', { name: '設計図を見る →' }));
+    fireEvent.click(screen.getByRole('button', { name: '② 設計図を見る →' }));
     expect(screen.getByRole('button', { name: '完了' })).toBeInTheDocument();
     unmount2();
 
@@ -180,12 +188,10 @@ describe('イカギア最安ナビ UI統合テスト (Step 3〜4)', () => {
   it('6. ゲソタウンJSON読み込み成功時にボトムナビバッジとタブ3買い時カードが描画されること', async () => {
     render(<App />);
 
-    // 初期のスプラシューター（クツ: ステジャ）にモックのバラズシステジャスニーカーが一致し、通知バッジが表示される
     const badge = await screen.findByTestId('gesotown-badge');
     expect(badge).toHaveTextContent('1件');
 
-    // ボトムナビの「ゲソタウン」タブへ切り替え
-    fireEvent.click(screen.getByRole('button', { name: /ゲソタウン/ }));
+    fireEvent.click(screen.getByRole('button', { name: /③ ゲソタウン/ }));
 
     expect(screen.getByText('バラズシステジャスニーカー')).toBeInTheDocument();
     expect(screen.getByText(/かけら45個（15×3）を節約/)).toBeInTheDocument();
@@ -200,8 +206,7 @@ describe('イカギア最安ナビ UI統合テスト (Step 3〜4)', () => {
 
     render(<App />);
 
-    // ボトムナビの「ゲソタウン」タブへ切り替え
-    fireEvent.click(screen.getByRole('button', { name: /ゲソタウン/ }));
+    fireEvent.click(screen.getByRole('button', { name: /③ ゲソタウン/ }));
 
     await waitFor(() => {
       expect(
@@ -239,13 +244,11 @@ describe('イカギア最安ナビ UI統合テスト (Step 3〜4)', () => {
 
     render(<App />);
 
-    // 共有プレビューバナーと共有されたブキの設計図が表示されること
     expect(
       screen.getByText('共有URLの構成を表示しています（あなたの保存データは変更されていません）'),
     ).toBeInTheDocument();
     expect(screen.getAllByText('共有スプラローラー').length).toBeGreaterThanOrEqual(1);
 
-    // URLをコピー・テキストでコピーボタンが動作すること
     fireEvent.click(screen.getByRole('button', { name: 'URLをコピー' }));
     await waitFor(() => {
       expect(screen.getByText('共有URLをコピーしました！')).toBeInTheDocument();
@@ -258,7 +261,6 @@ describe('イカギア最安ナビ UI統合テスト (Step 3〜4)', () => {
     });
     expect(writeTextMock).toHaveBeenCalledTimes(2);
 
-    // 「自分の端末に保存」を押すとプレビューバナーが消え LocalStorage へ保存される
     fireEvent.click(screen.getByRole('button', { name: '自分の端末に保存' }));
     expect(
       screen.queryByText(
@@ -295,5 +297,48 @@ describe('イカギア最安ナビ UI統合テスト (Step 3〜4)', () => {
     expect(dialog).toHaveTextContent('任天堂株式会社とは一切関係ありません');
     expect(dialog).toHaveTextContent('LocalStorage');
     expect(dialog).toHaveTextContent('Data provided by Splatoon3.ink');
+  });
+
+  it('11. 導入ガイドを「わかった（閉じる）」で閉じると再マウント後も維持され、ヘッダーの「?」ボタンで再表示できること', () => {
+    const { unmount } = render(<App />);
+
+    expect(screen.getByRole('region', { name: '使い方ガイド' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'わかった（閉じる）' }));
+
+    expect(screen.queryByRole('region', { name: '使い方ガイド' })).not.toBeInTheDocument();
+    expect(window.localStorage.getItem(INTRO_DISMISSED_STORAGE_KEY)).toBe('1');
+
+    // 再マウント後も閉じた状態が維持されること
+    unmount();
+    render(<App />);
+    expect(screen.queryByRole('region', { name: '使い方ガイド' })).not.toBeInTheDocument();
+
+    // ヘッダーの「?」ボタン（使い方を表示）で再表示できること
+    fireEvent.click(screen.getByRole('button', { name: '使い方を表示' }));
+    expect(screen.getByRole('region', { name: '使い方ガイド' })).toBeInTheDocument();
+  });
+
+  it('12. ユーザーが構成を編集済みの場合は体験デモCTA押下時に誤消去防止の確認が表示されること', () => {
+    render(<App />);
+
+    // サブ枠を1枠減らして初期状態から変更する
+    const removeSubButtons = screen.getAllByRole('button', {
+      name: /スプラシューターのサブから.*を1枠削除/,
+    });
+    fireEvent.click(removeSubButtons[0]);
+
+    // 体験デモCTAを押すと即上書きせず確認が表示されること
+    fireEvent.click(
+      screen.getByRole('button', {
+        name: '例を見る：2ブキ兼用でかけら130個節約を試す →',
+      }),
+    );
+    expect(
+      screen.getByText(/現在の構成がサンプル（スプラシューター＋\.52ガロン）に置き換わります/),
+    ).toBeInTheDocument();
+
+    // 「置き換えて試す」を押すとサンプルが適用され設計図タブへ遷移すること
+    fireEvent.click(screen.getByRole('button', { name: '置き換えて試す' }));
+    expect(screen.getAllByText(/2ブキ兼用/).length).toBeGreaterThanOrEqual(1);
   });
 });

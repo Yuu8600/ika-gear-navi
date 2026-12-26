@@ -374,14 +374,19 @@ export function BlueprintTab({
             </div>
           ) : (
             <div className="rounded-xl border border-amber-200 bg-amber-50/70 p-3">
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-xs font-bold text-amber-950">
-                  不足かけら合計：{result.totalShortageSum}個
-                </span>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <span className="text-xs font-bold text-amber-950">
+                    不足かけら合計：{result.totalShortageSum}個
+                  </span>
+                  <p className="mt-0.5 text-[11px] text-amber-900/80">
+                    Ver.12配布かけら（全14種×各100個）を1タップで反映できます
+                  </p>
+                </div>
                 <button
                   type="button"
                   onClick={onOpenInventory}
-                  className="inline-flex min-h-[36px] items-center gap-1 rounded-lg bg-white px-2.5 text-xs font-bold text-cyan-700 ring-1 ring-cyan-200 hover:bg-cyan-50"
+                  className="inline-flex min-h-[44px] shrink-0 items-center gap-1 rounded-xl bg-white px-3 text-xs font-bold text-cyan-700 ring-1 ring-cyan-200 hover:bg-cyan-50"
                 >
                   <ChunkHexIcon className="h-3.5 w-3.5" />
                   <span>手持ちかけらを設定</span>

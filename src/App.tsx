@@ -3,9 +3,15 @@ import {
   BlueprintIcon,
   ChunkHexIcon,
   DisclaimerFooter,
+  HelpIcon,
+  IntroGuideCard,
+  loadIntroDismissed,
+  ModalSheet,
+  saveIntroDismissed,
   StoreIcon,
   WrenchIcon,
 } from './components';
+import { WEAPON_PRESETS } from './data';
 import { BuildTab } from './features/gear-optimizer/components/BuildTab';
 import { BlueprintTab } from './features/gear-optimizer/components/BlueprintTab';
 import { InventoryModal } from './features/gear-optimizer/components/InventoryModal';
@@ -17,7 +23,7 @@ import {
   GesotownTab,
   useGesotownData,
 } from './features/gesotown';
-import type { GearSlot } from './types/gear';
+import type { GearSlot, NormalAbilityId } from './types/gear';
 
 type ActiveTab = 'build' | 'blueprint' | 'gesotown';
 
@@ -71,6 +77,10 @@ export default function App() {
   const [activeTab, setActiveTab] = useState<ActiveTab>(
     isViewingSharedPlan ? 'blueprint' : 'build',
   );
+  const [introDismissed, setIntroDismissed] = useState<boolean>(() =>
+    loadIntroDismissed(),
+  );
+  const [helpModalOpen, setHelpModalOpen] = useState(false);
   const [inventoryModalOpen, setInventoryModalOpen] = useState(false);
   const [presetModalState, setPresetModalState] = useState<
     { mode: 'add' } | { mode: 'replace'; instanceId: string } | null
@@ -79,6 +89,62 @@ export default function App() {
     instanceId: string;
     slot: GearSlot;
   } | null>(null);
+
+  // ユーザーが初期構成（スプラシューター1ブキ・初期メイン＆サブ）から編集済みか判定
+  const isCustomized = useMemo(() => {
+    if (state.targets.length !== 1) return true;
+    const first = state.targets[0];
+    const defaultPreset = WEAPON_PRESETS.find((p) => p.id === 'splattershot');
+    if (!defaultPreset) return false;
+    if (first.presetId !== defaultPreset.id) return true;
+    if (
+      first.main.head !== defaultPreset.main.head ||
+      first.main.clothing !== defaultPreset.main.clothing ||
+      first.main.shoes !== defaultPreset.main.shoes
+    ) {
+      return true;
+    }
+    const defaultSubs = defaultPreset.subCounts as Partial<
+      Record<NormalAbilityId, number>
+    >;
+    const allKeys = new Set([
+      ...Object.keys(defaultSubs),
+      ...Object.keys(first.subCounts),
+    ]) as Set<NormalAbilityId>;
+    for (const k of allKeys) {
+      if ((first.subCounts[k] ?? 0) !== (defaultSubs[k] ?? 0)) {
+        return true;
+      }
+    }
+    return false;
+  }, [state.targets]);
+
+  const hasAnyInventory = useMemo(
+    () => Object.values(state.inventory).some((v) => typeof v === 'number' && v > 0),
+    [state.inventory],
+  );
+
+  const handleDismissIntro = () => {
+    setIntroDismissed(true);
+    saveIntroDismissed(true);
+    setHelpModalOpen(false);
+  };
+
+  const handleToggleHelp = () => {
+    if (activeTab === 'build') {
+      const nextDismissed = !introDismissed;
+      setIntroDismissed(nextDismissed);
+      saveIntroDismissed(nextDismissed);
+    } else {
+      setHelpModalOpen((open) => !open);
+    }
+  };
+
+  const handleRunDemo = () => {
+    loadTwoWeaponSample();
+    setHelpModalOpen(false);
+    setActiveTab('blueprint');
+  };
 
   const mainPickerCurrentAbility = mainPickerState
     ? (state.targets.find((t) => t.instanceId === mainPickerState.instanceId)
@@ -89,7 +155,7 @@ export default function App() {
     <div className="min-h-screen overflow-x-hidden bg-slate-50 text-slate-900">
       {/* 固定ヘッダー */}
       <header className="fixed inset-x-0 top-0 z-30 border-b border-slate-200 bg-white/95 backdrop-blur">
-        <div className="mx-auto flex h-14 max-w-lg items-center justify-between gap-2 px-3">
+        <div className="mx-auto flex h-14 max-w-lg items-center justify-between gap-1.5 px-3">
           <div className="flex min-w-0 items-center gap-2">
             {/* オリジナル幾何学ギアアイコン */}
             <svg
@@ -109,24 +175,41 @@ export default function App() {
                 strokeLinecap="round"
               />
             </svg>
-            <h1 className="truncate text-base font-extrabold tracking-tight text-slate-900">
+            <h1 className="truncate text-[15px] font-extrabold tracking-tight text-slate-900">
               イカギア最安ナビ
             </h1>
           </div>
 
-          <button
-            type="button"
-            onClick={() => setInventoryModalOpen(true)}
-            className="inline-flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs font-bold text-slate-800 transition hover:border-cyan-400 hover:bg-cyan-50"
-          >
-            <ChunkHexIcon className="h-4 w-4 text-cyan-600" />
-            <span>手持ちかけら</span>
-            {state.ver12PresetApplied ? (
-              <span className="rounded-full bg-fuchsia-600 px-1.5 py-0.5 text-[10px] font-bold text-white">
-                Ver.12
-              </span>
-            ) : null}
-          </button>
+          <div className="flex shrink-0 items-center gap-1">
+            <button
+              type="button"
+              onClick={() => setInventoryModalOpen(true)}
+              aria-label="手持ちかけら設定"
+              className="inline-flex min-h-[44px] shrink-0 items-center gap-1 rounded-xl border border-slate-200 bg-slate-50 px-2.5 text-xs font-bold text-slate-800 transition hover:border-cyan-400 hover:bg-cyan-50"
+            >
+              <ChunkHexIcon className="h-4 w-4 text-cyan-600" />
+              <span>かけら</span>
+              {state.ver12PresetApplied ? (
+                <span className="rounded-full bg-fuchsia-600 px-1.5 py-0.5 text-[10px] font-bold text-white">
+                  Ver.12
+                </span>
+              ) : !hasAnyInventory ? (
+                <span className="rounded-full bg-cyan-50 px-1.5 py-0.5 text-[9px] font-bold text-cyan-700 ring-1 ring-cyan-200">
+                  未設定
+                </span>
+              ) : null}
+            </button>
+
+            <button
+              type="button"
+              onClick={handleToggleHelp}
+              aria-label="使い方を表示"
+              aria-expanded={activeTab === 'build' ? !introDismissed : helpModalOpen}
+              className="inline-flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-slate-50 text-slate-600 transition hover:border-cyan-400 hover:bg-cyan-50 hover:text-cyan-700"
+            >
+              <HelpIcon className="h-5 w-5" />
+            </button>
+          </div>
         </div>
       </header>
 
@@ -186,6 +269,10 @@ export default function App() {
             targets={state.targets}
             mainCostMode={state.mainCostMode}
             incompleteTargets={incompleteTargets}
+            showIntroGuide={!introDismissed}
+            isCustomized={isCustomized}
+            onRunDemo={handleRunDemo}
+            onDismissIntroGuide={handleDismissIntro}
             onOpenAddPreset={() => setPresetModalState({ mode: 'add' })}
             onOpenReplacePreset={(instanceId) =>
               setPresetModalState({ mode: 'replace', instanceId })
@@ -197,7 +284,6 @@ export default function App() {
             onAddSub={addTargetSub}
             onRemoveSub={removeTargetSub}
             onChangeMainCostMode={setMainCostMode}
-            onLoadTwoWeaponSample={loadTwoWeaponSample}
           />
         ) : null}
 
@@ -257,14 +343,17 @@ export default function App() {
                 <button
                   type="button"
                   onClick={() => setActiveTab('blueprint')}
-                  className="inline-flex min-h-[44px] shrink-0 items-center justify-center rounded-xl bg-cyan-600 px-4 text-xs font-bold text-white shadow-xs transition hover:bg-cyan-700"
+                  className="inline-flex min-h-[44px] shrink-0 items-center justify-center rounded-xl bg-cyan-600 px-3.5 text-xs font-extrabold text-white shadow-xs transition hover:bg-cyan-700"
                 >
-                  設計図を見る →
+                  ② 設計図を見る →
                 </button>
               </>
             ) : (
-              <div className="flex min-h-[44px] w-full items-center">
-                <p className="text-xs font-bold text-amber-900">
+              <div
+                role="status"
+                className="flex min-h-[44px] w-full items-center rounded-xl border border-amber-300 bg-amber-50 px-3 py-1.5"
+              >
+                <p className="text-xs font-bold text-amber-950">
                   {incompleteTargets[0]?.message ??
                     solverError ??
                     'すべてのブキのサブ枠を9/9にしてください'}
@@ -275,7 +364,7 @@ export default function App() {
         </div>
       ) : null}
 
-      {/* 固定ボトムナビゲーション（3タブ） */}
+      {/* 固定ボトムナビゲーション（3タブ・番号付き導線） */}
       <nav
         aria-label="メインナビゲーション"
         className="fixed inset-x-0 bottom-0 z-30 border-t border-slate-200 bg-white"
@@ -285,30 +374,30 @@ export default function App() {
             type="button"
             onClick={() => setActiveTab('build')}
             aria-current={activeTab === 'build' ? 'page' : undefined}
-            className={`flex min-h-[44px] flex-col items-center justify-center gap-0.5 text-[11px] font-bold transition ${
+            className={`flex min-h-[44px] flex-col items-center justify-center gap-0.5 text-[11px] font-bold whitespace-nowrap transition ${
               activeTab === 'build'
                 ? 'text-cyan-700'
                 : 'text-slate-500 hover:text-slate-800'
             }`}
           >
             <WrenchIcon className="h-5 w-5" />
-            <span>つくる</span>
+            <span>① つくる</span>
           </button>
 
           <button
             type="button"
             onClick={() => setActiveTab('blueprint')}
             aria-current={activeTab === 'blueprint' ? 'page' : undefined}
-            className={`relative flex min-h-[44px] flex-col items-center justify-center gap-0.5 text-[11px] font-bold transition ${
+            className={`relative flex min-h-[44px] flex-col items-center justify-center gap-0.5 text-[11px] font-bold whitespace-nowrap transition ${
               activeTab === 'blueprint'
                 ? 'text-cyan-700'
                 : 'text-slate-500 hover:text-slate-800'
             }`}
           >
             <BlueprintIcon className="h-5 w-5" />
-            <span>設計図</span>
+            <span>② 設計図</span>
             {optimizationResult && optimizationResult.savedVsUniform > 0 ? (
-              <span className="absolute top-1 right-2 rounded-full bg-amber-500 px-1.5 py-0.5 text-[9px] leading-none font-extrabold text-white">
+              <span className="absolute top-1 right-1.5 rounded-full bg-amber-500 px-1.5 py-0.5 text-[9px] leading-none font-extrabold text-white">
                 -{optimizationResult.savedVsUniform}個
               </span>
             ) : null}
@@ -318,18 +407,18 @@ export default function App() {
             type="button"
             onClick={() => setActiveTab('gesotown')}
             aria-current={activeTab === 'gesotown' ? 'page' : undefined}
-            className={`relative flex min-h-[44px] flex-col items-center justify-center gap-0.5 text-[11px] font-bold transition ${
+            className={`relative flex min-h-[44px] flex-col items-center justify-center gap-0.5 text-[11px] font-bold whitespace-nowrap transition ${
               activeTab === 'gesotown'
                 ? 'text-cyan-700'
                 : 'text-slate-500 hover:text-slate-800'
             }`}
           >
             <StoreIcon className="h-5 w-5" />
-            <span>ゲソタウン</span>
+            <span>③ ゲソタウン</span>
             {gesotown.status === 'ready' && gesotownEvaluation.highPriorityCount > 0 ? (
               <span
                 data-testid="gesotown-badge"
-                className="absolute top-1 right-3 rounded-full bg-fuchsia-600 px-1.5 py-0.5 text-[9px] leading-none font-extrabold text-white"
+                className="absolute top-1 right-2 rounded-full bg-fuchsia-600 px-1.5 py-0.5 text-[9px] leading-none font-extrabold text-white"
               >
                 {gesotownEvaluation.highPriorityCount}件
               </span>
@@ -337,6 +426,21 @@ export default function App() {
           </button>
         </div>
       </nav>
+
+      {/* 使い方モーダル（タブ2・タブ3表示中にヘッダーの「?」を押したとき） */}
+      <ModalSheet
+        open={helpModalOpen}
+        title="イカギア最安ナビの使い方"
+        subtitle="3ステップでかけら最安ギア＆買い時が分かります"
+        onClose={() => setHelpModalOpen(false)}
+      >
+        <IntroGuideCard
+          isCustomized={isCustomized}
+          inModal
+          onRunDemo={handleRunDemo}
+          onDismiss={handleDismissIntro}
+        />
+      </ModalSheet>
 
       {/* 手持ちかけらモーダル */}
       <InventoryModal
