@@ -1,0 +1,108 @@
+{
+  "schemaVersion": 1,
+  "fetchedAt": "2026-12-26T09:31:24.078Z",
+  "sourceName": "Splatoon3.ink",
+  "pickupBrandId": "annaki",
+  "pickupSaleEndTime": "2026-12-27T00:00:00Z",
+  "items": [
+    {
+      "id": "U2FsZUdlYXItMF8xNzk4MjQzMjAwXzA=",
+      "source": "pickup",
+      "gearNameJa": "アナアキスクエアグラス",
+      "slot": "head",
+      "brandId": "annaki",
+      "mainAbilityId": "quick_respawn",
+      "additionalSlots": 1,
+      "price": 1942,
+      "saleEndTime": "2026-12-27T00:00:00Z"
+    },
+    {
+      "id": "U2FsZUdlYXItMF8xNzk4MjQzMjAwXzE=",
+      "source": "pickup",
+      "gearNameJa": "アナアキT ポルポピック",
+      "slot": "clothing",
+      "brandId": "annaki",
+      "mainAbilityId": "ink_saver_main",
+      "additionalSlots": 3,
+      "price": 9990,
+      "saleEndTime": "2026-12-27T00:00:00Z"
+    },
+    {
+      "id": "U2FsZUdlYXItMF8xNzk4MjQzMjAwXzI=",
+      "source": "pickup",
+      "gearNameJa": "アナアキラバー ハバネロ",
+      "slot": "shoes",
+      "brandId": "annaki",
+      "mainAbilityId": "swim_speed_up",
+      "additionalSlots": 3,
+      "price": 13320,
+      "saleEndTime": "2026-12-27T00:00:00Z"
+    },
+    {
+      "id": "U2FsZUdlYXItMV8xNzk4MjAwMDAwXzA=",
+      "source": "limited",
+      "gearNameJa": "カモガサネ",
+      "slot": "clothing",
+      "brandId": "squidforce",
+      "mainAbilityId": "ink_saver_sub",
+      "additionalSlots": 1,
+      "price": 1500,
+      "saleEndTime": "2026-12-26T12:00:00Z"
+    },
+    {
+      "id": "U2FsZUdlYXItMV8xNzk4MjE0NDAwXzA=",
+      "source": "limited",
+      "gearNameJa": "エイズリーバンダナ",
+      "slot": "head",
+      "brandId": "krak_on",
+      "mainAbilityId": "run_speed_up",
+      "additionalSlots": 1,
+      "price": 1875,
+      "saleEndTime": "2026-12-26T16:00:00Z"
+    },
+    {
+      "id": "U2FsZUdlYXItMV8xNzk4MjI4ODAwXzA=",
+      "source": "limited",
+      "gearNameJa": "ユデスパイカ",
+      "slot": "shoes",
+      "brandId": "takoroka",
+      "mainAbilityId": "swim_speed_up",
+      "additionalSlots": 3,
+      "price": 14400,
+      "saleEndTime": "2026-12-26T20:00:00Z"
+    },
+    {
+      "id": "U2FsZUdlYXItMV8xNzk4MjQzMjAwXzA=",
+      "source": "limited",
+      "gearNameJa": "マウンテンノリタマゴ",
+      "slot": "clothing",
+      "brandId": "inkline",
+      "mainAbilityId": "ink_saver_main",
+      "additionalSlots": 3,
+      "price": 11400,
+      "saleEndTime": "2026-12-27T00:00:00Z"
+    },
+    {
+      "id": "U2FsZUdlYXItMV8xNzk4MjU3NjAwXzA=",
+      "source": "limited",
+      "gearNameJa": "シーホースHi パープル",
+      "slot": "shoes",
+      "brandId": "zink",
+      "mainAbilityId": "swim_speed_up",
+      "additionalSlots": 1,
+      "price": 2500,
+      "saleEndTime": "2026-12-27T04:00:00Z"
+    },
+    {
+      "id": "U2FsZUdlYXItMV8xNzk4MjcyMDAwXzA=",
+      "source": "limited",
+      "gearNameJa": "チドリメロンＴ",
+      "slot": "clothing",
+      "brandId": "skalop",
+      "mainAbilityId": "sub_power_up",
+      "additionalSlots": 1,
+      "price": 1000,
+      "saleEndTime": "2026-12-27T08:00:00Z"
+    }
+  ]
+}

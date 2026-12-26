@@ -1,0 +1,384 @@
+import { useMemo, useState } from 'react';
+import {
+  BlueprintIcon,
+  ChunkHexIcon,
+  DisclaimerFooter,
+  StoreIcon,
+  WrenchIcon,
+} from './components';
+import { BuildTab } from './features/gear-optimizer/components/BuildTab';
+import { BlueprintTab } from './features/gear-optimizer/components/BlueprintTab';
+import { InventoryModal } from './features/gear-optimizer/components/InventoryModal';
+import { MainAbilityPickerModal } from './features/gear-optimizer/components/MainAbilityPickerModal';
+import { PresetPickerModal } from './features/gear-optimizer/components/PresetPickerModal';
+import { useGearPlanState } from './features/gear-optimizer/useGearPlanState';
+import {
+  evaluateGesotownMatches,
+  GesotownTab,
+  useGesotownData,
+} from './features/gesotown';
+import type { GearSlot } from './types/gear';
+
+type ActiveTab = 'build' | 'blueprint' | 'gesotown';
+
+export default function App() {
+  const {
+    state,
+    isViewingSharedPlan,
+    sharedUrlNotice,
+    incompleteTargets,
+    optimizationResult,
+    solverError,
+    targetLabelMap,
+    addWeaponFromPreset,
+    replaceWeaponPreset,
+    removeWeapon,
+    setTargetMain,
+    addTargetSub,
+    removeTargetSub,
+    setMainCostMode,
+    applyVer12Inventory,
+    resetInventory,
+    setInventoryCount,
+    toggleGearChecked,
+    loadTwoWeaponSample,
+    saveSharedPlanToLocal,
+    discardSharedPlan,
+    dismissSharedUrlNotice,
+  } = useGearPlanState();
+
+  const gesotown = useGesotownData();
+  const [excludeCheckedGears, setExcludeCheckedGears] = useState(true);
+
+  const gesotownEvaluation = useMemo(
+    () =>
+      evaluateGesotownMatches(
+        gesotown.data?.items ?? [],
+        optimizationResult?.gears ?? [],
+        {
+          checkedGearSignatures: state.checkedGearSignatures,
+          excludeCheckedGears,
+        },
+      ),
+    [
+      gesotown.data,
+      optimizationResult,
+      state.checkedGearSignatures,
+      excludeCheckedGears,
+    ],
+  );
+
+  const [activeTab, setActiveTab] = useState<ActiveTab>(
+    isViewingSharedPlan ? 'blueprint' : 'build',
+  );
+  const [inventoryModalOpen, setInventoryModalOpen] = useState(false);
+  const [presetModalState, setPresetModalState] = useState<
+    { mode: 'add' } | { mode: 'replace'; instanceId: string } | null
+  >(null);
+  const [mainPickerState, setMainPickerState] = useState<{
+    instanceId: string;
+    slot: GearSlot;
+  } | null>(null);
+
+  const mainPickerCurrentAbility = mainPickerState
+    ? (state.targets.find((t) => t.instanceId === mainPickerState.instanceId)
+        ?.main[mainPickerState.slot] ?? null)
+    : null;
+
+  return (
+    <div className="min-h-screen overflow-x-hidden bg-slate-50 text-slate-900">
+      {/* 固定ヘッダー */}
+      <header className="fixed inset-x-0 top-0 z-30 border-b border-slate-200 bg-white/95 backdrop-blur">
+        <div className="mx-auto flex h-14 max-w-lg items-center justify-between gap-2 px-3">
+          <div className="flex min-w-0 items-center gap-2">
+            {/* オリジナル幾何学ギアアイコン */}
+            <svg
+              width="28"
+              height="28"
+              viewBox="0 0 28 28"
+              fill="none"
+              aria-hidden="true"
+              className="shrink-0 rounded-lg bg-cyan-600 p-1 text-white"
+            >
+              <circle cx="14" cy="14" r="6.5" stroke="currentColor" strokeWidth="2.2" />
+              <circle cx="14" cy="14" r="2.2" fill="currentColor" />
+              <path
+                d="M14 3.5V6.5M14 21.5V24.5M3.5 14H6.5M21.5 14H24.5M6.6 6.6L8.7 8.7M19.3 19.3L21.4 21.4M21.4 6.6L19.3 8.7M8.7 19.3L6.6 21.4"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+              />
+            </svg>
+            <h1 className="truncate text-base font-extrabold tracking-tight text-slate-900">
+              イカギア最安ナビ
+            </h1>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => setInventoryModalOpen(true)}
+            className="inline-flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs font-bold text-slate-800 transition hover:border-cyan-400 hover:bg-cyan-50"
+          >
+            <ChunkHexIcon className="h-4 w-4 text-cyan-600" />
+            <span>手持ちかけら</span>
+            {state.ver12PresetApplied ? (
+              <span className="rounded-full bg-fuchsia-600 px-1.5 py-0.5 text-[10px] font-bold text-white">
+                Ver.12
+              </span>
+            ) : null}
+          </button>
+        </div>
+      </header>
+
+      {/* メインコンテンツ */}
+      <main
+        className={`mx-auto max-w-lg px-3 pt-[72px] ${
+          activeTab === 'build' ? 'pb-44' : 'pb-24'
+        }`}
+      >
+        {/* 共有URLプレビューバナー */}
+        {isViewingSharedPlan ? (
+          <section
+            role="status"
+            className="mb-4 rounded-2xl border border-cyan-300 bg-cyan-50 p-3.5 shadow-xs"
+          >
+            <p className="text-xs font-bold text-cyan-950">
+              共有URLの構成を表示しています（あなたの保存データは変更されていません）
+            </p>
+            <div className="mt-2.5 grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                onClick={saveSharedPlanToLocal}
+                className="inline-flex min-h-[44px] items-center justify-center rounded-xl bg-cyan-600 px-2.5 text-xs font-bold text-white hover:bg-cyan-700"
+              >
+                自分の端末に保存
+              </button>
+              <button
+                type="button"
+                onClick={discardSharedPlan}
+                className="inline-flex min-h-[44px] items-center justify-center rounded-xl border border-slate-300 bg-white px-2.5 text-xs font-bold text-slate-700 hover:bg-slate-50"
+              >
+                保存データに戻す
+              </button>
+            </div>
+          </section>
+        ) : null}
+
+        {/* 破損共有URLフォールバック通知 */}
+        {sharedUrlNotice ? (
+          <section
+            role="status"
+            className="mb-4 flex items-center justify-between gap-2 rounded-2xl border border-amber-300 bg-amber-50 px-3.5 py-2.5 text-xs font-semibold text-amber-950"
+          >
+            <span>{sharedUrlNotice}</span>
+            <button
+              type="button"
+              onClick={dismissSharedUrlNotice}
+              className="inline-flex min-h-[44px] shrink-0 items-center rounded-lg px-2 text-xs font-bold text-amber-800 hover:bg-amber-100"
+            >
+              閉じる
+            </button>
+          </section>
+        ) : null}
+
+        {activeTab === 'build' ? (
+          <BuildTab
+            targets={state.targets}
+            mainCostMode={state.mainCostMode}
+            incompleteTargets={incompleteTargets}
+            onOpenAddPreset={() => setPresetModalState({ mode: 'add' })}
+            onOpenReplacePreset={(instanceId) =>
+              setPresetModalState({ mode: 'replace', instanceId })
+            }
+            onRemoveWeapon={removeWeapon}
+            onOpenMainPicker={(instanceId, slot) =>
+              setMainPickerState({ instanceId, slot })
+            }
+            onAddSub={addTargetSub}
+            onRemoveSub={removeTargetSub}
+            onChangeMainCostMode={setMainCostMode}
+            onLoadTwoWeaponSample={loadTwoWeaponSample}
+          />
+        ) : null}
+
+        {activeTab === 'blueprint' ? (
+          <BlueprintTab
+            result={optimizationResult}
+            targets={state.targets}
+            targetCount={state.targets.length}
+            mainCostMode={state.mainCostMode}
+            inventory={state.inventory}
+            targetLabelMap={targetLabelMap}
+            checkedGearSignatures={state.checkedGearSignatures}
+            incompleteTargets={incompleteTargets}
+            solverError={solverError}
+            onToggleGearChecked={toggleGearChecked}
+            onOpenInventory={() => setInventoryModalOpen(true)}
+            onGoToBuildTab={() => setActiveTab('build')}
+          />
+        ) : null}
+
+        {activeTab === 'gesotown' ? (
+          <GesotownTab
+            status={gesotown.status}
+            data={gesotown.data}
+            evaluation={gesotownEvaluation}
+            hasTargetBlueprint={optimizationResult !== null}
+            excludeCheckedGears={excludeCheckedGears}
+            targetLabelMap={targetLabelMap}
+            onToggleExcludeCheckedGears={() => setExcludeCheckedGears((v) => !v)}
+            onReload={gesotown.reload}
+            onGoToBuildTab={() => setActiveTab('build')}
+          />
+        ) : null}
+
+        <DisclaimerFooter />
+      </main>
+
+      {/* 固定サマリーCTAバー（タブ1表示時・ボトムナビ直上） */}
+      {activeTab === 'build' ? (
+        <div className="fixed inset-x-0 bottom-[60px] z-30 border-t border-slate-200 bg-white/95 shadow-[0_-4px_12px_rgba(15,23,42,0.06)] backdrop-blur">
+          <div className="mx-auto flex max-w-lg items-center justify-between gap-2 px-3 py-2">
+            {optimizationResult ? (
+              <>
+                <div className="min-w-0">
+                  <p className="text-xs font-bold text-slate-900">
+                    必要かけら{' '}
+                    <span className="text-base font-extrabold text-cyan-700">
+                      {optimizationResult.totalChunksNeededSum}個
+                    </span>
+                  </p>
+                  <p className="truncate text-[11px] font-semibold text-amber-800">
+                    {optimizationResult.savedVsUniform > 0
+                      ? `統一ギアより ${optimizationResult.savedVsUniform}個お得！`
+                      : '現在の最安構成です'}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('blueprint')}
+                  className="inline-flex min-h-[44px] shrink-0 items-center justify-center rounded-xl bg-cyan-600 px-4 text-xs font-bold text-white shadow-xs transition hover:bg-cyan-700"
+                >
+                  設計図を見る →
+                </button>
+              </>
+            ) : (
+              <div className="flex min-h-[44px] w-full items-center">
+                <p className="text-xs font-bold text-amber-900">
+                  {incompleteTargets[0]?.message ??
+                    solverError ??
+                    'すべてのブキのサブ枠を9/9にしてください'}
+                </p>
+              </div>
+            )}
+          </div>
+        </div>
+      ) : null}
+
+      {/* 固定ボトムナビゲーション（3タブ） */}
+      <nav
+        aria-label="メインナビゲーション"
+        className="fixed inset-x-0 bottom-0 z-30 border-t border-slate-200 bg-white"
+      >
+        <div className="mx-auto grid h-[60px] max-w-lg grid-cols-3">
+          <button
+            type="button"
+            onClick={() => setActiveTab('build')}
+            aria-current={activeTab === 'build' ? 'page' : undefined}
+            className={`flex min-h-[44px] flex-col items-center justify-center gap-0.5 text-[11px] font-bold transition ${
+              activeTab === 'build'
+                ? 'text-cyan-700'
+                : 'text-slate-500 hover:text-slate-800'
+            }`}
+          >
+            <WrenchIcon className="h-5 w-5" />
+            <span>つくる</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setActiveTab('blueprint')}
+            aria-current={activeTab === 'blueprint' ? 'page' : undefined}
+            className={`relative flex min-h-[44px] flex-col items-center justify-center gap-0.5 text-[11px] font-bold transition ${
+              activeTab === 'blueprint'
+                ? 'text-cyan-700'
+                : 'text-slate-500 hover:text-slate-800'
+            }`}
+          >
+            <BlueprintIcon className="h-5 w-5" />
+            <span>設計図</span>
+            {optimizationResult && optimizationResult.savedVsUniform > 0 ? (
+              <span className="absolute top-1 right-2 rounded-full bg-amber-500 px-1.5 py-0.5 text-[9px] leading-none font-extrabold text-white">
+                -{optimizationResult.savedVsUniform}個
+              </span>
+            ) : null}
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setActiveTab('gesotown')}
+            aria-current={activeTab === 'gesotown' ? 'page' : undefined}
+            className={`relative flex min-h-[44px] flex-col items-center justify-center gap-0.5 text-[11px] font-bold transition ${
+              activeTab === 'gesotown'
+                ? 'text-cyan-700'
+                : 'text-slate-500 hover:text-slate-800'
+            }`}
+          >
+            <StoreIcon className="h-5 w-5" />
+            <span>ゲソタウン</span>
+            {gesotown.status === 'ready' && gesotownEvaluation.highPriorityCount > 0 ? (
+              <span
+                data-testid="gesotown-badge"
+                className="absolute top-1 right-3 rounded-full bg-fuchsia-600 px-1.5 py-0.5 text-[9px] leading-none font-extrabold text-white"
+              >
+                {gesotownEvaluation.highPriorityCount}件
+              </span>
+            ) : null}
+          </button>
+        </div>
+      </nav>
+
+      {/* 手持ちかけらモーダル */}
+      <InventoryModal
+        open={inventoryModalOpen}
+        inventory={state.inventory}
+        ver12PresetApplied={state.ver12PresetApplied}
+        onApplyVer12={applyVer12Inventory}
+        onReset={resetInventory}
+        onChangeCount={setInventoryCount}
+        onClose={() => setInventoryModalOpen(false)}
+      />
+
+      {/* プリセット選択モーダル（追加・変更共用） */}
+      <PresetPickerModal
+        open={presetModalState !== null}
+        title={
+          presetModalState?.mode === 'replace'
+            ? 'ブキプリセットを変更'
+            : 'ブキプリセットを追加'
+        }
+        onSelectPreset={(presetId) => {
+          if (!presetModalState) return;
+          if (presetModalState.mode === 'add') {
+            addWeaponFromPreset(presetId);
+          } else {
+            replaceWeaponPreset(presetModalState.instanceId, presetId);
+          }
+        }}
+        onClose={() => setPresetModalState(null)}
+      />
+
+      {/* メインギアパワー選択モーダル */}
+      <MainAbilityPickerModal
+        open={mainPickerState !== null}
+        slot={mainPickerState?.slot ?? null}
+        currentAbilityId={mainPickerCurrentAbility}
+        onSelect={(abilityId) => {
+          if (!mainPickerState) return;
+          setTargetMain(mainPickerState.instanceId, mainPickerState.slot, abilityId);
+        }}
+        onClose={() => setMainPickerState(null)}
+      />
+    </div>
+  );
+}

@@ -1,0 +1,33 @@
+/**
+ * ギア最適化モジュール（純粋関数・React非依存）
+ * - かけら最小コストの分散配置アルゴリズム
+ * - 複数ブキ兼用ギア設計図の自動生成
+ */
+export { optimizeGears } from './solver';
+export {
+  calculateShortage,
+  computeUniformBaselineChunks,
+  createEmptyChunkMap,
+  createVer12Inventory,
+  distributeSubsRoundRobin,
+  getMainChunkBreakdown,
+  getMainChunkCostSum,
+  getSubChunkBreakdown,
+  minBalancedSubCost,
+  subCountToChunks,
+} from './cost';
+export { evaluateGearBrands, getBestBrandScoreByIndices } from './brand';
+export { presetToWeaponTarget, validateOptimizeInput } from './validation';
+
+export type {
+  BrandRecommendation,
+  ChunkInventory,
+  ChunkMap,
+  MainCostMode,
+  OptimizationResult,
+  OptimizeInput,
+  OptimizeOptions,
+  PhysicalGearPlan,
+  WeaponGearAssignment,
+  WeaponTarget,
+} from '../../types/gear';

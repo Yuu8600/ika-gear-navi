@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" fill="none">
+  <rect width="512" height="512" rx="112" fill="#0891B2"/>
+  <rect x="28" y="28" width="456" height="456" rx="92" fill="#0F172A" fill-opacity="0.18"/>
+  <!-- 設計図グリッド（オリジナル幾何学モチーフ） -->
+  <g stroke="#E0F2FE" stroke-opacity="0.22" stroke-width="4">
+    <line x1="128" y1="64" x2="128" y2="448"/>
+    <line x1="256" y1="64" x2="256" y2="448"/>
+    <line x1="384" y1="64" x2="384" y2="448"/>
+    <line x1="64" y1="128" x2="448" y2="128"/>
+    <line x1="64" y1="256" x2="448" y2="256"/>
+    <line x1="64" y1="384" x2="448" y2="384"/>
+  </g>
+  <!-- 中央の六角・歯車リング -->
+  <circle cx="256" cy="236" r="108" stroke="#FFFFFF" stroke-width="26"/>
+  <circle cx="256" cy="236" r="36" fill="#FFFFFF"/>
+  <g stroke="#FFFFFF" stroke-width="24" stroke-linecap="round">
+    <line x1="256" y1="92" x2="256" y2="124"/>
+    <line x1="256" y1="348" x2="256" y2="380"/>
+    <line x1="112" y1="236" x2="144" y2="236"/>
+    <line x1="368" y1="236" x2="400" y2="236"/>
+    <line x1="154" y1="134" x2="177" y2="157"/>
+    <line x1="335" y1="315" x2="358" y2="338"/>
+    <line x1="358" y1="134" x2="335" y2="157"/>
+    <line x1="177" y1="315" x2="154" y2="338"/>
+  </g>
+  <!-- 下部の3色ギアチップ幾何シンボル（分散配置イメージ） -->
+  <circle cx="164" cy="408" r="28" fill="#22D3EE" stroke="#FFFFFF" stroke-width="8"/>
+  <circle cx="256" cy="408" r="28" fill="#E879F9" stroke="#FFFFFF" stroke-width="8"/>
+  <circle cx="348" cy="408" r="28" fill="#FBBF24" stroke="#FFFFFF" stroke-width="8"/>
+</svg>
