@@ -62,10 +62,9 @@ export function IntroGuideCard({
     >
       {/* 1行キャッチコピー */}
       <p className="text-xs leading-relaxed font-bold text-slate-800">
-        欲しいギアパワーを選ぶだけで、
-        <span className="text-cyan-700">かけら最安の設計図</span>と
-        <span className="text-fuchsia-700">ゲソタウンの買い時</span>
-        を自動計算
+        <span className="text-cyan-700">おまかせ分散・兼用最安</span>も
+        <span className="text-emerald-700">1.3部位ごとの差分計算</span>も、
+        <span className="text-fuchsia-700">ゲソタウン買い時</span>まで自動判定
       </p>
 
       {/* 3ステップの流れ（横3列ミニカード） */}
@@ -78,7 +77,7 @@ export function IntroGuideCard({
             ① つくる
           </span>
           <span className="mt-0.5 text-[10px] leading-snug text-slate-500">
-            ブキと欲しいパワーを選ぶ（最大3ブキ）
+            おまかせ最安／部位ごと1.3を選ぶ
           </span>
         </li>
         <li className="flex flex-col items-center rounded-xl border border-slate-200/80 bg-white/90 px-1.5 py-2 text-center">

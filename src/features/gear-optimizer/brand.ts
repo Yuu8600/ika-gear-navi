@@ -56,28 +56,28 @@ export function getBestBrandScoreByIndices(a: number, b: number, c: number): num
 }
 
 /**
- * 物理ギア1個（サブ3枠）に対するブランド相性スコアを全18傾向ブランドで評価し、
+ * 任意個数（0〜3枠）のサブギアパワーに対するブランド相性スコアを全18傾向ブランドで評価し、
  * 正のスコアを持つブランドをスコア降順で返す
  */
-export function evaluateGearBrands(
-  subs: readonly [NormalAbilityId, NormalAbilityId, NormalAbilityId],
+export function evaluateBrandsForAbilities(
+  abilities: readonly NormalAbilityId[],
 ): { recommendedBrands: BrandRecommendation[]; bestBrandScore: number } {
-  const a = ABILITY_INDEX_MAP.get(subs[0])!;
-  const b = ABILITY_INDEX_MAP.get(subs[1])!;
-  const c = ABILITY_INDEX_MAP.get(subs[2])!;
+  if (abilities.length === 0) {
+    return { recommendedBrands: [], bestBrandScore: 0 };
+  }
 
+  const indices = abilities.map((id) => ABILITY_INDEX_MAP.get(id)!);
   const recommendations: (BrandRecommendation & { _order: number })[] = [];
 
   for (let i = 0; i < BIASED_BRANDS.length; i++) {
     const brand = BIASED_BRANDS[i];
     let favoredMatches = 0;
     let unfavoredMatches = 0;
-    if (a === brand.favoredIdx) favoredMatches++;
-    else if (a === brand.unfavoredIdx) unfavoredMatches++;
-    if (b === brand.favoredIdx) favoredMatches++;
-    else if (b === brand.unfavoredIdx) unfavoredMatches++;
-    if (c === brand.favoredIdx) favoredMatches++;
-    else if (c === brand.unfavoredIdx) unfavoredMatches++;
+    for (let j = 0; j < indices.length; j++) {
+      const idx = indices[j];
+      if (idx === brand.favoredIdx) favoredMatches++;
+      else if (idx === brand.unfavoredIdx) unfavoredMatches++;
+    }
 
     const score = favoredMatches * 2 - unfavoredMatches;
     if (score > 0) {
@@ -100,4 +100,14 @@ export function evaluateGearBrands(
   const bestBrandScore = recommendedBrands[0]?.score ?? 0;
 
   return { recommendedBrands, bestBrandScore };
+}
+
+/**
+ * 物理ギア1個（サブ3枠）に対するブランド相性スコアを全18傾向ブランドで評価し、
+ * 正のスコアを持つブランドをスコア降順で返す
+ */
+export function evaluateGearBrands(
+  subs: readonly [NormalAbilityId, NormalAbilityId, NormalAbilityId],
+): { recommendedBrands: BrandRecommendation[]; bestBrandScore: number } {
+  return evaluateBrandsForAbilities(subs);
 }

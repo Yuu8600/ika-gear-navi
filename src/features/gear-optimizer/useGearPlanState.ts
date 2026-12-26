@@ -2,6 +2,10 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ABILITY_MAP, NORMAL_ABILITY_IDS, WEAPON_PRESETS } from '../../data';
 import type {
   AbilityId,
+  BuildMode,
+  CustomGearSlotPlan,
+  CustomSlotBuildEvaluation,
+  CustomSlotBuildTarget,
   GearSlot,
   MainCostMode,
   NormalAbilityId,
@@ -10,7 +14,18 @@ import type {
   WeaponTarget,
 } from '../../types/gear';
 import { createVer12Inventory } from './cost';
-import { decodePlanFromQuery, SHARE_QUERY_PARAM } from './shareUrl';
+import {
+  createCustomSlotBuildFromPreset,
+  createDefaultCustomSlotBuild,
+  customSlotToPhysicalPlans,
+  evaluateCustomSlotBuild,
+} from './customSlotCost';
+import {
+  CUSTOM_SLOT_SHARE_QUERY_PARAM,
+  decodeCustomSlotPlanFromQuery,
+  decodePlanFromQuery,
+  SHARE_QUERY_PARAM,
+} from './shareUrl';
 import { optimizeGears } from './solver';
 
 export const GEAR_PLAN_STORAGE_KEY = 'ika-gear-navi:gear-plan:v1';
@@ -26,14 +41,19 @@ export interface EditableWeaponTarget {
   subCounts: Partial<Record<NormalAbilityId, number>>;
 }
 
-export interface PersistedGearPlanV1 {
-  version: 1;
+export interface PersistedGearPlanState {
+  version: 2;
+  buildMode: BuildMode;
   targets: EditableWeaponTarget[];
   mainCostMode: MainCostMode;
+  customSlotBuild: CustomSlotBuildTarget;
   inventory: Partial<Record<NormalAbilityId, number>>;
   ver12PresetApplied: boolean;
   checkedGearSignatures: string[];
 }
+
+/** 後方互換エイリアス */
+export type PersistedGearPlanV1 = PersistedGearPlanState;
 
 export interface IncompleteTargetInfo {
   instanceId: string;
@@ -91,11 +111,13 @@ function createTargetFromPreset(
   };
 }
 
-export function createDefaultPersistedState(): PersistedGearPlanV1 {
+export function createDefaultPersistedState(): PersistedGearPlanState {
   return {
-    version: 1,
+    version: 2,
+    buildMode: 'optimal',
     targets: [createTargetFromPreset('splattershot', 'target-1')],
     mainCostMode: 'shop_or_gesotown',
+    customSlotBuild: createDefaultCustomSlotBuild(),
     inventory: {},
     ver12PresetApplied: false,
     checkedGearSignatures: [],
@@ -132,7 +154,41 @@ function isValidEditableTarget(value: unknown): value is EditableWeaponTarget {
   return true;
 }
 
-export function loadPersistedGearPlan(): PersistedGearPlanV1 {
+function isValidCustomSlotBuild(value: unknown): value is CustomSlotBuildTarget {
+  if (!value || typeof value !== 'object') return false;
+  const obj = value as Record<string, unknown>;
+  if (typeof obj.label !== 'string') return false;
+  if (obj.presetId !== undefined && typeof obj.presetId !== 'string') return false;
+  if (!obj.slots || typeof obj.slots !== 'object') return false;
+
+  const slotsObj = obj.slots as Record<string, unknown>;
+  for (const slot of SLOTS) {
+    const plan = slotsObj[slot];
+    if (!plan || typeof plan !== 'object') return false;
+    const p = plan as Record<string, unknown>;
+    if (typeof p.main !== 'string') return false;
+    const master = ABILITY_MAP[p.main as AbilityId];
+    if (!master || p.main === 'ability_doubler') return false;
+    if (master.allowedSlot !== 'any' && master.allowedSlot !== slot) return false;
+    if (typeof p.mainOwned !== 'boolean') return false;
+    if (!Array.isArray(p.subs) || p.subs.length !== 3) return false;
+    for (const sub of p.subs) {
+      if (!sub || typeof sub !== 'object') return false;
+      const s = sub as Record<string, unknown>;
+      if (typeof s.abilityId !== 'string' || !NORMAL_ID_SET.has(s.abilityId)) {
+        return false;
+      }
+      if (typeof s.owned !== 'boolean') return false;
+    }
+  }
+
+  return true;
+}
+
+/**
+ * LocalStorage から状態を読み込む（旧 version: 1 データも安全にマイグレーションして引き継ぐ）
+ */
+export function loadPersistedGearPlan(): PersistedGearPlanState {
   try {
     if (typeof window === 'undefined' || !window.localStorage) {
       return createDefaultPersistedState();
@@ -146,7 +202,7 @@ export function loadPersistedGearPlan(): PersistedGearPlanV1 {
       return createDefaultPersistedState();
     }
     const data = parsed as Record<string, unknown>;
-    if (data.version !== 1) {
+    if (data.version !== 1 && data.version !== 2) {
       return createDefaultPersistedState();
     }
     if (
@@ -183,10 +239,21 @@ export function loadPersistedGearPlan(): PersistedGearPlanV1 {
       ? data.checkedGearSignatures.filter((x): x is string => typeof x === 'string')
       : [];
 
+    // version: 1 の既存データなら buildMode='optimal' + デフォルト customSlotBuild を補完
+    const buildMode: BuildMode =
+      data.buildMode === 'custom_slot' ? 'custom_slot' : 'optimal';
+    const customSlotBuild: CustomSlotBuildTarget = isValidCustomSlotBuild(
+      data.customSlotBuild,
+    )
+      ? data.customSlotBuild
+      : createDefaultCustomSlotBuild();
+
     return {
-      version: 1,
+      version: 2,
+      buildMode,
       targets: validTargets,
       mainCostMode,
+      customSlotBuild,
       inventory,
       ver12PresetApplied,
       checkedGearSignatures,
@@ -196,7 +263,7 @@ export function loadPersistedGearPlan(): PersistedGearPlanV1 {
   }
 }
 
-function savePersistedGearPlan(state: PersistedGearPlanV1): void {
+function savePersistedGearPlan(state: PersistedGearPlanState): void {
   try {
     if (typeof window === 'undefined' || !window.localStorage) return;
     window.localStorage.setItem(GEAR_PLAN_STORAGE_KEY, JSON.stringify(state));
@@ -214,8 +281,19 @@ function generateNextInstanceId(targets: readonly EditableWeaponTarget[]): strin
   return `target-${n}`;
 }
 
+type SharedBootstrapResult =
+  | {
+      kind: 'optimal';
+      targets: EditableWeaponTarget[];
+      mainCostMode: MainCostMode;
+    }
+  | {
+      kind: 'custom_slot';
+      customSlotBuild: CustomSlotBuildTarget;
+    };
+
 function readInitialPlanFromUrl(): {
-  sharedPlan: { targets: EditableWeaponTarget[]; mainCostMode: MainCostMode } | null;
+  sharedPlan: SharedBootstrapResult | null;
   invalidNotice: string | null;
 } {
   try {
@@ -223,19 +301,44 @@ function readInitialPlanFromUrl(): {
       return { sharedPlan: null, invalidNotice: null };
     }
     const params = new URLSearchParams(window.location.search);
-    if (!params.has(SHARE_QUERY_PARAM)) {
-      return { sharedPlan: null, invalidNotice: null };
-    }
-    const raw = params.get(SHARE_QUERY_PARAM) ?? '';
-    const decoded = decodePlanFromQuery(raw);
-    if (!decoded) {
+
+    if (params.has(CUSTOM_SLOT_SHARE_QUERY_PARAM)) {
+      const raw = params.get(CUSTOM_SLOT_SHARE_QUERY_PARAM) ?? '';
+      const decoded = decodeCustomSlotPlanFromQuery(raw);
+      if (!decoded) {
+        return {
+          sharedPlan: null,
+          invalidNotice:
+            '共有URLを読み込めなかったため、保存済みの構成を表示しています',
+        };
+      }
       return {
-        sharedPlan: null,
-        invalidNotice:
-          '共有URLを読み込めなかったため、保存済みの構成を表示しています',
+        sharedPlan: { kind: 'custom_slot', customSlotBuild: decoded },
+        invalidNotice: null,
       };
     }
-    return { sharedPlan: decoded, invalidNotice: null };
+
+    if (params.has(SHARE_QUERY_PARAM)) {
+      const raw = params.get(SHARE_QUERY_PARAM) ?? '';
+      const decoded = decodePlanFromQuery(raw);
+      if (!decoded) {
+        return {
+          sharedPlan: null,
+          invalidNotice:
+            '共有URLを読み込めなかったため、保存済みの構成を表示しています',
+        };
+      }
+      return {
+        sharedPlan: {
+          kind: 'optimal',
+          targets: decoded.targets,
+          mainCostMode: decoded.mainCostMode,
+        },
+        invalidNotice: null,
+      };
+    }
+
+    return { sharedPlan: null, invalidNotice: null };
   } catch {
     return {
       sharedPlan: null,
@@ -249,8 +352,11 @@ function clearPlanQueryFromUrl(): void {
   try {
     if (typeof window === 'undefined' || !window.history?.replaceState) return;
     const url = new URL(window.location.href);
-    if (!url.searchParams.has(SHARE_QUERY_PARAM)) return;
+    const hasPlan = url.searchParams.has(SHARE_QUERY_PARAM);
+    const hasSplan = url.searchParams.has(CUSTOM_SLOT_SHARE_QUERY_PARAM);
+    if (!hasPlan && !hasSplan) return;
     url.searchParams.delete(SHARE_QUERY_PARAM);
+    url.searchParams.delete(CUSTOM_SLOT_SHARE_QUERY_PARAM);
     window.history.replaceState(null, '', url.toString());
   } catch {
     // 無視して続行
@@ -261,12 +367,24 @@ export function useGearPlanState() {
   const initialBootstrap = useMemo(() => {
     const persisted = loadPersistedGearPlan();
     const { sharedPlan, invalidNotice } = readInitialPlanFromUrl();
-    if (sharedPlan) {
+    if (sharedPlan?.kind === 'optimal') {
       return {
         initialState: {
           ...persisted,
+          buildMode: 'optimal' as BuildMode,
           targets: sharedPlan.targets,
           mainCostMode: sharedPlan.mainCostMode,
+        },
+        isViewingSharedPlan: true,
+        invalidNotice: null,
+      };
+    }
+    if (sharedPlan?.kind === 'custom_slot') {
+      return {
+        initialState: {
+          ...persisted,
+          buildMode: 'custom_slot' as BuildMode,
+          customSlotBuild: sharedPlan.customSlotBuild,
         },
         isViewingSharedPlan: true,
         invalidNotice: null,
@@ -279,7 +397,7 @@ export function useGearPlanState() {
     };
   }, []);
 
-  const [state, setState] = useState<PersistedGearPlanV1>(
+  const [state, setState] = useState<PersistedGearPlanState>(
     initialBootstrap.initialState,
   );
   const [isViewingSharedPlan, setIsViewingSharedPlan] = useState<boolean>(
@@ -348,14 +466,30 @@ export function useGearPlanState() {
     }
   }, [incompleteTargets.length, state.targets, state.mainCostMode, state.inventory]);
 
+  const customSlotEvaluation: CustomSlotBuildEvaluation = useMemo(
+    () => evaluateCustomSlotBuild(state.customSlotBuild, state.inventory),
+    [state.customSlotBuild, state.inventory],
+  );
+
+  const customSlotPhysicalPlans: PhysicalGearPlan[] = useMemo(
+    () => customSlotToPhysicalPlans(state.customSlotBuild, customSlotEvaluation),
+    [state.customSlotBuild, customSlotEvaluation],
+  );
+
   const targetLabelMap = useMemo(() => {
     const map = new Map<string, string>();
     for (const t of state.targets) {
       map.set(t.instanceId, t.label);
     }
+    map.set('custom-slot', state.customSlotBuild.label || 'カスタム構成');
     return map;
-  }, [state.targets]);
+  }, [state.targets, state.customSlotBuild.label]);
 
+  const setBuildMode = useCallback((buildMode: BuildMode) => {
+    setState((prev) => ({ ...prev, buildMode }));
+  }, []);
+
+  // ===== おまかせ最安・兼用モード用アクション =====
   const addWeaponFromPreset = useCallback((presetId: string) => {
     setState((prev) => {
       if (prev.targets.length >= 3) return prev;
@@ -458,6 +592,150 @@ export function useGearPlanState() {
     setState((prev) => ({ ...prev, mainCostMode }));
   }, []);
 
+  // ===== 部位ごとに作るモード用アクション =====
+  const loadCustomSlotFromPreset = useCallback((presetId: string) => {
+    setState((prev) => ({
+      ...prev,
+      customSlotBuild: createCustomSlotBuildFromPreset(presetId),
+    }));
+  }, []);
+
+  const setCustomSlotLabel = useCallback((label: string) => {
+    setState((prev) => ({
+      ...prev,
+      customSlotBuild: {
+        ...prev.customSlotBuild,
+        label: label.slice(0, 40),
+      },
+    }));
+  }, []);
+
+  const setCustomSlotMain = useCallback((slot: GearSlot, abilityId: AbilityId) => {
+    setState((prev) => ({
+      ...prev,
+      customSlotBuild: {
+        ...prev.customSlotBuild,
+        slots: {
+          ...prev.customSlotBuild.slots,
+          [slot]: {
+            ...prev.customSlotBuild.slots[slot],
+            main: abilityId,
+          },
+        },
+      },
+    }));
+  }, []);
+
+  const toggleCustomSlotMainOwned = useCallback((slot: GearSlot) => {
+    setState((prev) => ({
+      ...prev,
+      customSlotBuild: {
+        ...prev.customSlotBuild,
+        slots: {
+          ...prev.customSlotBuild.slots,
+          [slot]: {
+            ...prev.customSlotBuild.slots[slot],
+            mainOwned: !prev.customSlotBuild.slots[slot].mainOwned,
+          },
+        },
+      },
+    }));
+  }, []);
+
+  const setCustomSlotSub = useCallback(
+    (slot: GearSlot, subIndex: 0 | 1 | 2, abilityId: NormalAbilityId) => {
+      setState((prev) => {
+        const currentSlot = prev.customSlotBuild.slots[slot];
+        const nextSubs: CustomGearSlotPlan['subs'] = [
+          { ...currentSlot.subs[0] },
+          { ...currentSlot.subs[1] },
+          { ...currentSlot.subs[2] },
+        ];
+        const prevEntry = nextSubs[subIndex];
+        nextSubs[subIndex] = {
+          abilityId,
+          // 同じパワーなら所持状態を維持し、変わった枠だけ未所持にリセット
+          owned: prevEntry.abilityId === abilityId ? prevEntry.owned : false,
+        };
+        return {
+          ...prev,
+          customSlotBuild: {
+            ...prev.customSlotBuild,
+            slots: {
+              ...prev.customSlotBuild.slots,
+              [slot]: {
+                ...currentSlot,
+                subs: nextSubs,
+              },
+            },
+          },
+        };
+      });
+    },
+    [],
+  );
+
+  const toggleCustomSlotSubOwned = useCallback(
+    (slot: GearSlot, subIndex: 0 | 1 | 2) => {
+      setState((prev) => {
+        const currentSlot = prev.customSlotBuild.slots[slot];
+        const nextSubs: CustomGearSlotPlan['subs'] = [
+          { ...currentSlot.subs[0] },
+          { ...currentSlot.subs[1] },
+          { ...currentSlot.subs[2] },
+        ];
+        nextSubs[subIndex] = {
+          ...nextSubs[subIndex],
+          owned: !nextSubs[subIndex].owned,
+        };
+        return {
+          ...prev,
+          customSlotBuild: {
+            ...prev.customSlotBuild,
+            slots: {
+              ...prev.customSlotBuild.slots,
+              [slot]: {
+                ...currentSlot,
+                subs: nextSubs,
+              },
+            },
+          },
+        };
+      });
+    },
+    [],
+  );
+
+  const applySameAsMain13 = useCallback((slot: GearSlot) => {
+    setState((prev) => {
+      const currentSlot = prev.customSlotBuild.slots[slot];
+      const master = ABILITY_MAP[currentSlot.main];
+      if (!master || master.category !== 'normal') {
+        return prev;
+      }
+      const targetSubId = master.id as NormalAbilityId;
+      const nextSubs = currentSlot.subs.map((entry) => ({
+        abilityId: targetSubId,
+        owned: entry.abilityId === targetSubId ? entry.owned : false,
+      })) as CustomGearSlotPlan['subs'];
+
+      return {
+        ...prev,
+        customSlotBuild: {
+          ...prev.customSlotBuild,
+          slots: {
+            ...prev.customSlotBuild.slots,
+            [slot]: {
+              ...currentSlot,
+              subs: nextSubs,
+            },
+          },
+        },
+      };
+    });
+  }, []);
+
+  // ===== 共通アクション =====
   const applyVer12Inventory = useCallback(() => {
     setState((prev) => ({
       ...prev,
@@ -512,6 +790,7 @@ export function useGearPlanState() {
   const loadTwoWeaponSample = useCallback(() => {
     setState((prev) => ({
       ...prev,
+      buildMode: 'optimal',
       targets: [
         createTargetFromPreset('splattershot', 'target-1'),
         createTargetFromPreset('52_gal', 'target-2', ['スプラシューター']),
@@ -546,7 +825,10 @@ export function useGearPlanState() {
     incompleteTargets,
     optimizationResult,
     solverError,
+    customSlotEvaluation,
+    customSlotPhysicalPlans,
     targetLabelMap,
+    setBuildMode,
     addWeaponFromPreset,
     replaceWeaponPreset,
     removeWeapon,
@@ -554,6 +836,13 @@ export function useGearPlanState() {
     addTargetSub,
     removeTargetSub,
     setMainCostMode,
+    loadCustomSlotFromPreset,
+    setCustomSlotLabel,
+    setCustomSlotMain,
+    toggleCustomSlotMainOwned,
+    setCustomSlotSub,
+    toggleCustomSlotSubOwned,
+    applySameAsMain13,
     applyVer12Inventory,
     resetInventory,
     setInventoryCount,

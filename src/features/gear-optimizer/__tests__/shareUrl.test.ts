@@ -4,10 +4,15 @@ import type { NormalAbilityId } from '../../../types/gear';
 import { optimizeGears, presetToWeaponTarget } from '../index';
 import {
   buildBlueprintShareText,
+  buildCustomSlotShareText,
+  buildCustomSlotShareUrl,
   buildShareUrl,
+  decodeCustomSlotPlanFromQuery,
   decodePlanFromQuery,
+  encodeCustomSlotPlanToQuery,
   encodePlanToQuery,
 } from '../shareUrl';
+import { createDefaultCustomSlotBuild, evaluateCustomSlotBuild } from '../customSlotCost';
 import type { EditableWeaponTarget } from '../useGearPlanState';
 
 function fromPreset(presetId: string, instanceId: string, customLabel?: string): EditableWeaponTarget {
@@ -127,5 +132,76 @@ describe('URLシェア機能 (shareUrl)', () => {
     expect(text).toContain('6個→4個に圧縮');
     expect(text).toContain('★2ブキ兼用');
     expect(text).toContain(url);
+  });
+
+  it('部位ごと設計（?splan=...）のエンコード→デコード往復一致と不正入力拒否が正しく機能すること', () => {
+    const custom = createDefaultCustomSlotBuild();
+    custom.label = 'スシ 1.3練習用★';
+    custom.slots.head.mainOwned = false;
+    custom.slots.clothing.subs[0].owned = true;
+    custom.slots.clothing.subs[1].owned = true;
+
+    const encoded = encodeCustomSlotPlanToQuery(custom);
+    const decoded = decodeCustomSlotPlanFromQuery(encoded);
+
+    expect(decoded).not.toBeNull();
+    expect(decoded!.label).toBe('スシ 1.3練習用★');
+    expect(decoded!.presetId).toBe('splattershot');
+    expect(decoded!.slots.head.mainOwned).toBe(false);
+    expect(decoded!.slots.clothing.subs.map((s) => s.owned)).toEqual([true, true, false]);
+    expect(decoded!.slots.shoes).toEqual(custom.slots.shoes);
+
+    // 不正・改ざん・部位制約違反・ability_doubler の拒否
+    const toBase64Url = (obj: unknown) => {
+      const bytes = new TextEncoder().encode(JSON.stringify(obj));
+      let bin = '';
+      for (const b of bytes) bin += String.fromCharCode(b);
+      return btoa(bin).replaceAll('+', '-').replaceAll('/', '_').replace(/=+$/, '');
+    };
+    const doublerIdx = ABILITIES.findIndex((a) => a.id === 'ability_doubler');
+    const stealthJumpIdx = ABILITIES.findIndex((a) => a.id === 'stealth_jump');
+
+    const badPayloads = [
+      '',
+      '!!!bad!!!',
+      toBase64Url({ v: 2, l: 'x', s: [] }),
+      // アタマにクツ専用 stealth_jump
+      toBase64Url({
+        v: 1,
+        l: '不正部位',
+        p: '',
+        s: [
+          [stealthJumpIdx, 1, 0, 0, 0, 0, 0, 0],
+          [0, 1, 0, 0, 0, 0, 0, 0],
+          [0, 1, 0, 0, 0, 0, 0, 0],
+        ],
+      }),
+      // ability_doubler 指定
+      toBase64Url({
+        v: 1,
+        l: '倍化',
+        p: '',
+        s: [
+          [0, 1, 0, 0, 0, 0, 0, 0],
+          [doublerIdx, 1, 0, 0, 0, 0, 0, 0],
+          [0, 1, 0, 0, 0, 0, 0, 0],
+        ],
+      }),
+    ];
+    for (const bad of badPayloads) {
+      expect(decodeCustomSlotPlanFromQuery(bad)).toBeNull();
+    }
+
+    // URL生成とテキストコピー生成
+    const shareUrl = buildCustomSlotShareUrl(custom, 'http://localhost:5173/ika-gear-navi/?plan=old');
+    expect(shareUrl).toContain('?splan=');
+    expect(shareUrl).not.toContain('plan=old');
+
+    const evaluation = evaluateCustomSlotBuild(custom);
+    const shareText = buildCustomSlotShareText(evaluation, custom, shareUrl);
+    expect(shareText).toContain('【イカギア最安ナビ】部位ごとギア設計図');
+    expect(shareText).toContain('スシ 1.3練習用★');
+    expect(shareText).toContain('ゼロから最安分散 90個');
+    expect(shareText).toContain(shareUrl);
   });
 });

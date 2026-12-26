@@ -40,6 +40,8 @@ export interface MatchedTargetGearDetail {
   matchedBrandScore: number;
   /** メイン一致時に節約できるメイン書き換えかけら数（45 または 0） */
   savedMainReplaceChunks: number;
+  /** メイン未所持かどうか（false のときは未所持サブ厳選向けの A マッチのみ） */
+  needsMain?: boolean;
 }
 
 export interface GesotownMatchItem {

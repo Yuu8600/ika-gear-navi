@@ -5,7 +5,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import App from '../App';
 import { INTRO_DISMISSED_STORAGE_KEY } from '../components';
 import { WEAPON_PRESETS } from '../data';
-import { encodePlanToQuery } from '../features/gear-optimizer/shareUrl';
+import {
+  encodeCustomSlotPlanToQuery,
+  encodePlanToQuery,
+} from '../features/gear-optimizer/shareUrl';
+import { createDefaultCustomSlotBuild } from '../features/gear-optimizer/customSlotCost';
 import { GEAR_PLAN_STORAGE_KEY } from '../features/gear-optimizer/useGearPlanState';
 import type { NormalAbilityId } from '../types/gear';
 import type { SanitizedGesotownData } from '../types/gesotown';
@@ -340,5 +344,102 @@ describe('イカギア最安ナビ UI統合テスト', () => {
     // 「置き換えて試す」を押すとサンプルが適用され設計図タブへ遷移すること
     fireEvent.click(screen.getByRole('button', { name: '置き換えて試す' }));
     expect(screen.getAllByText(/2ブキ兼用/).length).toBeGreaterThanOrEqual(1);
+  });
+
+  it('13. 部位ごとに作るモードへ切替・1.3ボタン・所持済トグルによるリアルタイム差分計算（60→50→30→0）と設計図比較表示が機能すること', () => {
+    render(<App />);
+
+    // モード切替: 部位ごとに作る
+    fireEvent.click(screen.getByRole('tab', { name: /部位ごとに作る/ }));
+
+    // アタマ（カムバック＝部位専用）の「メインと同じ1.3にする」は disabled、フク（イカ速＝通常）は enabled
+    const sameAsMainButtons = screen.getAllByRole('button', {
+      name: 'メインと同じ1.3にする',
+    });
+    expect(sameAsMainButtons).toHaveLength(3);
+    expect(sameAsMainButtons[0]).toBeDisabled(); // head: comeback
+    expect(sameAsMainButtons[1]).not.toBeDisabled(); // clothing: swim_speed_up
+    expect(sameAsMainButtons[2]).toBeDisabled(); // shoes: stealth_jump
+
+    // フク（デフォルト: イカ速1.3、残り60個）のサブ所持済トグルを順にON → 60 → 50 → 30 → 0
+    const clothingSection = screen.getByRole('region', { name: 'フクの部位設定' });
+    expect(clothingSection).toHaveTextContent('あと 60個');
+
+    const sub1Btn = screen.getByRole('button', {
+      name: /フクのサブ1枠目（.*）を所持済みにする/,
+    });
+    const sub2Btn = screen.getByRole('button', {
+      name: /フクのサブ2枠目（.*）を所持済みにする/,
+    });
+    const sub3Btn = screen.getByRole('button', {
+      name: /フクのサブ3枠目（.*）を所持済みにする/,
+    });
+
+    fireEvent.click(sub1Btn);
+    expect(clothingSection).toHaveTextContent('あと 50個');
+
+    fireEvent.click(sub2Btn);
+    expect(clothingSection).toHaveTextContent('あと 30個');
+
+    fireEvent.click(sub3Btn);
+    expect(clothingSection).toHaveTextContent('完成済み');
+
+    // タブ2「設計図」へ遷移して差分サマリー＋分散比較ボックスを確認
+    fireEvent.click(screen.getByRole('button', { name: '② 設計図を見る →' }));
+    expect(screen.getByText('部位ごと設計（差分計算）')).toBeInTheDocument();
+    const compareBox = screen.getByLabelText('分散配置との参考比較');
+    expect(compareBox).toHaveTextContent('今の構成（所持引き継ぎ）');
+    expect(compareBox).toHaveTextContent('残り 90個');
+    expect(compareBox).toHaveTextContent('同じ構成をゼロから作る場合');
+    expect(compareBox).toHaveTextContent('150個');
+    expect(compareBox).toHaveTextContent('同じ効果を分散配置で作る場合（ゼロから）');
+    expect(compareBox).toHaveTextContent('90個');
+  });
+
+  it('14. 旧バージョン(v1) LocalStorage JSON が既存データを損なわず v2 へマイグレーションされること', () => {
+    const roller = WEAPON_PRESETS.find((p) => p.id === 'splat_roller')!;
+    const v1Payload = {
+      version: 1,
+      targets: [
+        {
+          instanceId: 'legacy-1',
+          label: '旧保存スプラローラー',
+          presetId: roller.id,
+          main: roller.main,
+          subCounts: roller.subCounts,
+        },
+      ],
+      mainCostMode: 'rewrite_all',
+      inventory: { swim_speed_up: 77 },
+      ver12PresetApplied: true,
+      checkedGearSignatures: ['head|last_ditch_effort|quick_super_jump,swim_speed_up,swim_speed_up'],
+    };
+    window.localStorage.setItem(GEAR_PLAN_STORAGE_KEY, JSON.stringify(v1Payload));
+
+    render(<App />);
+
+    // 旧保存の targets・Ver.12 バッジが保持され、optimal モードで起動すること
+    expect(screen.getByText('旧保存スプラローラー')).toBeInTheDocument();
+    expect(screen.getByText('Ver.12')).toBeInTheDocument();
+
+    // 部位ごとに作るへ切り替えても初期カスタム構成が補完されていること
+    fireEvent.click(screen.getByRole('tab', { name: /部位ごとに作る/ }));
+    expect(screen.getByRole('region', { name: 'アタマの部位設定' })).toBeInTheDocument();
+  });
+
+  it('15. 有効な ?splan=... クエリ付き起動時に部位ごと共有プランが復元されること', () => {
+    const custom = createDefaultCustomSlotBuild();
+    custom.label = '共有1.3ビルド';
+    custom.slots.clothing.subs[0].owned = true;
+    const encoded = encodeCustomSlotPlanToQuery(custom);
+    window.history.replaceState(null, '', `/?splan=${encoded}`);
+
+    render(<App />);
+
+    expect(
+      screen.getByText('共有URLの構成を表示しています（あなたの保存データは変更されていません）'),
+    ).toBeInTheDocument();
+    expect(screen.getByText('部位ごと設計（差分計算）')).toBeInTheDocument();
+    expect(screen.getByText('共有1.3ビルド')).toBeInTheDocument();
   });
 });

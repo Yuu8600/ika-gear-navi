@@ -59,7 +59,8 @@ export function evaluateGesotownMatches(
     for (const gear of activeTargetGears) {
       if (item.slot !== gear.slot) continue;
 
-      const mainMatches = item.mainAbilityId === gear.main;
+      const needsMain = gear.needsMain ?? true;
+      const mainMatches = needsMain && item.mainAbilityId === gear.main;
       const brandMatch = gear.recommendedBrands.find(
         (b) => b.brandId === item.brandId && b.score > 0,
       );
@@ -85,6 +86,7 @@ export function evaluateGesotownMatches(
           rank,
           matchedBrandScore: brandMatch?.score ?? 0,
           savedMainReplaceChunks: mainMatches ? NORMAL_MAIN_REPLACE_CHUNKS : 0,
+          needsMain,
         });
       }
     }

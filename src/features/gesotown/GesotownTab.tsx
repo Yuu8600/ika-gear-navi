@@ -7,7 +7,7 @@ import {
   SlotIcon,
   StoreIcon,
 } from '../../components';
-import type { GearSlot } from '../../types/gear';
+import type { BuildMode, GearSlot } from '../../types/gear';
 import type {
   GesotownEvaluationResult,
   GesotownMatchItem,
@@ -92,6 +92,9 @@ function buildMatchReasonText(
   }
   if (detail.rank === 'S') {
     return `設計図の「${gearDesc}」［${weaponNames}］とメイン一致！おカネで買えばかけら45個${recipeSuffix}を節約できます。`;
+  }
+  if (detail.needsMain === false) {
+    return `設計図の「${gearDesc}」［${weaponNames}］の未所持サブ厳選向けのブランド（相性+${detail.matchedBrandScore}）です（メインは所持済み）。`;
   }
   return `設計図の「${gearDesc}」［${weaponNames}］のおすすめブランド（相性+${detail.matchedBrandScore}）と一致！サブ厳選やかけら集めのベースに向いています。`;
 }
@@ -261,6 +264,7 @@ function OtherItemRow({
 }
 
 interface GesotownTabProps {
+  buildMode?: BuildMode;
   status: GesotownLoadStatus;
   data: SanitizedGesotownData | null;
   evaluation: GesotownEvaluationResult;
@@ -273,6 +277,7 @@ interface GesotownTabProps {
 }
 
 export function GesotownTab({
+  buildMode = 'optimal',
   status,
   data,
   evaluation,
@@ -313,6 +318,12 @@ export function GesotownTab({
             </div>
           ) : null}
         </div>
+
+        {buildMode === 'custom_slot' ? (
+          <div className="mt-2.5 rounded-lg bg-cyan-50 px-2.5 py-1.5 text-[11px] font-bold text-cyan-900 ring-1 ring-cyan-200">
+            現在の表示対象：部位ごと設計（未所持メイン優先）
+          </div>
+        ) : null}
 
         {/* 作成済みギア除外トグル */}
         <div className="mt-3 flex items-center justify-between border-t border-slate-100 pt-2.5">

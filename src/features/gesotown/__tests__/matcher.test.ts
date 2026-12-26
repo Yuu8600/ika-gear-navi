@@ -183,4 +183,52 @@ describe('ゲソタウン買い時判定ロジック (evaluateGesotownMatches)',
     expect(includedRes.matches).toHaveLength(1);
     expect(includedRes.matches[0].rank).toBe('SS');
   });
+
+  it('needsMain=false のギアはメイン一致でも SS/S にならず、おすすめブランド一致時のみ A ランクになること', () => {
+    const ownedMainGears: PhysicalGearPlan[] = [
+      {
+        ...sampleGears[0],
+        needsMain: false,
+      },
+    ];
+
+    const items: SanitizedGesotownItem[] = [
+      // メイン一致＋ブランド一致 → needsMain=false なので SS ではなく A ランク（savedMainReplaceChunks=0）
+      {
+        id: 'item-main-and-brand',
+        source: 'pickup',
+        gearNameJa: 'バラズシステジャ靴',
+        slot: 'shoes',
+        brandId: 'barazushi',
+        mainAbilityId: 'stealth_jump',
+        additionalSlots: 3,
+        price: 9200,
+        saleEndTime: '2026-12-27T00:00:00Z',
+      },
+      // メイン一致＋ブランド不一致 → needsMain=false なので S にならず未マッチ（otherItems）
+      {
+        id: 'item-main-only',
+        source: 'limited',
+        gearNameJa: '別ブランドステジャ靴',
+        slot: 'shoes',
+        brandId: 'squidforce',
+        mainAbilityId: 'stealth_jump',
+        additionalSlots: 3,
+        price: 7800,
+        saleEndTime: '2026-12-26T20:00:00Z',
+      },
+    ];
+
+    const res = evaluateGesotownMatches(items, ownedMainGears, { now: NOW });
+    expect(res.ssCount).toBe(0);
+    expect(res.sCount).toBe(0);
+    expect(res.aCount).toBe(1);
+    expect(res.highPriorityCount).toBe(0);
+    expect(res.matches).toHaveLength(1);
+    expect(res.matches[0].item.id).toBe('item-main-and-brand');
+    expect(res.matches[0].rank).toBe('A');
+    expect(res.matches[0].maxSavedMainChunks).toBe(0);
+    expect(res.matches[0].matchedGears[0].needsMain).toBe(false);
+    expect(res.otherItems.map((i) => i.id)).toEqual(['item-main-only']);
+  });
 });
