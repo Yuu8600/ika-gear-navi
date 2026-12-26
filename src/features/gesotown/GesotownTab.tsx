@@ -25,6 +25,27 @@ const SLOT_LABELS: Record<GearSlot, string> = {
   shoes: 'クツ',
 };
 
+const SLOT_ACCENT_STYLES: Record<
+  GearSlot,
+  { bar: string; iconBox: string; badge: string }
+> = {
+  head: {
+    bar: 'bg-cyan-500',
+    iconBox: 'bg-cyan-50 text-cyan-700 ring-1 ring-cyan-200',
+    badge: 'bg-cyan-50 text-cyan-800',
+  },
+  clothing: {
+    bar: 'bg-indigo-500',
+    iconBox: 'bg-indigo-50 text-indigo-700 ring-1 ring-indigo-200',
+    badge: 'bg-indigo-50 text-indigo-800',
+  },
+  shoes: {
+    bar: 'bg-emerald-500',
+    iconBox: 'bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200',
+    badge: 'bg-emerald-50 text-emerald-800',
+  },
+};
+
 const RANK_CONFIG: Record<
   GesotownMatchRank,
   { badge: string; label: string; border: string; reasonBg: string }
@@ -78,16 +99,18 @@ function buildMatchReasonText(
 function BrandChip({ brandId }: { brandId: string }) {
   const brand = BRAND_MAP[brandId];
   if (!brand) return null;
-  const favoredLabel = brand.favoredAbility
-    ? ABILITY_MAP[brand.favoredAbility].shortNameJa
-    : null;
 
   return (
-    <span className="inline-flex flex-wrap items-center gap-1 rounded-lg bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-700">
+    <span className="inline-flex flex-wrap items-center gap-1.5 rounded-xl bg-slate-100 px-2 py-1 text-[11px] font-semibold text-slate-700">
       <span>{brand.nameJa}</span>
-      <span className="text-[10px] font-medium text-slate-500">
-        {favoredLabel ? `付きやすい: ${favoredLabel}` : '傾向なし'}
-      </span>
+      {brand.favoredAbility ? (
+        <span className="inline-flex items-center gap-1 text-[10px] text-slate-500">
+          <span>付きやすい:</span>
+          <AbilityBadge abilityId={brand.favoredAbility} size="sm" />
+        </span>
+      ) : (
+        <span className="text-[10px] font-medium text-slate-500">傾向なし</span>
+      )}
     </span>
   );
 }
@@ -103,12 +126,16 @@ function GesotownMatchCard({
 }) {
   const { item, rank, hasSharedGearMatch, matchedGears } = match;
   const style = RANK_CONFIG[rank];
+  const slotStyle = SLOT_ACCENT_STYLES[item.slot];
   const primaryMatch = matchedGears[0];
 
   return (
     <article
       className={`overflow-hidden rounded-2xl border bg-white shadow-xs ${style.border}`}
     >
+      {/* 部位別アクセント色帯 */}
+      <div className={`h-1.5 w-full ${slotStyle.bar}`} aria-hidden="true" />
+
       <div className="p-3.5">
         {/* 上段: ランクバッジ + ピックアップ/通常 + 残り時間 */}
         <div className="flex flex-wrap items-center justify-between gap-1.5">
@@ -139,27 +166,39 @@ function GesotownMatchCard({
           </span>
         </div>
 
-        {/* ギア名 + 部位アイコン */}
-        <div className="mt-2.5 flex items-center gap-2">
-          <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-slate-100 text-slate-700">
-            <SlotIcon slot={item.slot} className="h-4 w-4" />
-          </span>
-          <div className="min-w-0">
-            <h3 className="truncate text-sm font-bold text-slate-900">
+        {/* 視覚的主役: メインギアパワー大型タイル ＋ 大きめ部位アイコン＆商品情報 */}
+        <div className="mt-3 flex items-center gap-3 rounded-xl bg-slate-50/80 p-2.5 ring-1 ring-slate-200/70">
+          <div className="shrink-0">
+            <AbilityBadge abilityId={item.mainAbilityId} variant="tile" />
+          </div>
+
+          <div className="min-w-0 flex-1">
+            <div className="flex items-center gap-1.5">
+              <span
+                className={`inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-lg ${slotStyle.iconBox}`}
+              >
+                <SlotIcon slot={item.slot} className="h-4 w-4" />
+              </span>
+              <span
+                className={`rounded-md px-1.5 py-0.5 text-[10px] font-extrabold ${slotStyle.badge}`}
+              >
+                {SLOT_LABELS[item.slot]}
+              </span>
+              <span className="text-[11px] font-semibold text-slate-500">
+                サブ{item.additionalSlots}枠
+              </span>
+            </div>
+            <h3 className="mt-1 truncate text-sm font-extrabold text-slate-900">
               {item.gearNameJa}
             </h3>
-            <p className="text-[11px] font-medium text-slate-500">
-              {SLOT_LABELS[item.slot]} ・ サブ{item.additionalSlots}枠 ・{' '}
-              <span className="font-bold text-slate-700">
-                {item.price.toLocaleString('ja-JP')} ゲソ
-              </span>
+            <p className="mt-0.5 text-xs font-bold text-slate-700">
+              {item.price.toLocaleString('ja-JP')} ゲソ
             </p>
           </div>
         </div>
 
-        {/* メインパワー + ブランド */}
+        {/* ブランド＋付きやすいギアパワー */}
         <div className="mt-2.5 flex flex-wrap items-center gap-2">
-          <AbilityBadge abilityId={item.mainAbilityId} size="sm" />
           <BrandChip brandId={item.brandId} />
         </div>
 

@@ -117,7 +117,7 @@ export function WeaponTargetCard({
         </div>
       </div>
 
-      {/* メイン3枠 */}
+      {/* メイン3枠（大きめカラータイル） */}
       <div className="mt-3">
         <p className="mb-1.5 text-xs font-bold text-slate-500">
           メインギアパワー（タップで変更）
@@ -129,13 +129,17 @@ export function WeaponTargetCard({
               type="button"
               onClick={() => onOpenMainPicker(slot)}
               aria-label={`${target.label}の${SLOT_LABELS[slot]}メインを変更`}
-              className="flex min-h-[68px] flex-col items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50/70 p-2 transition hover:border-cyan-400 hover:bg-cyan-50/40"
+              className="flex min-h-[88px] flex-col items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50/70 px-1.5 py-2 transition hover:border-cyan-400 hover:bg-cyan-50/40 active:scale-[0.98]"
             >
               <span className="inline-flex items-center gap-1 text-[11px] font-bold text-slate-500">
                 <SlotIcon slot={slot} className="h-3.5 w-3.5" />
                 {SLOT_LABELS[slot]}
               </span>
-              <AbilityBadge abilityId={target.main[slot]} size="sm" className="max-w-full" />
+              <AbilityBadge
+                abilityId={target.main[slot]}
+                variant="tile"
+                className="w-full"
+              />
             </button>
           ))}
         </div>
@@ -167,33 +171,35 @@ export function WeaponTargetCard({
           </div>
         ) : null}
 
-        {/* 9スロット視覚表示 */}
-        <div className="mt-2 grid grid-cols-3 gap-1.5">
+        {/* 9スロット視覚表示（コンパクトカラータイル） */}
+        <div className="mt-2 grid grid-cols-5 gap-1.5">
           {selectedSlots.map((abilityId, index) => (
             <button
               key={`${abilityId}-${index}`}
               type="button"
               onClick={() => onRemoveSub(abilityId)}
               aria-label={`${target.label}のサブから${ABILITY_MAP[abilityId].shortNameJa}を1枠削除`}
-              className="flex min-h-[44px] items-center justify-between gap-1 rounded-xl border border-slate-200 bg-white px-1.5 py-1 text-left transition hover:border-rose-300 hover:bg-rose-50/50"
+              className="flex min-h-[58px] min-w-[44px] items-center justify-center rounded-xl border border-slate-200 bg-white px-0.5 py-1.5 transition hover:border-rose-300 hover:bg-rose-50/50 active:scale-[0.97]"
             >
-              <AbilityBadge abilityId={abilityId} size="sm" className="min-w-0 flex-1 border-0 bg-transparent px-0 py-0" />
-              <span className="shrink-0 text-xs font-bold text-slate-400" aria-hidden="true">
-                ×
-              </span>
+              <AbilityBadge
+                abilityId={abilityId}
+                variant="tile-sm"
+                showRemoveBadge
+                className="w-full"
+              />
             </button>
           ))}
           {Array.from({ length: emptySlotCount }).map((_, idx) => (
             <div
               key={`empty-${idx}`}
-              className="flex min-h-[44px] items-center justify-center rounded-xl border border-dashed border-slate-300 bg-slate-50/60 text-[11px] font-medium text-slate-400"
+              className="flex min-h-[58px] items-center justify-center rounded-xl border border-dashed border-slate-300 bg-slate-50/60 text-[10px] font-medium text-slate-400"
             >
               空き枠
             </div>
           ))}
         </div>
 
-        {/* ＋サブパワーを追加グリッド */}
+        {/* ＋サブパワーを追加グリッド（通常14種 正方形タイルグリッド） */}
         <div className="mt-3">
           <div className="mb-1.5 flex items-center justify-between">
             <p className="text-xs font-bold text-slate-500">＋ サブパワーを追加</p>
@@ -203,7 +209,7 @@ export function WeaponTargetCard({
               </span>
             ) : null}
           </div>
-          <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-3">
+          <div className="grid grid-cols-4 gap-1.5 sm:grid-cols-5">
             {NORMAL_ABILITY_IDS.map((abilityId) => {
               const count = target.subCounts[abilityId] ?? 0;
               return (
@@ -213,17 +219,17 @@ export function WeaponTargetCard({
                   disabled={isFull}
                   onClick={() => onAddSub(abilityId)}
                   aria-label={`${target.label}に${ABILITY_MAP[abilityId].shortNameJa}を1枠追加`}
-                  className={`flex min-h-[44px] items-center justify-between rounded-xl border px-2 py-1.5 text-left transition ${
+                  className={`flex min-h-[60px] min-w-[44px] items-center justify-center rounded-xl border px-1 py-1.5 transition ${
                     isFull
                       ? 'cursor-not-allowed border-slate-100 bg-slate-50 opacity-50'
-                      : 'border-slate-200 bg-white hover:border-cyan-400 hover:bg-cyan-50/40 active:scale-[0.98]'
+                      : 'border-slate-200 bg-white hover:border-cyan-400 hover:bg-cyan-50/40 active:scale-[0.97]'
                   }`}
                 >
                   <AbilityBadge
                     abilityId={abilityId}
-                    size="sm"
+                    variant="tile-sm"
                     countBadge={count > 0 ? `×${count}` : undefined}
-                    className="min-w-0 flex-1 border-0 bg-transparent px-0 py-0"
+                    className="w-full"
                   />
                 </button>
               );
