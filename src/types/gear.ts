@@ -177,6 +177,11 @@ export interface PhysicalGearPlan {
   recommendedBrands: BrandRecommendation[];
   /** このギアの最高ブランド相性スコア（正のブランドがなければ 0） */
   bestBrandScore: number;
+  /**
+   * ゲソタウン買い時判定でメイン一致（SS/S）を対象とするか（未指定時は true 扱い）
+   * custom_slot モードでメイン所持済みの部位のみ false を渡す
+   */
+  needsMain?: boolean;
 }
 
 /**
@@ -213,4 +218,84 @@ export interface OptimizationResult {
   savedVsUniform: number;
   /** 共有なし分散最適に対する節約かけら数 */
   savedVsNoSharing: number;
+}
+
+/**
+ * 作成モード
+ * - optimal: おまかせ最安・兼用（1〜3ブキ分散＆共有）
+ * - custom_slot: 部位ごとに作る（1.3構成・所持済み差分コスト計算）
+ */
+export type BuildMode = 'optimal' | 'custom_slot';
+
+export interface CustomSlotSubEntry {
+  abilityId: NormalAbilityId;
+  owned: boolean;
+}
+
+export interface CustomGearSlotPlan {
+  main: AbilityId;
+  mainOwned: boolean;
+  subs: [CustomSlotSubEntry, CustomSlotSubEntry, CustomSlotSubEntry];
+}
+
+export interface CustomSlotBuildTarget {
+  label: string;
+  presetId?: string;
+  slots: Record<GearSlot, CustomGearSlotPlan>;
+}
+
+/** 1部位内の1通常ギアパワーに対する追加かけら内訳 */
+export interface CustomSubAbilityStepDetail {
+  abilityId: NormalAbilityId;
+  totalCount: number;
+  ownedCount: number;
+  remainingCount: number;
+  /** 追加が必要な順番（例: 2個目・3個目 → [2, 3]） */
+  stepOrdinals: number[];
+  /** 各ステップのかけら数（例: [20, 30]） */
+  stepCosts: number[];
+  remainingCost: number;
+  fromScratchCost: number;
+  savedCost: number;
+}
+
+export interface CustomSlotEvaluation {
+  slot: GearSlot;
+  main: AbilityId;
+  mainOwned: boolean;
+  completed: boolean;
+  remainingMainCost: number;
+  fromScratchMainCost: number;
+  savedMainCost: number;
+  remainingMainBreakdown: Partial<Record<NormalAbilityId, number>>;
+  remainingSubCost: number;
+  fromScratchSubCost: number;
+  savedSubCost: number;
+  remainingSubBreakdown: Partial<Record<NormalAbilityId, number>>;
+  subDetails: CustomSubAbilityStepDetail[];
+  remainingTotalCost: number;
+  recommendedBrands: BrandRecommendation[];
+  bestBrandScore: number;
+}
+
+export interface CustomSlotBuildEvaluation {
+  slots: Record<GearSlot, CustomSlotEvaluation>;
+  totalChunksNeeded: ChunkMap;
+  totalChunksNeededSum: number;
+  remainingSubChunksSum: number;
+  remainingMainChunksSum: number;
+  fromScratchSubChunksSum: number;
+  fromScratchMainChunksSum: number;
+  fromScratchTotalChunksSum: number;
+  savedByOwnedSubChunksSum: number;
+  savedByOwnedMainChunksSum: number;
+  shortageChunks: ChunkMap;
+  totalShortageSum: number;
+  completedSlotCount: number;
+  allCompleted: boolean;
+  optimalSubComparison: {
+    customRemainingSubSum: number;
+    customFromScratchSubSum: number;
+    distributedFromScratchSubSum: number;
+  };
 }

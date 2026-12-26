@@ -1,6 +1,9 @@
 import { ABILITIES, ABILITY_MAP, NORMAL_ABILITY_IDS } from '../../data';
 import type {
   AbilityId,
+  CustomGearSlotPlan,
+  CustomSlotBuildEvaluation,
+  CustomSlotBuildTarget,
   GearSlot,
   MainCostMode,
   NormalAbilityId,
@@ -9,6 +12,7 @@ import type {
 import type { EditableWeaponTarget } from './useGearPlanState';
 
 export const SHARE_QUERY_PARAM = 'plan';
+export const CUSTOM_SLOT_SHARE_QUERY_PARAM = 'splan';
 
 const MAX_ENCODED_LENGTH = 4096;
 const MAX_LABEL_LENGTH = 40;
@@ -236,9 +240,214 @@ export function buildShareUrl(
     return `?${SHARE_QUERY_PARAM}=${encoded}`;
   }
   const url = new URL(href);
+  url.searchParams.delete(CUSTOM_SLOT_SHARE_QUERY_PARAM);
   url.searchParams.set(SHARE_QUERY_PARAM, encoded);
   url.hash = '';
   return url.toString();
+}
+
+type CompactCustomSlotTuple = [
+  mainIdx: number,
+  mainOwned: 0 | 1,
+  sub0Idx: number,
+  sub0Owned: 0 | 1,
+  sub1Idx: number,
+  sub1Owned: 0 | 1,
+  sub2Idx: number,
+  sub2Owned: 0 | 1,
+];
+
+interface CompactCustomSlotPlanV1 {
+  v: 1;
+  l: string;
+  p?: string;
+  s: [CompactCustomSlotTuple, CompactCustomSlotTuple, CompactCustomSlotTuple];
+}
+
+/**
+ * 「部位ごとに作る」モードの計画を UTF-8安全な Base64URL へエンコードする
+ * ※個人の手持ちかけら (inventory) は含めない
+ */
+export function encodeCustomSlotPlanToQuery(build: CustomSlotBuildTarget): string {
+  const encodeSlot = (slot: GearSlot): CompactCustomSlotTuple => {
+    const plan = build.slots[slot];
+    return [
+      ABILITY_INDEX_MAP.get(plan.main) ?? 0,
+      plan.mainOwned ? 1 : 0,
+      NORMAL_INDEX_MAP.get(plan.subs[0].abilityId) ?? 0,
+      plan.subs[0].owned ? 1 : 0,
+      NORMAL_INDEX_MAP.get(plan.subs[1].abilityId) ?? 0,
+      plan.subs[1].owned ? 1 : 0,
+      NORMAL_INDEX_MAP.get(plan.subs[2].abilityId) ?? 0,
+      plan.subs[2].owned ? 1 : 0,
+    ];
+  };
+
+  const payload: CompactCustomSlotPlanV1 = {
+    v: 1,
+    l: build.label.trim().slice(0, MAX_LABEL_LENGTH) || 'カスタム構成',
+    ...(build.presetId ? { p: build.presetId } : {}),
+    s: [encodeSlot('head'), encodeSlot('clothing'), encodeSlot('shoes')],
+  };
+
+  const jsonBytes = new TextEncoder().encode(JSON.stringify(payload));
+  return bytesToBase64Url(jsonBytes);
+}
+
+/**
+ * URLクエリの splan 文字列を安全にデコード・検証する
+ * 不正・改ざん・破損・不明ID・部位制約違反・ability_doubler の場合は例外を投げず null を返す
+ */
+export function decodeCustomSlotPlanFromQuery(
+  encoded: string,
+): CustomSlotBuildTarget | null {
+  if (typeof encoded !== 'string') return null;
+  const trimmed = encoded.trim();
+  if (trimmed.length === 0 || trimmed.length > MAX_ENCODED_LENGTH) return null;
+
+  const bytes = base64UrlToBytes(trimmed);
+  if (!bytes) return null;
+
+  let parsed: unknown;
+  try {
+    const text = new TextDecoder('utf-8', { fatal: true }).decode(bytes);
+    parsed = JSON.parse(text);
+  } catch {
+    return null;
+  }
+
+  if (!parsed || typeof parsed !== 'object') return null;
+  const data = parsed as Record<string, unknown>;
+  if (data.v !== 1) return null;
+  if (typeof data.l !== 'string' || data.l.trim().length === 0) return null;
+  if (data.p !== undefined && typeof data.p !== 'string') return null;
+  if (!Array.isArray(data.s) || data.s.length !== 3) return null;
+
+  const slotOrder: readonly GearSlot[] = ['head', 'clothing', 'shoes'];
+  const decodedSlots = {} as Record<GearSlot, CustomGearSlotPlan>;
+
+  for (let i = 0; i < 3; i++) {
+    const slot = slotOrder[i];
+    const tuple = data.s[i];
+    if (!Array.isArray(tuple) || tuple.length !== 8) return null;
+
+    const [
+      mainIdx,
+      mainOwnedFlag,
+      sub0Idx,
+      sub0OwnedFlag,
+      sub1Idx,
+      sub1OwnedFlag,
+      sub2Idx,
+      sub2OwnedFlag,
+    ] = tuple;
+
+    if (
+      typeof mainIdx !== 'number' ||
+      !Number.isInteger(mainIdx) ||
+      mainIdx < 0 ||
+      mainIdx >= ABILITIES.length
+    ) {
+      return null;
+    }
+    const mainMaster = ABILITIES[mainIdx];
+    if (!mainMaster || mainMaster.id === 'ability_doubler') return null;
+    if (mainMaster.allowedSlot !== 'any' && mainMaster.allowedSlot !== slot) {
+      return null;
+    }
+
+    if (mainOwnedFlag !== 0 && mainOwnedFlag !== 1) return null;
+
+    const subPairs: [unknown, unknown][] = [
+      [sub0Idx, sub0OwnedFlag],
+      [sub1Idx, sub1OwnedFlag],
+      [sub2Idx, sub2OwnedFlag],
+    ];
+    const subs: CustomGearSlotPlan['subs'] = [] as unknown as CustomGearSlotPlan['subs'];
+
+    for (const [sIdx, sOwned] of subPairs) {
+      if (
+        typeof sIdx !== 'number' ||
+        !Number.isInteger(sIdx) ||
+        sIdx < 0 ||
+        sIdx >= NORMAL_ABILITY_IDS.length
+      ) {
+        return null;
+      }
+      if (sOwned !== 0 && sOwned !== 1) return null;
+      subs.push({
+        abilityId: NORMAL_ABILITY_IDS[sIdx],
+        owned: sOwned === 1,
+      });
+    }
+
+    decodedSlots[slot] = {
+      main: mainMaster.id,
+      mainOwned: mainOwnedFlag === 1,
+      subs,
+    };
+  }
+
+  return {
+    label: data.l.trim().slice(0, MAX_LABEL_LENGTH),
+    ...(typeof data.p === 'string' && data.p.length > 0 ? { presetId: data.p } : {}),
+    slots: decodedSlots,
+  };
+}
+
+/**
+ * 「部位ごとに作る」モードの ?splan=... 付き共有URLを生成する
+ */
+export function buildCustomSlotShareUrl(
+  build: CustomSlotBuildTarget,
+  baseHref?: string,
+): string {
+  const encoded = encodeCustomSlotPlanToQuery(build);
+  const href =
+    baseHref ?? (typeof window !== 'undefined' ? window.location.href : '');
+  if (!href) {
+    return `?${CUSTOM_SLOT_SHARE_QUERY_PARAM}=${encoded}`;
+  }
+  const url = new URL(href);
+  url.searchParams.delete(SHARE_QUERY_PARAM);
+  url.searchParams.set(CUSTOM_SLOT_SHARE_QUERY_PARAM, encoded);
+  url.hash = '';
+  return url.toString();
+}
+
+/**
+ * 「部位ごとに作る」モード用のSNS向けサマリーテキストを生成する
+ */
+export function buildCustomSlotShareText(
+  evaluation: CustomSlotBuildEvaluation,
+  build: CustomSlotBuildTarget,
+  shareUrl: string,
+): string {
+  const savedTotal =
+    evaluation.savedByOwnedSubChunksSum + evaluation.savedByOwnedMainChunksSum;
+  const savedText = savedTotal > 0 ? `（所持分で${savedTotal}個お得）` : '';
+
+  const slotLines = (['head', 'clothing', 'shoes'] as const).map((slot) => {
+    const plan = build.slots[slot];
+    const ev = evaluation.slots[slot];
+    const mainShort = ABILITY_MAP[plan.main].shortNameJa;
+    const mainTag = plan.mainOwned ? '所持' : '要書換';
+    const subsText = plan.subs
+      .map((s) => `${ABILITY_MAP[s.abilityId].shortNameJa}${s.owned ? '(済)' : ''}`)
+      .join('/');
+    const status = ev.completed ? '完成済み' : `あと${ev.remainingTotalCost}個`;
+    return `・[${SLOT_LABELS[slot]}] ${mainShort}(${mainTag}) | サブ: ${subsText} → ${status}`;
+  });
+
+  const cmp = evaluation.optimalSubComparison;
+  return [
+    '【イカギア最安ナビ】部位ごとギア設計図',
+    `構成名: ${build.label}`,
+    `あと必要かけら: ${evaluation.totalChunksNeededSum}個${savedText}`,
+    `参考比較(サブ): 今の引き継ぎ ${cmp.customRemainingSubSum}個 / ゼロから同構成 ${cmp.customFromScratchSubSum}個 / ゼロから最安分散 ${cmp.distributedFromScratchSubSum}個`,
+    ...slotLines,
+    shareUrl,
+  ].join('\n');
 }
 
 /**

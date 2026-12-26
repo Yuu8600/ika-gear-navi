@@ -16,13 +16,30 @@ export {
   minBalancedSubCost,
   subCountToChunks,
 } from './cost';
-export { evaluateGearBrands, getBestBrandScoreByIndices } from './brand';
+export {
+  evaluateBrandsForAbilities,
+  evaluateGearBrands,
+  getBestBrandScoreByIndices,
+} from './brand';
+export {
+  createCustomSlotBuildFromPreset,
+  createDefaultCustomSlotBuild,
+  customSlotToPhysicalPlans,
+  evaluateCustomSlotBuild,
+} from './customSlotCost';
 export { presetToWeaponTarget, validateOptimizeInput } from './validation';
 
 export type {
   BrandRecommendation,
+  BuildMode,
   ChunkInventory,
   ChunkMap,
+  CustomGearSlotPlan,
+  CustomSlotBuildEvaluation,
+  CustomSlotBuildTarget,
+  CustomSlotEvaluation,
+  CustomSlotSubEntry,
+  CustomSubAbilityStepDetail,
   MainCostMode,
   OptimizationResult,
   OptimizeInput,
