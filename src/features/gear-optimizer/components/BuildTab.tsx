@@ -1,4 +1,9 @@
-import { IntroGuideCard } from '../../../components';
+import {
+  BookmarkIcon,
+  CheckIcon,
+  CloseIcon,
+  IntroGuideCard,
+} from '../../../components';
 import type {
   AbilityId,
   BuildMode,
@@ -7,6 +12,7 @@ import type {
   FreeGearItem,
   GearSlot,
   NormalAbilityId,
+  SavedBuildEntry,
 } from '../../../types/gear';
 import type { CustomSlotSubOptimizationSnapshot } from '../useGearPlanState';
 import { CustomSlotBuildSection } from './CustomSlotBuildSection';
@@ -20,6 +26,10 @@ interface BuildTabProps {
   subOptimizationSnapshot: CustomSlotSubOptimizationSnapshot | null;
   freeGears: readonly FreeGearItem[];
   selectedFreeGearId: string | null;
+  savedBuildsCount: number;
+  activeSavedBuild: SavedBuildEntry | null;
+  isActiveSavedBuildDirty: boolean;
+  savedBuildFeedback: string | null;
   showIntroGuide: boolean;
   isCustomized: boolean;
   onChangeBuildMode: (mode: BuildMode) => void;
@@ -27,6 +37,11 @@ interface BuildTabProps {
   onSelectFreeGear: (id: string | null) => void;
   onRunDemo: () => void;
   onDismissIntroGuide: () => void;
+  onOpenSavedBuilds: () => void;
+  onOpenSaveBuild: () => void;
+  onOverwriteSavedBuild: () => void;
+  onOpenSaveBuildAsAlias: () => void;
+  onDetachActiveSavedBuild: () => void;
   // ブキ構成をつくる（custom_slot）モード用
   onOpenCustomSlotPresetPicker: () => void;
   onChangeCustomSlotLabel: (label: string) => void;
@@ -68,6 +83,10 @@ export function BuildTab({
   subOptimizationSnapshot,
   freeGears,
   selectedFreeGearId,
+  savedBuildsCount,
+  activeSavedBuild,
+  isActiveSavedBuildDirty,
+  savedBuildFeedback,
   showIntroGuide,
   isCustomized,
   onChangeBuildMode,
@@ -75,6 +94,11 @@ export function BuildTab({
   onSelectFreeGear,
   onRunDemo,
   onDismissIntroGuide,
+  onOpenSavedBuilds,
+  onOpenSaveBuild,
+  onOverwriteSavedBuild,
+  onOpenSaveBuildAsAlias,
+  onDetachActiveSavedBuild,
   onOpenCustomSlotPresetPicker,
   onChangeCustomSlotLabel,
   onSetCustomSlotMain,
@@ -159,6 +183,105 @@ export function BuildTab({
             </span>
           </button>
         </div>
+      </section>
+
+      {/* マイ構成バー ＆ 編集中ストリップ */}
+      <section
+        aria-label="マイ構成操作バー"
+        className="rounded-2xl border border-slate-200 bg-white p-2.5 shadow-xs"
+      >
+        <div className="grid grid-cols-2 gap-2">
+          <button
+            type="button"
+            onClick={onOpenSavedBuilds}
+            className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-2.5 text-xs font-extrabold text-slate-800 transition hover:border-cyan-400 hover:bg-cyan-50"
+          >
+            <BookmarkIcon className="h-4 w-4 shrink-0 text-cyan-600" />
+            <span>マイ構成（{savedBuildsCount}件）</span>
+          </button>
+          <button
+            type="button"
+            disabled={buildMode === 'free_gears' && freeGears.length === 0}
+            onClick={onOpenSaveBuild}
+            className={`inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border px-2.5 text-xs font-extrabold transition ${
+              buildMode === 'free_gears' && freeGears.length === 0
+                ? 'cursor-not-allowed border-slate-200 bg-slate-100 text-slate-400'
+                : 'border-cyan-300 bg-cyan-50 text-cyan-800 hover:bg-cyan-100'
+            }`}
+          >
+            <span>いまの構成を保存</span>
+          </button>
+        </div>
+
+        {/* 編集中ストリップ（保存済み構成を開いているときのみ） */}
+        {activeSavedBuild ? (
+          <div className="mt-2.5 rounded-xl border border-cyan-200 bg-cyan-50/50 p-2.5">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+                <span className="truncate text-xs font-extrabold text-slate-900">
+                  編集中：{activeSavedBuild.name}
+                </span>
+                {isActiveSavedBuildDirty ? (
+                  <span className="shrink-0 rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-extrabold text-amber-900 ring-1 ring-amber-300">
+                    未保存の変更あり
+                  </span>
+                ) : (
+                  <span className="inline-flex shrink-0 items-center gap-0.5 rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-extrabold text-emerald-800">
+                    <CheckIcon className="h-3 w-3" />
+                    保存済み
+                  </span>
+                )}
+              </div>
+              <button
+                type="button"
+                onClick={onDetachActiveSavedBuild}
+                aria-label="編集中の紐付けを解除"
+                className="inline-flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-lg text-slate-500 hover:bg-white hover:text-slate-800"
+              >
+                <CloseIcon className="h-4 w-4" />
+              </button>
+            </div>
+            <div className="mt-2 grid grid-cols-2 gap-1.5">
+              <button
+                type="button"
+                disabled={
+                  !isActiveSavedBuildDirty ||
+                  (buildMode === 'free_gears' && freeGears.length === 0)
+                }
+                onClick={onOverwriteSavedBuild}
+                className={`inline-flex min-h-[44px] items-center justify-center rounded-xl px-2 text-xs font-extrabold transition ${
+                  isActiveSavedBuildDirty &&
+                  !(buildMode === 'free_gears' && freeGears.length === 0)
+                    ? 'bg-cyan-600 text-white shadow-xs hover:bg-cyan-700'
+                    : 'cursor-not-allowed border border-slate-200 bg-white text-slate-400'
+                }`}
+              >
+                {isActiveSavedBuildDirty ? '上書き保存' : '保存済み'}
+              </button>
+              <button
+                type="button"
+                disabled={buildMode === 'free_gears' && freeGears.length === 0}
+                onClick={onOpenSaveBuildAsAlias}
+                className={`inline-flex min-h-[44px] items-center justify-center rounded-xl border px-2 text-xs font-bold transition ${
+                  buildMode === 'free_gears' && freeGears.length === 0
+                    ? 'cursor-not-allowed border-slate-200 bg-slate-100 text-slate-400'
+                    : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-50'
+                }`}
+              >
+                別名で保存
+              </button>
+            </div>
+          </div>
+        ) : null}
+
+        {savedBuildFeedback ? (
+          <p
+            role="status"
+            className="mt-2 rounded-lg bg-emerald-50 px-2.5 py-1.5 text-center text-xs font-bold text-emerald-800 ring-1 ring-emerald-200"
+          >
+            {savedBuildFeedback}
+          </p>
+        ) : null}
       </section>
 
       {buildMode === 'custom_slot' ? (

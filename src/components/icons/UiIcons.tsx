@@ -145,3 +145,19 @@ export function HelpIcon({ className = 'h-5 w-5' }: IconProps) {
     </svg>
   );
 }
+
+export function BookmarkIcon({ className = 'h-4 w-4' }: IconProps) {
+  return (
+    <svg {...baseProps} className={className}>
+      <path d="M6 4h12a1 1 0 0 1 1 1v15l-7-4-7 4V5a1 1 0 0 1 1-1z" />
+    </svg>
+  );
+}
+
+export function EditPencilIcon({ className = 'h-4 w-4' }: IconProps) {
+  return (
+    <svg {...baseProps} className={className}>
+      <path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L8 18l-4 1 1-4L16.5 3.5z" />
+    </svg>
+  );
+}

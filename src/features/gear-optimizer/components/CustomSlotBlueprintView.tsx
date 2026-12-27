@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { ABILITY_MAP, NORMAL_ABILITY_IDS } from '../../../data';
 import {
   AbilityBadge,
+  BookmarkIcon,
   CheckIcon,
   ChevronDownIcon,
   ChunkHexIcon,
@@ -38,6 +39,7 @@ interface CustomSlotBlueprintViewProps {
   inventory: Partial<Record<NormalAbilityId, number>>;
   onOpenInventory: () => void;
   onGoToBuildSlot: (slot: GearSlot) => void;
+  onOpenSaveBuild: () => void;
 }
 
 export function CustomSlotBlueprintView({
@@ -47,6 +49,7 @@ export function CustomSlotBlueprintView({
   inventory,
   onOpenInventory,
   onGoToBuildSlot,
+  onOpenSaveBuild,
 }: CustomSlotBlueprintViewProps) {
   const [breakdownOpen, setBreakdownOpen] = useState(false);
   const [copyFeedback, setCopyFeedback] = useState<string | null>(null);
@@ -293,8 +296,8 @@ export function CustomSlotBlueprintView({
           </div>
         ) : null}
 
-        {/* 共有ボタン */}
-        <div className="mt-3 border-t border-slate-100 pt-3">
+        {/* 共有・マイ構成保存ボタン */}
+        <div className="mt-3 space-y-2 border-t border-slate-100 pt-3">
           <div className="grid grid-cols-2 gap-2">
             <button
               type="button"
@@ -313,6 +316,14 @@ export function CustomSlotBlueprintView({
               <span>テキストでコピー</span>
             </button>
           </div>
+          <button
+            type="button"
+            onClick={onOpenSaveBuild}
+            className="inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs font-extrabold text-slate-800 transition hover:border-cyan-400 hover:bg-cyan-50"
+          >
+            <BookmarkIcon className="h-4 w-4 shrink-0 text-cyan-600" />
+            <span>マイ構成に保存</span>
+          </button>
           {copyFeedback ? (
             <p
               role="status"

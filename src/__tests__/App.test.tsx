@@ -480,4 +480,120 @@ describe('イカギア最安ナビ UI統合テスト', () => {
     ).not.toBeInTheDocument();
     expect(screen.getByDisplayValue('リッター4K')).toBeInTheDocument();
   });
+
+  it('12. マイ構成：新規保存・編集中ストリップ・上書き・両モードフィルタ・在庫維持読み込み・名前変更・複製・2段階削除・再マウント復元が動作すること', () => {
+    const { unmount } = render(<App />);
+
+    // Ver.12在庫をセット（読み込み後も維持されることを後で検証）
+    fireEvent.click(screen.getByRole('button', { name: '手持ちかけら設定' }));
+    fireEvent.click(
+      screen.getByRole('button', {
+        name: 'Ver.12配布かけら（全14種×各100個）をセット',
+      }),
+    );
+    fireEvent.click(screen.getByRole('button', { name: '閉じる' }));
+    expect(screen.getByText('Ver.12')).toBeInTheDocument();
+
+    // ブキ構成を名前付きで新規保存
+    expect(screen.getByRole('button', { name: 'マイ構成（0件）' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'いまの構成を保存' }));
+    const saveDialog = screen.getByRole('dialog', { name: 'マイ構成に保存' });
+    const nameInput = screen.getByLabelText('保存する構成名');
+    fireEvent.change(nameInput, { target: { value: 'ヤグラ用スシ' } });
+    fireEvent.click(screen.getByRole('button', { name: '保存する' }));
+
+    expect(saveDialog).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'マイ構成（1件）' })).toBeInTheDocument();
+    expect(screen.getByText('編集中：ヤグラ用スシ')).toBeInTheDocument();
+
+    // 編集すると「未保存の変更あり」が出て、「上書き保存」で消えること
+    fireEvent.click(
+      screen.getByRole('button', { name: /アタマのサブ1枠目（.*）を所持済みにする/ }),
+    );
+    expect(screen.getByText('未保存の変更あり')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: '上書き保存' }));
+    expect(screen.queryByText('未保存の変更あり')).not.toBeInTheDocument();
+
+    // 自由ギアモードへ切り替えてこちらも保存
+    fireEvent.click(screen.getByRole('tab', { name: /ギアを自由につくる/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'いまの構成を保存' }));
+    fireEvent.change(screen.getByLabelText('保存する構成名'), {
+      target: { value: '汎用ギアまとめ' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: '保存する' }));
+    expect(screen.getByRole('button', { name: 'マイ構成（2件）' })).toBeInTheDocument();
+
+    // マイ構成モーダルを開き、モードフィルタ（すべて / ブキ構成 / 自由ギア）を確認
+    fireEvent.click(screen.getByRole('button', { name: 'マイ構成（2件）' }));
+    expect(screen.getByRole('dialog', { name: 'マイ構成' })).toBeInTheDocument();
+    expect(screen.getByText('ヤグラ用スシ')).toBeInTheDocument();
+    expect(screen.getByText('汎用ギアまとめ')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('tab', { name: 'ブキ構成（1）' }));
+    expect(screen.getByText('ヤグラ用スシ')).toBeInTheDocument();
+    expect(screen.queryByText('汎用ギアまとめ')).not.toBeInTheDocument();
+
+    // 名前変更・複製・2段階削除を確認
+    fireEvent.click(screen.getByRole('button', { name: 'ヤグラ用スシの名前変更' }));
+    fireEvent.change(screen.getByLabelText('新しい構成名'), {
+      target: { value: 'ホコ用スシ改' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: '確定' }));
+    expect(screen.getByText('ホコ用スシ改')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'ホコ用スシ改を複製' }));
+    expect(screen.getByText('ホコ用スシ改 のコピー')).toBeInTheDocument();
+
+    // 複製した方を2段階確認で削除
+    fireEvent.click(screen.getByRole('button', { name: 'ホコ用スシ改 のコピーを削除' }));
+    expect(screen.getByText('本当に削除しますか？')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: '削除する' }));
+    expect(screen.queryByText('ホコ用スシ改 のコピー')).not.toBeInTheDocument();
+
+    // 「ホコ用スシ改」を読み込む → ブキ構成モードへ切り替わり、Ver.12在庫が維持されること
+    fireEvent.click(screen.getByRole('button', { name: '読み込む' }));
+    expect(screen.getByRole('tab', { name: /ブキ構成をつくる/ })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
+    expect(screen.getByText('編集中：ホコ用スシ改')).toBeInTheDocument();
+    expect(screen.getByText('Ver.12')).toBeInTheDocument();
+
+    // 再マウント後もマイ構成（2件）と Ver.12 在庫が保持されていること
+    unmount();
+    render(<App />);
+    expect(screen.getByRole('button', { name: 'マイ構成（2件）' })).toBeInTheDocument();
+    expect(screen.getByText('Ver.12')).toBeInTheDocument();
+  });
+
+  it('13. 共有URLプレビュー（?splan=）から「マイ構成に保存」で既存作業構成を壊さず保存できること', () => {
+    // 事前に端末側の作業構成を保存しておく
+    const { unmount } = render(<App />);
+    fireEvent.change(screen.getByLabelText(/構成名ラベル/), {
+      target: { value: '自分の作業スシ' },
+    });
+    unmount();
+
+    // 別の共有URLで起動
+    const shared = createDefaultCustomSlotBuild();
+    shared.label = 'フレンドの共有構成';
+    window.history.replaceState(null, '', `/?splan=${encodeCustomSlotPlanToQuery(shared)}`);
+
+    render(<App />);
+    expect(
+      screen.getByText('共有URLの構成を表示しています（あなたの保存データは変更されていません）'),
+    ).toBeInTheDocument();
+
+    // プレビューバナーからマイ構成に保存
+    fireEvent.click(
+      screen.getByRole('button', { name: 'マイ構成に保存（作業データは保持）' }),
+    );
+    fireEvent.click(screen.getByRole('button', { name: '保存する' }));
+
+    // 「保存データに戻す」で自分の作業構成が壊れておらず、かつマイ構成に1件保存されていること
+    fireEvent.click(screen.getByRole('button', { name: '保存データに戻す' }));
+    fireEvent.click(screen.getByRole('button', { name: '① つくる' }));
+    expect(screen.getByDisplayValue('自分の作業スシ')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'マイ構成（1件）' })).toBeInTheDocument();
+  });
 });

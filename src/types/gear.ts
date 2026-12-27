@@ -377,6 +377,36 @@ export interface FreeGearsEvaluation {
   allDone: boolean;
 }
 
+/** マイ構成（保存リスト）の共通ベース */
+export interface SavedBuildBase {
+  id: string;
+  name: string;
+  createdAt: number;
+  updatedAt: number;
+}
+
+/** ブキ構成（頭・服・足3部位）の保存エントリ */
+export interface SavedCustomSlotBuild extends SavedBuildBase {
+  mode: 'custom_slot';
+  customSlotBuild: CustomSlotBuildTarget;
+}
+
+/** 自由ギアリストの保存エントリ */
+export interface SavedFreeGearsBuild extends SavedBuildBase {
+  mode: 'free_gears';
+  freeGears: FreeGearItem[];
+}
+
+/** マイ構成の判別可能ユニオン型 */
+export type SavedBuildEntry = SavedCustomSlotBuild | SavedFreeGearsBuild;
+
+/** マイ構成の保存・更新・削除等の実行結果 */
+export interface SavedBuildOperationResult {
+  ok: boolean;
+  error?: string;
+  entry?: SavedBuildEntry;
+}
+
 /** 1部位内の1通常ギアパワーに対する追加かけら内訳 */
 export interface CustomSubAbilityStepDetail {
   abilityId: NormalAbilityId;
