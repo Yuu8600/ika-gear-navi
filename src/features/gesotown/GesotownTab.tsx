@@ -266,27 +266,27 @@ function OtherItemRow({
 interface GesotownTabProps {
   buildMode?: BuildMode;
   customSlotMissingCount?: number;
+  freeGearsEmpty?: boolean;
+  freeGearsMissingCount?: number;
   status: GesotownLoadStatus;
   data: SanitizedGesotownData | null;
   evaluation: GesotownEvaluationResult;
   hasTargetBlueprint: boolean;
-  excludeCheckedGears: boolean;
   targetLabelMap: ReadonlyMap<string, string>;
-  onToggleExcludeCheckedGears: () => void;
   onReload: () => void;
   onGoToBuildTab: () => void;
 }
 
 export function GesotownTab({
-  buildMode = 'optimal',
+  buildMode = 'custom_slot',
   customSlotMissingCount = 0,
+  freeGearsEmpty = false,
+  freeGearsMissingCount = 0,
   status,
   data,
   evaluation,
   hasTargetBlueprint,
-  excludeCheckedGears,
   targetLabelMap,
-  onToggleExcludeCheckedGears,
   onReload,
   onGoToBuildTab,
 }: GesotownTabProps) {
@@ -321,27 +321,16 @@ export function GesotownTab({
           ) : null}
         </div>
 
-        {buildMode === 'custom_slot' ? (
-          <div className="mt-2.5 rounded-lg bg-cyan-50 px-2.5 py-1.5 text-[11px] font-bold text-cyan-900 ring-1 ring-cyan-200">
-            現在の表示対象：部位ごと設計（未所持メイン優先）
+        <div className="mt-2.5 flex items-center justify-between gap-2 border-t border-slate-100 pt-2.5">
+          <div className="min-w-0 flex-1 rounded-lg bg-cyan-50 px-2.5 py-1.5 text-[11px] font-bold text-cyan-900 ring-1 ring-cyan-200">
+            {buildMode === 'free_gears'
+              ? '現在の表示対象：自由ギア一覧（未作成・未所持メイン優先）'
+              : '現在の表示対象：ブキ構成（未所持メイン優先）'}
           </div>
-        ) : null}
-
-        {/* 作成済みギア除外トグル */}
-        <div className="mt-3 flex items-center justify-between border-t border-slate-100 pt-2.5">
-          <label className="flex min-h-[44px] cursor-pointer items-center gap-2 text-xs font-semibold text-slate-700">
-            <input
-              type="checkbox"
-              checked={excludeCheckedGears}
-              onChange={onToggleExcludeCheckedGears}
-              className="h-4 w-4 rounded border-slate-300 text-cyan-600 focus:ring-cyan-500"
-            />
-            <span>作成済みギアを判定から除外する</span>
-          </label>
           <button
             type="button"
             onClick={onReload}
-            className="inline-flex min-h-[44px] items-center rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs font-bold text-slate-700 hover:bg-slate-100"
+            className="inline-flex min-h-[44px] shrink-0 items-center rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs font-bold text-slate-700 hover:bg-slate-100"
           >
             再読み込み
           </button>
@@ -388,18 +377,22 @@ export function GesotownTab({
               className="rounded-2xl border border-amber-200 bg-amber-50 p-4 text-center"
             >
               <p className="text-xs font-bold text-amber-950">
-                {buildMode === 'custom_slot' && customSlotMissingCount > 0
-                  ? '部位ごと設計に未設定の枠があるため、全枠の設定完了後に買い時判定が表示されます'
-                  : '設計図が未完成のため買い時判定を行えません。タブ1でサブ枠を 9/9 に揃えてください。'}
+                {buildMode === 'free_gears'
+                  ? freeGearsEmpty
+                    ? 'ギアを1つ以上追加して全枠を設定すると買い時判定が表示されます'
+                    : freeGearsMissingCount > 0
+                      ? 'すべてのギア枠を設定すると買い時判定が表示されます'
+                      : 'すべてのギア枠を設定すると買い時判定が表示されます'
+                  : customSlotMissingCount > 0
+                    ? '部位ごと設計に未設定の枠があるため、全枠の設定完了後に買い時判定が表示されます'
+                    : 'すべてのギア枠を設定すると買い時判定が表示されます'}
               </p>
               <button
                 type="button"
                 onClick={onGoToBuildTab}
                 className="mt-3 inline-flex min-h-[44px] items-center justify-center rounded-xl bg-cyan-600 px-4 text-xs font-bold text-white hover:bg-cyan-700"
               >
-                {buildMode === 'custom_slot' && customSlotMissingCount > 0
-                  ? '① つくる に戻って設定する'
-                  : '「つくる」タブへ戻る'}
+                ① つくる に戻って設定する
               </button>
             </section>
           ) : evaluation.matches.length > 0 ? (

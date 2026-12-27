@@ -32,6 +32,16 @@ export {
   isCustomSlotComplete,
   optimizeCustomSlotSubs,
 } from './customSlotCost';
+export {
+  createDefaultFreeGears,
+  evaluateFreeGears,
+  freeGearsToPhysicalPlans,
+  getFreeGearDisplayName,
+  getMissingFreeGearsSummary,
+  isFreeGearItemComplete,
+  isFreeGearsComplete,
+  MAX_FREE_GEARS,
+} from './freeGearCost';
 export { presetToWeaponTarget, validateOptimizeInput } from './validation';
 
 export type {
@@ -42,6 +52,7 @@ export type {
   CompleteCustomGearSlotPlan,
   CompleteCustomSlotBuildTarget,
   CompleteCustomSlotSubEntry,
+  CompleteFreeGearItem,
   CustomGearSlotPlan,
   CustomSlotBuildEvaluation,
   CustomSlotBuildTarget,
@@ -50,6 +61,11 @@ export type {
   CustomSlotSubEntry,
   CustomSlotSubOptimizationResult,
   CustomSubAbilityStepDetail,
+  FreeGearItem,
+  FreeGearItemEvaluation,
+  FreeGearMissingEntry,
+  FreeGearsEvaluation,
+  FreeGearsMissingSummary,
   MainCostMode,
   OptimizationResult,
   OptimizeInput,
