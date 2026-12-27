@@ -88,13 +88,27 @@ export interface BrandMaster {
 
 export type WeaponRole = 'front' | 'mid' | 'back';
 
+/** スプラトゥーン3 公式11武器ジャンル */
+export type WeaponCategory =
+  | 'シューター'
+  | 'ブラスター'
+  | 'ローラー'
+  | 'フデ'
+  | 'チャージャー'
+  | 'スロッシャー'
+  | 'スピナー'
+  | 'マニューバー'
+  | 'シェルター'
+  | 'ストリンガー'
+  | 'ワイパー';
+
 /**
- * 初心者向け実戦ブキプリセット
+ * 実戦ブキプリセット
  */
 export interface WeaponPreset {
   id: string;
   weaponNameJa: string;
-  categoryJa: string;
+  categoryJa: WeaponCategory;
   role: WeaponRole;
   description: string;
   main: Record<GearSlot, AbilityId>;

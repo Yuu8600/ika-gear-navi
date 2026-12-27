@@ -4,6 +4,7 @@ import {
   ABILITY_MAP,
   BRANDS,
   NORMAL_ABILITY_IDS,
+  WEAPON_CATEGORIES,
   WEAPON_PRESETS,
 } from '../index';
 import type { GearSlot, NormalAbilityId } from '../../types/gear';
@@ -96,16 +97,44 @@ describe('マスターデータ整合性検証', () => {
   });
 
   describe('ブキプリセット (WEAPON_PRESETS)', () => {
-    it('全12プリセットあり、メイン3枠が部位制約を満たし、サブ枠の合計がちょうど9であること', () => {
-      expect(WEAPON_PRESETS).toHaveLength(12);
+    it('全160通常ブキ（11ジャンル）が揃い、ID・ブキ名重複がなく、メイン3枠の部位制約とサブ合計9枠をすべて満たすこと', () => {
+      expect(WEAPON_PRESETS).toHaveLength(160);
 
       const uniqueIds = new Set(WEAPON_PRESETS.map((p) => p.id));
-      expect(uniqueIds.size).toBe(12);
+      expect(uniqueIds.size).toBe(160);
+
+      const uniqueNames = new Set(WEAPON_PRESETS.map((p) => p.weaponNameJa));
+      expect(uniqueNames.size).toBe(160);
+
+      // 公式11武器ジャンル別件数の検証
+      expect(WEAPON_CATEGORIES).toHaveLength(11);
+      const countsByCategory = Object.fromEntries(
+        WEAPON_CATEGORIES.map((cat) => [
+          cat,
+          WEAPON_PRESETS.filter((p) => p.categoryJa === cat).length,
+        ]),
+      );
+      expect(countsByCategory).toEqual({
+        シューター: 36,
+        ブラスター: 16,
+        ローラー: 13,
+        フデ: 8,
+        チャージャー: 18,
+        スロッシャー: 14,
+        スピナー: 14,
+        マニューバー: 15,
+        シェルター: 10,
+        ストリンガー: 8,
+        ワイパー: 8,
+      });
 
       for (const preset of WEAPON_PRESETS) {
-        // メイン3枠の部位制約検証
+        // メイン3枠の部位制約検証（ability_doubler 除外含む）
         for (const slot of GEAR_SLOTS) {
           const mainAbilityId = preset.main[slot];
+          expect(mainAbilityId, `${preset.id} に ability_doubler が含まれています`).not.toBe(
+            'ability_doubler',
+          );
           const master = ABILITY_MAP[mainAbilityId];
           expect(master, `${preset.id} の ${slot} に無効なID: ${mainAbilityId}`).toBeDefined();
           expect(
