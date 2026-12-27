@@ -446,4 +446,38 @@ describe('イカギア最安ナビ UI統合テスト', () => {
       ).toBeInTheDocument();
     });
   });
+
+  it('11. プリセット読込モーダルで全160ブキを武器ジャンル・キーワード検索で絞り込み、選択した構成がエディタへ反映されること', () => {
+    render(<App />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'プリセット読込' }));
+    const dialog = screen.getByRole('dialog', {
+      name: 'ブキ構成にプリセットを読み込む',
+    });
+    expect(dialog).toHaveTextContent('該当 160件 / 全160ブキ');
+
+    // 前衛/中衛/後衛ではなく武器ジャンル絞り込みタブが表示されること
+    expect(screen.queryByRole('tab', { name: '前衛' })).not.toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: /ワイパー/ })).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: /チャージャー/ })).toBeInTheDocument();
+
+    // ワイパージャンルへ絞り込み → 8件のみ表示
+    fireEvent.click(screen.getByRole('tab', { name: /ワイパー/ }));
+    expect(dialog).toHaveTextContent('該当 8件 / 全160ブキ');
+    expect(screen.getByText('ジムワイパー封')).toBeInTheDocument();
+
+    // 「すべて」へ戻してひらがなキーワード検索（「りったー」→ リッター4K 系統にヒット）
+    fireEvent.click(screen.getByRole('tab', { name: /すべて/ }));
+    const searchInput = screen.getByLabelText('ブキ名で検索');
+    fireEvent.change(searchInput, { target: { value: 'りったー' } });
+    expect(screen.getByText('リッター4K')).toBeInTheDocument();
+    expect(screen.getByText('リッター4Kカスタム')).toBeInTheDocument();
+
+    // リッター4Kを選択 → モーダルが閉じ、構成名ラベルに反映されること
+    fireEvent.click(screen.getByRole('button', { name: /リッター4K\s*チャージャー/ }));
+    expect(
+      screen.queryByRole('dialog', { name: 'ブキ構成にプリセットを読み込む' }),
+    ).not.toBeInTheDocument();
+    expect(screen.getByDisplayValue('リッター4K')).toBeInTheDocument();
+  });
 });

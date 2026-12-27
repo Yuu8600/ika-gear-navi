@@ -6,4 +6,4 @@ export {
   NORMAL_MAIN_REPLACE_CHUNKS,
 } from './abilities';
 export { BRANDS, BRAND_MAP } from './brands';
-export { WEAPON_PRESETS } from './presets';
+export { WEAPON_CATEGORIES, WEAPON_PRESETS } from './presets';
