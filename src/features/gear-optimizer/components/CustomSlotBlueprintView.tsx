@@ -40,6 +40,7 @@ interface CustomSlotBlueprintViewProps {
   onOpenInventory: () => void;
   onGoToBuildSlot: (slot: GearSlot) => void;
   onOpenSaveBuild: () => void;
+  onNotify: (message: string) => void;
 }
 
 export function CustomSlotBlueprintView({
@@ -50,9 +51,9 @@ export function CustomSlotBlueprintView({
   onOpenInventory,
   onGoToBuildSlot,
   onOpenSaveBuild,
+  onNotify,
 }: CustomSlotBlueprintViewProps) {
   const [breakdownOpen, setBreakdownOpen] = useState(false);
-  const [copyFeedback, setCopyFeedback] = useState<string | null>(null);
 
   if (!evaluation || !isCustomSlotBuildComplete(build)) {
     const firstMissingSlot = missingSummary.missingSlots[0] ?? 'head';
@@ -113,7 +114,7 @@ export function CustomSlotBlueprintView({
   const handleCopyUrl = async () => {
     const url = buildCustomSlotShareUrl(build);
     const ok = await copyTextToClipboard(url);
-    setCopyFeedback(
+    onNotify(
       ok ? '共有URLをコピーしました！' : 'コピーに失敗しました（ブラウザ設定をご確認ください）',
     );
   };
@@ -122,7 +123,7 @@ export function CustomSlotBlueprintView({
     const url = buildCustomSlotShareUrl(build);
     const text = buildCustomSlotShareText(evaluation, build, url);
     const ok = await copyTextToClipboard(text);
-    setCopyFeedback(
+    onNotify(
       ok
         ? '設計図テキストをコピーしました！'
         : 'コピーに失敗しました（ブラウザ設定をご確認ください）',
@@ -135,7 +136,7 @@ export function CustomSlotBlueprintView({
       <section className="rounded-2xl border border-cyan-200 bg-white p-4 shadow-xs">
         <div className="mb-2 flex items-center justify-between gap-2">
           <span className="rounded-md bg-cyan-50 px-2 py-0.5 text-[11px] font-extrabold text-cyan-800 ring-1 ring-cyan-200">
-            部位ごと設計（差分計算）
+            ブキ構成の設計図（差分計算）
           </span>
           <span className="truncate text-xs font-bold text-slate-700">
             {build.label}
@@ -302,7 +303,7 @@ export function CustomSlotBlueprintView({
             <button
               type="button"
               onClick={() => void handleCopyUrl()}
-              className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border border-cyan-300 bg-cyan-50 px-3 text-xs font-bold text-cyan-800 transition hover:bg-cyan-100"
+              className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border border-cyan-300 bg-cyan-50 px-3 text-xs font-bold text-cyan-800 transition hover:bg-cyan-100 active:scale-[0.98]"
             >
               <LinkIcon className="h-4 w-4 shrink-0" />
               <span>URLをコピー</span>
@@ -310,7 +311,7 @@ export function CustomSlotBlueprintView({
             <button
               type="button"
               onClick={() => void handleCopyText()}
-              className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3 text-xs font-bold text-slate-800 transition hover:bg-slate-50"
+              className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3 text-xs font-bold text-slate-800 transition hover:bg-slate-50 active:scale-[0.98]"
             >
               <CopyIcon className="h-4 w-4 shrink-0" />
               <span>テキストでコピー</span>
@@ -319,19 +320,11 @@ export function CustomSlotBlueprintView({
           <button
             type="button"
             onClick={onOpenSaveBuild}
-            className="inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs font-extrabold text-slate-800 transition hover:border-cyan-400 hover:bg-cyan-50"
+            className="inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs font-extrabold text-slate-800 transition hover:border-cyan-400 hover:bg-cyan-50 active:scale-[0.98]"
           >
             <BookmarkIcon className="h-4 w-4 shrink-0 text-cyan-600" />
             <span>マイ構成に保存</span>
           </button>
-          {copyFeedback ? (
-            <p
-              role="status"
-              className="mt-2 rounded-lg bg-emerald-50 px-2.5 py-1.5 text-center text-xs font-bold text-emerald-800 ring-1 ring-emerald-200"
-            >
-              {copyFeedback}
-            </p>
-          ) : null}
         </div>
       </section>
 

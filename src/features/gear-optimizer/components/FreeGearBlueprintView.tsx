@@ -33,6 +33,7 @@ interface FreeGearBlueprintViewProps {
   onOpenInventory: () => void;
   onGoToFreeGear: (id: string | null) => void;
   onOpenSaveBuild: () => void;
+  onNotify: (message: string) => void;
 }
 
 export function FreeGearBlueprintView({
@@ -44,9 +45,9 @@ export function FreeGearBlueprintView({
   onOpenInventory,
   onGoToFreeGear,
   onOpenSaveBuild,
+  onNotify,
 }: FreeGearBlueprintViewProps) {
   const [breakdownOpen, setBreakdownOpen] = useState(false);
-  const [copyFeedback, setCopyFeedback] = useState<string | null>(null);
 
   // 仕様Aガード：0件または未設定枠がある間は計算・表示を保留
   if (items.length === 0) {
@@ -121,7 +122,7 @@ export function FreeGearBlueprintView({
   const handleCopyUrl = async () => {
     const url = buildFreeGearsShareUrl(items);
     const ok = await copyTextToClipboard(url);
-    setCopyFeedback(
+    onNotify(
       ok ? '共有URLをコピーしました！' : 'コピーに失敗しました（ブラウザ設定をご確認ください）',
     );
   };
@@ -130,7 +131,7 @@ export function FreeGearBlueprintView({
     const url = buildFreeGearsShareUrl(items);
     const text = buildFreeGearsShareText(evaluation, items, url);
     const ok = await copyTextToClipboard(text);
-    setCopyFeedback(
+    onNotify(
       ok
         ? '設計図テキストをコピーしました！'
         : 'コピーに失敗しました（ブラウザ設定をご確認ください）',
@@ -277,7 +278,7 @@ export function FreeGearBlueprintView({
             <button
               type="button"
               onClick={() => void handleCopyUrl()}
-              className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border border-cyan-300 bg-cyan-50 px-3 text-xs font-bold text-cyan-800 transition hover:bg-cyan-100"
+              className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border border-cyan-300 bg-cyan-50 px-3 text-xs font-bold text-cyan-800 transition hover:bg-cyan-100 active:scale-[0.98]"
             >
               <LinkIcon className="h-4 w-4 shrink-0" />
               <span>URLをコピー</span>
@@ -285,7 +286,7 @@ export function FreeGearBlueprintView({
             <button
               type="button"
               onClick={() => void handleCopyText()}
-              className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3 text-xs font-bold text-slate-800 transition hover:bg-slate-50"
+              className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3 text-xs font-bold text-slate-800 transition hover:bg-slate-50 active:scale-[0.98]"
             >
               <CopyIcon className="h-4 w-4 shrink-0" />
               <span>テキストでコピー</span>
@@ -294,19 +295,11 @@ export function FreeGearBlueprintView({
           <button
             type="button"
             onClick={onOpenSaveBuild}
-            className="inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs font-extrabold text-slate-800 transition hover:border-cyan-400 hover:bg-cyan-50"
+            className="inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs font-extrabold text-slate-800 transition hover:border-cyan-400 hover:bg-cyan-50 active:scale-[0.98]"
           >
             <BookmarkIcon className="h-4 w-4 shrink-0 text-cyan-600" />
             <span>マイ構成に保存</span>
           </button>
-          {copyFeedback ? (
-            <p
-              role="status"
-              className="mt-2 rounded-lg bg-emerald-50 px-2.5 py-1.5 text-center text-xs font-bold text-emerald-800 ring-1 ring-emerald-200"
-            >
-              {copyFeedback}
-            </p>
-          ) : null}
         </div>
       </section>
 

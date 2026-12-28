@@ -155,9 +155,9 @@ export function GearSlotInlineEditor({
                 ? `${slotLabel}のメイン（${ABILITY_MAP[plan.main].shortNameJa}）を外して選び直す`
                 : `${slotLabel}のメインを選択中にする`
             }
-            className={`relative flex min-h-[82px] w-full flex-col items-center justify-center rounded-xl border px-1 py-1.5 transition ${
+            className={`relative flex min-h-[84px] w-full flex-col items-center justify-center rounded-xl border px-1 py-1.5 transition active:scale-[0.98] ${
               effectiveActivePosition === 'main'
-                ? 'border-2 border-cyan-500 bg-cyan-50/70 ring-2 ring-cyan-300/60'
+                ? 'border-2 border-cyan-500 bg-cyan-50 shadow-sm ring-2 ring-cyan-400/50'
                 : plan.main
                   ? 'border-slate-200 bg-white hover:border-cyan-400'
                   : 'border-dashed border-amber-300 bg-amber-50/40 hover:border-cyan-400'
@@ -166,7 +166,7 @@ export function GearSlotInlineEditor({
             <span
               className={`mb-1 text-[9px] font-extrabold leading-none ${
                 effectiveActivePosition === 'main'
-                  ? 'rounded bg-cyan-600 px-1 py-0.5 text-white'
+                  ? 'rounded-full bg-cyan-600 px-1.5 py-0.5 text-white shadow-xs'
                   : 'text-slate-400'
               }`}
             >
@@ -192,9 +192,9 @@ export function GearSlotInlineEditor({
             aria-label={`${slotLabel}のメイン所持済み`}
             disabled={plan.main === null}
             onClick={onToggleMainOwned}
-            className={`inline-flex min-h-[44px] w-full flex-col items-center justify-center rounded-lg border px-1 text-[10px] leading-tight font-extrabold transition ${
+            className={`inline-flex min-h-[44px] w-full flex-col items-center justify-center rounded-lg border px-1 text-[10px] leading-tight font-extrabold transition active:scale-[0.98] ${
               plan.main === null
-                ? 'cursor-not-allowed border-slate-200 bg-slate-100 text-slate-400'
+                ? 'cursor-not-allowed border-slate-200 bg-slate-100 text-slate-400 active:scale-100'
                 : plan.mainOwned
                   ? 'border-emerald-500 bg-emerald-600 text-white shadow-xs'
                   : 'border-amber-300 bg-amber-50 text-amber-900 hover:bg-amber-100'
@@ -237,9 +237,9 @@ export function GearSlotInlineEditor({
                     ? `${slotLabel}のサブ${subIdx + 1}枠目（${subShort}）を外して選び直す`
                     : `${slotLabel}のサブ${subIdx + 1}枠目を選択中にする`
                 }
-                className={`relative flex min-h-[82px] w-full flex-col items-center justify-center rounded-xl border px-1 py-1.5 transition ${
+                className={`relative flex min-h-[84px] w-full flex-col items-center justify-center rounded-xl border px-1 py-1.5 transition active:scale-[0.98] ${
                   isHighlighted
-                    ? 'border-2 border-cyan-500 bg-cyan-50/70 ring-2 ring-cyan-300/60'
+                    ? 'border-2 border-cyan-500 bg-cyan-50 shadow-sm ring-2 ring-cyan-400/50'
                     : entry.abilityId
                       ? 'border-slate-200 bg-white hover:border-cyan-400'
                       : 'border-dashed border-amber-300 bg-amber-50/40 hover:border-cyan-400'
@@ -248,7 +248,7 @@ export function GearSlotInlineEditor({
                 <span
                   className={`mb-1 text-[9px] font-extrabold leading-none ${
                     isHighlighted
-                      ? 'rounded bg-cyan-600 px-1 py-0.5 text-white'
+                      ? 'rounded-full bg-cyan-600 px-1.5 py-0.5 text-white shadow-xs'
                       : 'text-slate-400'
                   }`}
                 >
@@ -273,9 +273,9 @@ export function GearSlotInlineEditor({
                 aria-label={`${slotLabel}のサブ${subIdx + 1}枠目${subShort ? `（${subShort}）` : ''}を所持済みにする`}
                 disabled={entry.abilityId === null}
                 onClick={() => onToggleSubOwned(subIdx)}
-                className={`inline-flex min-h-[44px] w-full items-center justify-center gap-0.5 rounded-lg border px-1 text-[10px] font-extrabold transition ${
+                className={`inline-flex min-h-[44px] w-full items-center justify-center gap-0.5 rounded-lg border px-1 text-[10px] font-extrabold transition active:scale-[0.98] ${
                   entry.abilityId === null
-                    ? 'cursor-not-allowed border-slate-200 bg-slate-100 text-slate-400'
+                    ? 'cursor-not-allowed border-slate-200 bg-slate-100 text-slate-400 active:scale-100'
                     : entry.owned
                       ? 'border-emerald-500 bg-emerald-600 text-white shadow-xs'
                       : 'border-slate-300 bg-white text-slate-600 hover:bg-slate-100'
@@ -316,7 +316,7 @@ export function GearSlotInlineEditor({
                     type="button"
                     onClick={() => handlePickAbility(ability.id)}
                     aria-label={`${ability.nameJa}を${slotLabel}のメインに設定`}
-                    className="flex min-h-[64px] min-w-[44px] items-center justify-center rounded-xl border border-slate-200 bg-white px-1 py-1.5 transition hover:border-cyan-400 hover:bg-cyan-50/40"
+                    className="flex min-h-[64px] min-w-[44px] items-center justify-center rounded-xl border border-slate-200 bg-white px-1 py-1.5 transition hover:border-cyan-400 hover:bg-cyan-50/40 active:scale-[0.97]"
                   >
                     <AbilityBadge
                       abilityId={ability.id}
@@ -339,7 +339,7 @@ export function GearSlotInlineEditor({
                     type="button"
                     onClick={() => handlePickAbility(ability.id)}
                     aria-label={`${ability.nameJa}を${slotLabel}のメインに設定`}
-                    className="flex min-h-[64px] min-w-[44px] items-center justify-center rounded-xl border border-slate-200 bg-white px-1 py-1.5 transition hover:border-cyan-400 hover:bg-cyan-50/40"
+                    className="flex min-h-[64px] min-w-[44px] items-center justify-center rounded-xl border border-slate-200 bg-white px-1 py-1.5 transition hover:border-cyan-400 hover:bg-cyan-50/40 active:scale-[0.97]"
                   >
                     <AbilityBadge
                       abilityId={ability.id}
@@ -363,7 +363,7 @@ export function GearSlotInlineEditor({
                   type="button"
                   onClick={() => handlePickAbility(ability.id)}
                   aria-label={`${ability.nameJa}を${slotLabel}のサブ${effectiveActivePosition + 1}枠目に設定`}
-                  className="flex min-h-[64px] min-w-[44px] items-center justify-center rounded-xl border border-slate-200 bg-white px-1 py-1.5 transition hover:border-cyan-400 hover:bg-cyan-50/40"
+                  className="flex min-h-[64px] min-w-[44px] items-center justify-center rounded-xl border border-slate-200 bg-white px-1 py-1.5 transition hover:border-cyan-400 hover:bg-cyan-50/40 active:scale-[0.97]"
                 >
                   <AbilityBadge
                     abilityId={ability.id}

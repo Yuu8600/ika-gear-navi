@@ -62,6 +62,7 @@ describe('イカギア最安ナビ UI統合テスト', () => {
   beforeEach(() => {
     window.localStorage.clear();
     window.history.replaceState(null, '', '/');
+    window.scrollTo = vi.fn();
     mockFetchSuccess();
   });
 
@@ -105,7 +106,7 @@ describe('イカギア最安ナビ UI統合テスト', () => {
       }),
     );
 
-    expect(screen.getByText('部位ごと設計（差分計算）')).toBeInTheDocument();
+    expect(screen.getByText('ブキ構成の設計図（差分計算）')).toBeInTheDocument();
     expect(screen.getByLabelText('分散配置との参考比較')).toBeInTheDocument();
   });
 
@@ -162,7 +163,7 @@ describe('イカギア最安ナビ UI統合テスト', () => {
       screen.getByText(/現在のブキ構成がサンプル（スプラシューター）に置き換わります/),
     ).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: '置き換えて試す' }));
-    expect(screen.getByText('部位ごと設計（差分計算）')).toBeInTheDocument();
+    expect(screen.getByText('ブキ構成の設計図（差分計算）')).toBeInTheDocument();
   });
 
   it('5. ブキ構成をつくる：タブ切替・1.3・所持済トグル（60→50→30→0）・設計図比較・サブ最安並び替え⇔元に戻すが機能すること', () => {
@@ -388,7 +389,7 @@ describe('イカギア最安ナビ UI統合テスト', () => {
     custom.label = '共有ブキ構成';
     window.history.replaceState(null, '', `/?splan=${encodeCustomSlotPlanToQuery(custom)}`);
     const { unmount: unmount2 } = render(<App />);
-    expect(screen.getByText('部位ごと設計（差分計算）')).toBeInTheDocument();
+    expect(screen.getByText('ブキ構成の設計図（差分計算）')).toBeInTheDocument();
     expect(screen.getByText('共有ブキ構成')).toBeInTheDocument();
     unmount2();
 
@@ -595,5 +596,77 @@ describe('イカギア最安ナビ UI統合テスト', () => {
     fireEvent.click(screen.getByRole('button', { name: '① つくる' }));
     expect(screen.getByDisplayValue('自分の作業スシ')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'マイ構成（1件）' })).toBeInTheDocument();
+  });
+
+  it('14. 統一トースト通知・モーダル背景スクロール固定＆Escape閉じ・タブ切替スクロールリセットが機能すること', () => {
+    render(<App />);
+
+    // モーダルを開くと body.style.overflow が hidden になり、Escape で閉じて復元されること
+    expect(document.body.style.overflow).toBe('');
+    fireEvent.click(screen.getByRole('button', { name: '手持ちかけら設定' }));
+    expect(screen.getByRole('dialog', { name: '手持ちかけら設定' })).toBeInTheDocument();
+    expect(document.body.style.overflow).toBe('hidden');
+
+    // Ver.12配布かけら反映で統一トーストが表示され、タップで即時閉じできること
+    fireEvent.click(
+      screen.getByRole('button', { name: /Ver\.12配布かけら/ }),
+    );
+    const toast = screen.getByRole('status', {
+      name: /Ver\.12配布かけら（各100個）を反映しました/,
+    });
+    expect(toast).toBeInTheDocument();
+    fireEvent.click(toast);
+    expect(
+      screen.queryByText('Ver.12配布かけら（各100個）を反映しました'),
+    ).not.toBeInTheDocument();
+
+    // Escape でモーダルが閉じ、body の overflow が元に戻ること
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(
+      screen.queryByRole('dialog', { name: '手持ちかけら設定' }),
+    ).not.toBeInTheDocument();
+    expect(document.body.style.overflow).toBe('');
+
+    // サブ最安配置への並び替え → トースト表示 → 元に戻す → トースト表示
+    const autoOptBtn = screen.getByRole('button', {
+      name: /サブを最安配置に並び替え/,
+    });
+    fireEvent.click(autoOptBtn);
+    expect(
+      screen.getByText(/サブを最安配置に並び替えました/),
+    ).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: '元に戻す' }));
+    expect(
+      screen.getByText('並び替え前の配置に戻しました'),
+    ).toBeInTheDocument();
+
+    // タブ切替で window.scrollTo({ top: 0, behavior: 'smooth' }) が呼ばれること
+    const scrollSpy = vi.mocked(window.scrollTo);
+    scrollSpy.mockClear();
+    fireEvent.click(screen.getByRole('button', { name: '② 設計図を見る →' }));
+    expect(scrollSpy).toHaveBeenCalledWith({ top: 0, behavior: 'smooth' });
+  });
+
+  it('15. 公開フッターの免責・ブラウザ保存明記が表示され、画面に旧仕様文言が残っていないこと', () => {
+    const { container } = render(<App />);
+
+    expect(
+      screen.getByText(
+        '※ 本サイトはスプラトゥーン3の非公式ファンツールです（任天堂株式会社とは一切関係ありません）',
+      ),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        '※ 構成・マイ構成・手持ちかけらは端末のブラウザ内に自動保存されます（ログイン不要）',
+      ),
+    ).toBeInTheDocument();
+
+    const bodyText = container.textContent ?? '';
+    expect(bodyText).not.toContain('3ブキ兼用');
+    expect(bodyText).not.toContain('複数ブキ兼用');
+    expect(bodyText).not.toContain('12ブキ');
+    expect(bodyText).not.toContain('おまかせ最安');
+    expect(bodyText).not.toContain('130個節約');
   });
 });

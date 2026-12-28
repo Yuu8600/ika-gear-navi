@@ -170,9 +170,9 @@ export function FreeGearBuildSection({
               type="button"
               disabled={isAtLimit}
               onClick={() => handleAdd(slot)}
-              className={`inline-flex min-h-[44px] items-center justify-center gap-1 rounded-xl border px-2 text-xs font-extrabold transition ${
+              className={`inline-flex min-h-[44px] items-center justify-center gap-1 rounded-xl border px-2 text-xs font-extrabold transition active:scale-[0.98] ${
                 isAtLimit
-                  ? 'cursor-not-allowed border-slate-200 bg-slate-100 text-slate-400'
+                  ? 'cursor-not-allowed border-slate-200 bg-slate-100 text-slate-400 active:scale-100'
                   : 'border-cyan-300 bg-cyan-50/80 text-cyan-800 hover:bg-cyan-100'
               }`}
             >
@@ -291,10 +291,10 @@ export function FreeGearBuildSection({
                 type="button"
                 disabled={!isNormalMain}
                 onClick={handleApply13}
-                className={`inline-flex min-h-[44px] items-center justify-center rounded-xl border px-2 text-xs font-bold transition ${
+                className={`inline-flex min-h-[44px] items-center justify-center rounded-xl border px-2 text-xs font-bold transition active:scale-[0.98] ${
                   isNormalMain
                     ? 'border-cyan-300 bg-cyan-50/70 text-cyan-800 hover:bg-cyan-100'
-                    : 'cursor-not-allowed border-slate-200 bg-slate-100 text-slate-400'
+                    : 'cursor-not-allowed border-slate-200 bg-slate-100 text-slate-400 active:scale-100'
                 }`}
               >
                 メインと同じ1.3にする
@@ -302,7 +302,7 @@ export function FreeGearBuildSection({
               <button
                 type="button"
                 onClick={handleClear}
-                className="inline-flex min-h-[44px] items-center justify-center rounded-xl border border-amber-200 bg-amber-50/70 px-2 text-xs font-bold text-amber-900 transition hover:bg-amber-100"
+                className="inline-flex min-h-[44px] items-center justify-center rounded-xl border border-amber-200 bg-amber-50/70 px-2 text-xs font-bold text-amber-900 transition hover:bg-amber-100 active:scale-[0.98]"
               >
                 このギアをクリア
               </button>
@@ -310,9 +310,9 @@ export function FreeGearBuildSection({
                 type="button"
                 disabled={isAtLimit}
                 onClick={handleDuplicate}
-                className={`inline-flex min-h-[44px] items-center justify-center gap-1 rounded-xl border px-2 text-xs font-bold transition ${
+                className={`inline-flex min-h-[44px] items-center justify-center gap-1 rounded-xl border px-2 text-xs font-bold transition active:scale-[0.98] ${
                   isAtLimit
-                    ? 'cursor-not-allowed border-slate-200 bg-slate-100 text-slate-400'
+                    ? 'cursor-not-allowed border-slate-200 bg-slate-100 text-slate-400 active:scale-100'
                     : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
                 }`}
               >
@@ -322,7 +322,7 @@ export function FreeGearBuildSection({
               <button
                 type="button"
                 onClick={handleRemove}
-                className="inline-flex min-h-[44px] items-center justify-center gap-1 rounded-xl border border-rose-200 bg-rose-50/70 px-2 text-xs font-bold text-rose-700 transition hover:bg-rose-100"
+                className="inline-flex min-h-[44px] items-center justify-center gap-1 rounded-xl border border-rose-200 bg-rose-50/70 px-2 text-xs font-bold text-rose-700 transition hover:bg-rose-100 active:scale-[0.98]"
               >
                 <TrashIcon className="h-3.5 w-3.5 shrink-0" />
                 <span>削除</span>

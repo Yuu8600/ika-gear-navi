@@ -62,10 +62,10 @@ export function IntroGuideCard({
     >
       {/* 1行キャッチコピー */}
       <p className="text-xs leading-relaxed font-bold text-slate-800">
-        <span className="text-cyan-700">1ブキの頭・服・足セット</span>も、
-        <span className="text-emerald-700">ほしい単体ギアのまとめ買い</span>も。
-        必要かけらと<span className="text-fuchsia-700">ゲソタウンの買い時</span>
-        を自動計算
+        <span className="text-cyan-700">全160ブキ対応</span>・
+        <span className="text-emerald-700">所持済みの差分計算</span>・
+        <span className="text-fuchsia-700">最安並び替え＆ゲソタウン連動</span>
+        をスマホで完結
       </p>
 
       {/* 3ステップの流れ（横3列ミニカード） */}
@@ -78,7 +78,7 @@ export function IntroGuideCard({
             ① つくる
           </span>
           <span className="mt-0.5 text-[10px] leading-snug text-slate-500">
-            ブキ構成 or ほしいギアを選ぶ
+            160ブキ構成や自由ギア＋所持済を設定
           </span>
         </li>
         <li className="flex flex-col items-center rounded-xl border border-slate-200/80 bg-white/90 px-1.5 py-2 text-center">
@@ -89,7 +89,7 @@ export function IntroGuideCard({
             ② 設計図
           </span>
           <span className="mt-0.5 text-[10px] leading-snug text-slate-500">
-            必要かけら・最安並び替え・ブランドを確認
+            差分かけら・最安並び替え・マイ構成保存
           </span>
         </li>
         <li className="flex flex-col items-center rounded-xl border border-slate-200/80 bg-white/90 px-1.5 py-2 text-center">
@@ -100,7 +100,7 @@ export function IntroGuideCard({
             ③ ゲソタウン
           </span>
           <span className="mt-0.5 text-[10px] leading-snug text-slate-500">
-            一致する今だけの買い時をチェック
+            設計図と一致する今だけの買い時を判定
           </span>
         </li>
       </ol>
@@ -136,7 +136,7 @@ export function IntroGuideCard({
           <button
             type="button"
             onClick={handleDemoClick}
-            className="inline-flex min-h-[44px] w-full items-center justify-center rounded-xl bg-fuchsia-600 px-3 py-2 text-xs font-extrabold text-white shadow-xs transition hover:bg-fuchsia-700 active:scale-[0.99]"
+            className="inline-flex min-h-[44px] w-full items-center justify-center rounded-xl bg-fuchsia-600 px-3 py-2 text-xs font-extrabold text-white shadow-xs transition hover:bg-fuchsia-700 active:scale-[0.98]"
           >
             例を見る：ブキ構成の設計図と節約プランを体験 →
           </button>
@@ -151,7 +151,7 @@ export function IntroGuideCard({
           <button
             type="button"
             onClick={onDismiss}
-            className="inline-flex min-h-[44px] shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-white px-3 text-xs font-bold text-slate-600 hover:bg-slate-100 hover:text-slate-900"
+            className="inline-flex min-h-[44px] shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-white px-3 text-xs font-bold text-slate-600 transition hover:bg-slate-100 hover:text-slate-900 active:scale-[0.98]"
           >
             わかった（閉じる）
           </button>
