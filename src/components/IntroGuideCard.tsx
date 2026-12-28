@@ -62,10 +62,10 @@ export function IntroGuideCard({
     >
       {/* 1行キャッチコピー */}
       <p className="text-xs leading-relaxed font-bold text-slate-800">
-        <span className="text-cyan-700">全160ブキ対応</span>・
-        <span className="text-emerald-700">所持済みの差分計算</span>・
-        <span className="text-fuchsia-700">最安並び替え＆ゲソタウン連動</span>
-        をスマホで完結
+        <span className="text-cyan-700">1ブキ構成</span>・
+        <span className="text-emerald-700">複数ブキ兼用</span>・
+        <span className="text-fuchsia-700">自由ギア</span>の3モード対応。
+        必要かけらとゲソタウン買い時を自動計算
       </p>
 
       {/* 3ステップの流れ（横3列ミニカード） */}
@@ -78,7 +78,7 @@ export function IntroGuideCard({
             ① つくる
           </span>
           <span className="mt-0.5 text-[10px] leading-snug text-slate-500">
-            160ブキ構成や自由ギア＋所持済を設定
+            1ブキ・複数兼用・自由ギアから選択
           </span>
         </li>
         <li className="flex flex-col items-center rounded-xl border border-slate-200/80 bg-white/90 px-1.5 py-2 text-center">
@@ -89,7 +89,7 @@ export function IntroGuideCard({
             ② 設計図
           </span>
           <span className="mt-0.5 text-[10px] leading-snug text-slate-500">
-            差分かけら・最安並び替え・マイ構成保存
+            兼用削減・最安並び替え・差分を確認
           </span>
         </li>
         <li className="flex flex-col items-center rounded-xl border border-slate-200/80 bg-white/90 px-1.5 py-2 text-center">

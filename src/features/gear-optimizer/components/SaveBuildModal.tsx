@@ -1,9 +1,9 @@
 import { useState } from 'react';
 import { AbilityBadge, BookmarkIcon, ModalSheet } from '../../../components';
 import type {
-  BuildMode,
   CustomSlotBuildTarget,
   FreeGearItem,
+  SavedBuildMode,
   SavedBuildOperationResult,
 } from '../../../types/gear';
 import { isCustomSlotBuildComplete } from '../customSlotCost';
@@ -15,7 +15,7 @@ import {
 
 interface SaveBuildModalProps {
   open: boolean;
-  mode: BuildMode;
+  mode: SavedBuildMode;
   initialName: string;
   isSharedPreview?: boolean;
   savedBuildsCount: number;

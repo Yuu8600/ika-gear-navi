@@ -82,12 +82,16 @@ describe('イカギア最安ナビ UI統合テスト', () => {
       }),
     ).toBeInTheDocument();
 
-    // 新モード名称
-    expect(screen.getByRole('tab', { name: /ブキ構成をつくる/ })).toHaveAttribute(
+    // 新3モード名称
+    expect(screen.getByRole('tab', { name: /1ブキ構成/ })).toHaveAttribute(
       'aria-selected',
       'true',
     );
-    expect(screen.getByRole('tab', { name: /ギアを自由につくる/ })).toHaveAttribute(
+    expect(screen.getByRole('tab', { name: /複数ブキ兼用/ })).toHaveAttribute(
+      'aria-selected',
+      'false',
+    );
+    expect(screen.getByRole('tab', { name: /自由ギア/ })).toHaveAttribute(
       'aria-selected',
       'false',
     );
@@ -252,7 +256,7 @@ describe('イカギア最安ナビ UI統合テスト', () => {
     render(<App />);
 
     // モード切替: ギアを自由につくる（初期サンプル2件：汎用ステジャ30 + 前衛イカ速1.3 60 = 90個）
-    fireEvent.click(screen.getByRole('tab', { name: /ギアを自由につくる/ }));
+    fireEvent.click(screen.getByRole('tab', { name: /自由ギア/ }));
     expect(screen.getByText('登録ギア 2 / 20')).toBeInTheDocument();
     expect(screen.getByText('90個')).toBeInTheDocument();
 
@@ -334,8 +338,8 @@ describe('イカギア最安ナビ UI統合テスト', () => {
 
     const { unmount } = render(<App />);
 
-    // buildMode は 'custom_slot'（ブキ構成をつくる）へ安全移行、customSlotBuild と inventory が保持される
-    expect(screen.getByRole('tab', { name: /ブキ構成をつくる/ })).toHaveAttribute(
+    // buildMode は 'custom_slot'（1ブキ構成）へ安全移行、customSlotBuild と inventory が保持される
+    expect(screen.getByRole('tab', { name: /1ブキ構成/ })).toHaveAttribute(
       'aria-selected',
       'true',
     );
@@ -343,7 +347,7 @@ describe('イカギア最安ナビ UI統合テスト', () => {
     expect(screen.getByText('Ver.12')).toBeInTheDocument();
 
     // 自由ギアモードへ切り替えても初期サンプルが補完されていること
-    fireEvent.click(screen.getByRole('tab', { name: /ギアを自由につくる/ }));
+    fireEvent.click(screen.getByRole('tab', { name: /自由ギア/ }));
     expect(screen.getByText('登録ギア 2 / 20')).toBeInTheDocument();
     unmount();
 
@@ -516,7 +520,7 @@ describe('イカギア最安ナビ UI統合テスト', () => {
     expect(screen.queryByText('未保存の変更あり')).not.toBeInTheDocument();
 
     // 自由ギアモードへ切り替えてこちらも保存
-    fireEvent.click(screen.getByRole('tab', { name: /ギアを自由につくる/ }));
+    fireEvent.click(screen.getByRole('tab', { name: /自由ギア/ }));
     fireEvent.click(screen.getByRole('button', { name: 'いまの構成を保存' }));
     fireEvent.change(screen.getByLabelText('保存する構成名'), {
       target: { value: '汎用ギアまとめ' },
@@ -551,9 +555,9 @@ describe('イカギア最安ナビ UI統合テスト', () => {
     fireEvent.click(screen.getByRole('button', { name: '削除する' }));
     expect(screen.queryByText('ホコ用スシ改 のコピー')).not.toBeInTheDocument();
 
-    // 「ホコ用スシ改」を読み込む → ブキ構成モードへ切り替わり、Ver.12在庫が維持されること
+    // 「ホコ用スシ改」を読み込む → 1ブキ構成モードへ切り替わり、Ver.12在庫が維持されること
     fireEvent.click(screen.getByRole('button', { name: '読み込む' }));
-    expect(screen.getByRole('tab', { name: /ブキ構成をつくる/ })).toHaveAttribute(
+    expect(screen.getByRole('tab', { name: /1ブキ構成/ })).toHaveAttribute(
       'aria-selected',
       'true',
     );
@@ -664,9 +668,94 @@ describe('イカギア最安ナビ UI統合テスト', () => {
 
     const bodyText = container.textContent ?? '';
     expect(bodyText).not.toContain('3ブキ兼用');
-    expect(bodyText).not.toContain('複数ブキ兼用');
     expect(bodyText).not.toContain('12ブキ');
     expect(bodyText).not.toContain('おまかせ最安');
     expect(bodyText).not.toContain('130個節約');
+  });
+
+  it('16. 複数ブキ兼用：初期2ブキの被り・ギア削減・使い回しマトリクス・ブキ追加/削除・自由ギア書き出しが機能すること', () => {
+    render(<App />);
+
+    // 複数ブキ兼用モードへ切替
+    fireEvent.click(screen.getByRole('tab', { name: /複数ブキ兼用/ }));
+    expect(screen.getByRole('tab', { name: /複数ブキ兼用/ })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
+    expect(
+      screen.getByRole('region', { name: '複数ブキ兼用 対象ブキリスト' }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('region', { name: '被り＆節約プレビュー' }),
+    ).toBeInTheDocument();
+    expect(screen.getByText('2ギア削減！')).toBeInTheDocument();
+
+    // タブ2「設計図」で使い回しマトリクスと2ブキ兼用カードが表示されること
+    fireEvent.click(screen.getByRole('button', { name: '② 設計図を見る →' }));
+    expect(screen.getByText('複数ブキ兼用設計図（2ブキ）')).toBeInTheDocument();
+    expect(
+      screen.getByRole('region', { name: 'ギア使い回しマトリクス' }),
+    ).toBeInTheDocument();
+    expect(screen.getAllByText('2ブキ兼用').length).toBeGreaterThanOrEqual(2);
+
+    // 「この最小ギア群を『自由ギア』へ送る」→ 既存自由ギアがあるため確認が出て「置き換えて開始」で遷移＆トースト表示
+    fireEvent.click(
+      screen.getByRole('button', { name: 'この最小ギア群を「自由ギア」へ送る' }),
+    );
+    fireEvent.click(screen.getByRole('button', { name: '置き換えて開始' }));
+    expect(screen.getByRole('tab', { name: /自由ギア/ })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
+    expect(
+      screen.getByText(/最小ギア 4個を「自由ギア」へ送りました/),
+    ).toBeInTheDocument();
+    expect(screen.getByText('登録済みギア一覧（4件）')).toBeInTheDocument();
+
+    // 複数ブキ兼用へ戻って全160ブキモーダルから3本目を追加し、1本削除できること
+    fireEvent.click(screen.getByRole('tab', { name: /複数ブキ兼用/ }));
+    fireEvent.click(
+      screen.getByRole('button', { name: /ブキを追加（全160種）/ }),
+    );
+    fireEvent.click(screen.getByRole('button', { name: /わかばシューター/ }));
+    expect(screen.getByText('3 / 4')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'わかばシューターを削除' }));
+    expect(screen.getByText('2 / 4')).toBeInTheDocument();
+  });
+
+  it('17. LocalStorage v3 → v4 無損失マイグレーションで既存の customSlotBuild / freeGears / inventory が保持されること', () => {
+    const custom = createDefaultCustomSlotBuild();
+    custom.label = '保存済みv3スシ';
+    const free = createDefaultFreeGears();
+    free[0].label = '保存済みv3ステジャ';
+
+    window.localStorage.setItem(
+      GEAR_PLAN_STORAGE_KEY,
+      JSON.stringify({
+        version: 3,
+        buildMode: 'custom_slot',
+        customSlotBuild: custom,
+        freeGears: free,
+        inventory: { swim_speed_up: 77 },
+        ver12PresetApplied: false,
+      }),
+    );
+
+    render(<App />);
+    expect(screen.getByDisplayValue('保存済みv3スシ')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('tab', { name: /自由ギア/ }));
+    expect(screen.getByDisplayValue('保存済みv3ステジャ')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('tab', { name: /複数ブキ兼用/ }));
+    expect(screen.getByText('2 / 4')).toBeInTheDocument();
+
+    // 保存されたデータに version: 4 と inventory が保持されていること
+    const saved = JSON.parse(
+      window.localStorage.getItem(GEAR_PLAN_STORAGE_KEY) ?? '{}',
+    );
+    expect(saved.version).toBe(4);
+    expect(saved.inventory.swim_speed_up).toBe(77);
   });
 });

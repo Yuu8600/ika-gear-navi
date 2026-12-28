@@ -17,10 +17,13 @@ import { BuildTab } from './features/gear-optimizer/components/BuildTab';
 import { CustomSlotBlueprintView } from './features/gear-optimizer/components/CustomSlotBlueprintView';
 import { FreeGearBlueprintView } from './features/gear-optimizer/components/FreeGearBlueprintView';
 import { InventoryModal } from './features/gear-optimizer/components/InventoryModal';
+import { MultiWeaponBlueprintView } from './features/gear-optimizer/components/MultiWeaponBlueprintView';
 import { PresetPickerModal } from './features/gear-optimizer/components/PresetPickerModal';
 import { SaveBuildModal } from './features/gear-optimizer/components/SaveBuildModal';
 import { SavedBuildsModal } from './features/gear-optimizer/components/SavedBuildsModal';
+import { SavedCustomBuildPickerModal } from './features/gear-optimizer/components/SavedCustomBuildPickerModal';
 import { createDefaultCustomSlotBuild } from './features/gear-optimizer/customSlotCost';
+import { MIN_MULTI_WEAPONS } from './features/gear-optimizer/multiWeaponOptimizer';
 import {
   getDefaultSaveName,
   MAX_SAVED_BUILD_NAME_LENGTH,
@@ -51,6 +54,9 @@ export default function App() {
     customSlotSubOptimization,
     subOptimizationSnapshot,
     customSlotPhysicalPlans,
+    multiWeaponResult,
+    multiWeaponMissingSummary,
+    multiWeaponPhysicalPlans,
     freeGearsEvaluation,
     freeGearsMissingSummary,
     freeGearsPhysicalPlans,
@@ -72,6 +78,17 @@ export default function App() {
     applySameAsMain13,
     applyOptimizedCustomSlotSubs,
     revertOptimizedCustomSlotSubs,
+    addMultiWeaponFromPreset,
+    addMultiWeaponFromSavedBuild,
+    removeMultiWeapon,
+    setMultiWeaponLabel,
+    setMultiWeaponSlotMain,
+    toggleMultiWeaponSlotMainOwned,
+    setMultiWeaponSlotSub,
+    toggleMultiWeaponSlotSubOwned,
+    applyMultiWeaponSlotMain13,
+    clearMultiWeaponSlot,
+    exportMultiWeaponToFreeGears,
     addFreeGear,
     duplicateFreeGear,
     removeFreeGear,
@@ -105,7 +122,9 @@ export default function App() {
   const activeGearsForGesotown =
     state.buildMode === 'free_gears'
       ? freeGearsPhysicalPlans
-      : customSlotPhysicalPlans;
+      : state.buildMode === 'multi_weapon'
+        ? multiWeaponPhysicalPlans
+        : customSlotPhysicalPlans;
 
   const gesotownEvaluation = useMemo(
     () =>
@@ -132,7 +151,10 @@ export default function App() {
   );
   const [helpModalOpen, setHelpModalOpen] = useState(false);
   const [inventoryModalOpen, setInventoryModalOpen] = useState(false);
-  const [presetModalOpen, setPresetModalOpen] = useState(false);
+  const [presetPickerTarget, setPresetPickerTarget] = useState<
+    'custom_slot' | 'multi_weapon' | null
+  >(null);
+  const [savedImportModalOpen, setSavedImportModalOpen] = useState(false);
   const [savedBuildsModalOpen, setSavedBuildsModalOpen] = useState(false);
   const [saveModalState, setSaveModalState] = useState<{
     initialName: string;
@@ -224,7 +246,14 @@ export default function App() {
   const blueprintBadgeSavings =
     state.buildMode === 'free_gears'
       ? freeGearsSavedByOwnedTotal
-      : customSavedByOwnedTotal;
+      : state.buildMode === 'multi_weapon'
+        ? multiWeaponResult?.savedChunksVsRaw ?? 0
+        : customSavedByOwnedTotal;
+
+  const savedCustomBuildsCount = useMemo(
+    () => savedBuilds.filter((b) => b.mode === 'custom_slot').length,
+    [savedBuilds],
+  );
 
   const handleGoToBuildSlot = (slot: GearSlot) => {
     setSelectedCustomSlot(slot);
@@ -239,6 +268,7 @@ export default function App() {
   };
 
   const openSaveCurrentModal = () => {
+    if (state.buildMode === 'multi_weapon') return;
     setSaveModalState({
       initialName: getDefaultSaveName(
         state.buildMode,
@@ -250,6 +280,7 @@ export default function App() {
   };
 
   const openSaveAliasModal = () => {
+    if (state.buildMode === 'multi_weapon') return;
     const baseName = activeSavedBuild?.name ?? getDefaultSaveName(
       state.buildMode,
       state.customSlotBuild,
@@ -325,6 +356,20 @@ export default function App() {
   const handleApplyVer12Inventory = () => {
     applyVer12Inventory();
     showToast('Ver.12配布かけら（各100個）を反映しました');
+  };
+
+  const handleExportMultiWeaponToFreeGears = (mode: 'replace' | 'append') => {
+    const res = exportMultiWeaponToFreeGears(mode);
+    if (!res.ok) {
+      if (res.error) showToast(res.error);
+      return;
+    }
+    showToast(
+      mode === 'append'
+        ? `最小ギア ${res.count ?? 0}個を「自由ギア」へ追加しました`
+        : `最小ギア ${res.count ?? 0}個を「自由ギア」へ送りました`,
+    );
+    switchTab('build');
   };
 
   const firstMissingFreeGear = freeGearsMissingSummary.missingItems[0] ?? null;
@@ -432,23 +477,25 @@ export default function App() {
                 保存データに戻す
               </button>
             </div>
-            <button
-              type="button"
-              onClick={() =>
-                setSaveModalState({
-                  initialName: getDefaultSaveName(
-                    state.buildMode,
-                    state.customSlotBuild,
-                    state.freeGears,
-                  ),
-                  isSharedPreview: true,
-                })
-              }
-              className="mt-2 inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-xl border border-cyan-300 bg-white px-2.5 text-xs font-extrabold text-cyan-800 hover:bg-cyan-100/60"
-            >
-              <BookmarkIcon className="h-4 w-4 shrink-0 text-cyan-600" />
-              <span>マイ構成に保存（作業データは保持）</span>
-            </button>
+            {state.buildMode !== 'multi_weapon' ? (
+              <button
+                type="button"
+                onClick={() =>
+                  setSaveModalState({
+                    initialName: getDefaultSaveName(
+                      state.buildMode === 'free_gears' ? 'free_gears' : 'custom_slot',
+                      state.customSlotBuild,
+                      state.freeGears,
+                    ),
+                    isSharedPreview: true,
+                  })
+                }
+                className="mt-2 inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-xl border border-cyan-300 bg-white px-2.5 text-xs font-extrabold text-cyan-800 hover:bg-cyan-100/60"
+              >
+                <BookmarkIcon className="h-4 w-4 shrink-0 text-cyan-600" />
+                <span>マイ構成に保存（作業データは保持）</span>
+              </button>
+            ) : null}
           </section>
         ) : null}
 
@@ -476,6 +523,9 @@ export default function App() {
             selectedCustomSlot={selectedCustomSlot}
             customSlotSubOptimization={customSlotSubOptimization}
             subOptimizationSnapshot={subOptimizationSnapshot}
+            multiWeaponEntries={state.multiWeaponEntries}
+            multiWeaponResult={multiWeaponResult}
+            savedCustomBuildsCount={savedCustomBuildsCount}
             freeGears={state.freeGears}
             selectedFreeGearId={selectedFreeGearId}
             savedBuildsCount={savedBuilds.length}
@@ -493,7 +543,7 @@ export default function App() {
             onOverwriteSavedBuild={handleOverwriteSavedBuild}
             onOpenSaveBuildAsAlias={openSaveAliasModal}
             onDetachActiveSavedBuild={detachActiveSavedBuild}
-            onOpenCustomSlotPresetPicker={() => setPresetModalOpen(true)}
+            onOpenCustomSlotPresetPicker={() => setPresetPickerTarget('custom_slot')}
             onChangeCustomSlotLabel={setCustomSlotLabel}
             onSetCustomSlotMain={setCustomSlotMain}
             onToggleCustomSlotMainOwned={toggleCustomSlotMainOwned}
@@ -503,6 +553,19 @@ export default function App() {
             onClearCustomSlot={clearCustomSlot}
             onApplyOptimizedCustomSlotSubs={handleApplyOptimizedSubs}
             onRevertOptimizedCustomSlotSubs={handleRevertOptimizedSubs}
+            onOpenMultiWeaponPresetPicker={() => setPresetPickerTarget('multi_weapon')}
+            onOpenMultiWeaponSavedImportPicker={() => setSavedImportModalOpen(true)}
+            onRemoveMultiWeapon={(id) => {
+              removeMultiWeapon(id);
+              showToast('対象ブキを削除しました');
+            }}
+            onSetMultiWeaponLabel={setMultiWeaponLabel}
+            onSetMultiWeaponSlotMain={setMultiWeaponSlotMain}
+            onToggleMultiWeaponSlotMainOwned={toggleMultiWeaponSlotMainOwned}
+            onSetMultiWeaponSlotSub={setMultiWeaponSlotSub}
+            onToggleMultiWeaponSlotSubOwned={toggleMultiWeaponSlotSubOwned}
+            onApplyMultiWeaponSlotMain13={applyMultiWeaponSlotMain13}
+            onClearMultiWeaponSlot={clearMultiWeaponSlot}
             onAddFreeGear={addFreeGear}
             onDuplicateFreeGear={duplicateFreeGear}
             onRemoveFreeGear={removeFreeGear}
@@ -530,6 +593,18 @@ export default function App() {
               onOpenSaveBuild={openSaveCurrentModal}
               onNotify={showToast}
             />
+          ) : state.buildMode === 'multi_weapon' ? (
+            <MultiWeaponBlueprintView
+              entries={state.multiWeaponEntries}
+              result={multiWeaponResult}
+              missingSummary={multiWeaponMissingSummary}
+              inventory={state.inventory}
+              freeGearsCount={state.freeGears.length}
+              onOpenInventory={() => setInventoryModalOpen(true)}
+              onGoToBuildTab={() => switchTab('build')}
+              onExportToFreeGears={handleExportMultiWeaponToFreeGears}
+              onNotify={showToast}
+            />
           ) : (
             <CustomSlotBlueprintView
               build={state.customSlotBuild}
@@ -548,6 +623,8 @@ export default function App() {
           <GesotownTab
             buildMode={state.buildMode}
             customSlotMissingCount={customSlotMissingSummary.missingCount}
+            multiWeaponCount={state.multiWeaponEntries.length}
+            multiWeaponMissingCount={multiWeaponMissingSummary.totalMissingSlots}
             freeGearsEmpty={state.freeGears.length === 0}
             freeGearsMissingCount={freeGearsMissingSummary.totalMissingSlots}
             status={gesotown.status}
@@ -556,7 +633,9 @@ export default function App() {
             hasTargetBlueprint={
               state.buildMode === 'free_gears'
                 ? freeGearsEvaluation !== null
-                : customSlotEvaluation !== null
+                : state.buildMode === 'multi_weapon'
+                  ? multiWeaponResult !== null
+                  : customSlotEvaluation !== null
             }
             targetLabelMap={targetLabelMap}
             onReload={gesotown.reload}
@@ -647,6 +726,77 @@ export default function App() {
                         未設定のギアへ移動 →
                       </button>
                     ) : null}
+                  </div>
+                  <button
+                    type="button"
+                    disabled
+                    className="inline-flex min-h-[44px] shrink-0 cursor-not-allowed items-center justify-center rounded-xl bg-slate-200 px-3 text-xs font-extrabold text-slate-400"
+                  >
+                    ② 設計図を見る →
+                  </button>
+                </>
+              )
+            ) : state.buildMode === 'multi_weapon' ? (
+              state.multiWeaponEntries.length < MIN_MULTI_WEAPONS ? (
+                <>
+                  <div
+                    role="status"
+                    className="min-w-0 flex-1 rounded-xl border border-amber-300 bg-amber-50 px-2.5 py-1.5"
+                  >
+                    <p className="text-[11px] font-extrabold text-amber-950">
+                      もう1ブキ追加すると、兼用できるギアと節約プランを計算します
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    disabled
+                    className="inline-flex min-h-[44px] shrink-0 cursor-not-allowed items-center justify-center rounded-xl bg-slate-200 px-3 text-xs font-extrabold text-slate-400"
+                  >
+                    ② 設計図を見る →
+                  </button>
+                </>
+              ) : multiWeaponResult ? (
+                <>
+                  <div className="min-w-0">
+                    <p className="text-xs font-bold text-slate-900">
+                      作るギア{' '}
+                      <span className="text-base font-extrabold text-cyan-700">
+                        {multiWeaponResult.totalPhysicalGearCount}個
+                      </span>
+                      {multiWeaponResult.savedGearCount > 0 ? (
+                        <span className="ml-1 text-[11px] font-extrabold text-emerald-700">
+                          （-{multiWeaponResult.savedGearCount}個削減）
+                        </span>
+                      ) : null}
+                    </p>
+                    <p className="truncate text-[11px] font-semibold text-slate-600">
+                      必要かけら {multiWeaponResult.totalChunksNeededSum}個
+                      {multiWeaponResult.savedChunksVsRaw > 0
+                        ? `・-${multiWeaponResult.savedChunksVsRaw}個お得`
+                        : ''}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => switchTab('blueprint')}
+                    className="inline-flex min-h-[44px] shrink-0 items-center justify-center rounded-xl bg-cyan-600 px-3.5 text-xs font-extrabold text-white shadow-xs transition hover:bg-cyan-700 active:scale-[0.98]"
+                  >
+                    ② 設計図を見る →
+                  </button>
+                </>
+              ) : (
+                <>
+                  <div
+                    role="status"
+                    className="min-w-0 flex-1 rounded-xl border border-amber-300 bg-amber-50 px-2.5 py-1.5"
+                  >
+                    <p className="truncate text-[11px] font-extrabold text-amber-950">
+                      未設定の枠があと {multiWeaponMissingSummary.totalMissingSlots} 枠あります（
+                      {multiWeaponMissingSummary.missingEntries
+                        .map((m) => m.label)
+                        .join('・')}
+                      ）
+                    </p>
                   </div>
                   <button
                     type="button"
@@ -811,20 +961,44 @@ export default function App() {
         onClose={() => setInventoryModalOpen(false)}
       />
 
-      {/* プリセット選択モーダル（ブキ構成をつくる用） */}
+      {/* プリセット選択モーダル（1ブキ構成 / 複数ブキ兼用 共用） */}
       <PresetPickerModal
-        open={presetModalOpen}
-        title="ブキ構成にプリセットを読み込む"
+        open={presetPickerTarget !== null}
+        title={
+          presetPickerTarget === 'multi_weapon'
+            ? '兼用するブキを追加（全160種）'
+            : 'ブキ構成にプリセットを読み込む'
+        }
         onSelectPreset={(presetId) => {
-          loadCustomSlotFromPreset(presetId);
+          if (presetPickerTarget === 'multi_weapon') {
+            const addedId = addMultiWeaponFromPreset(presetId);
+            if (addedId) {
+              showToast('兼用対象にブキを追加しました');
+            }
+          } else {
+            loadCustomSlotFromPreset(presetId);
+          }
         }}
-        onClose={() => setPresetModalOpen(false)}
+        onClose={() => setPresetPickerTarget(null)}
+      />
+
+      {/* マイ構成から複数ブキ兼用へ取り込むモーダル */}
+      <SavedCustomBuildPickerModal
+        open={savedImportModalOpen}
+        savedBuilds={savedBuilds}
+        onSelectSavedBuild={(savedId) => {
+          const addedId = addMultiWeaponFromSavedBuild(savedId);
+          if (addedId) {
+            showToast('マイ構成からブキを追加しました');
+          }
+        }}
+        onClose={() => setSavedImportModalOpen(false)}
       />
 
       {/* マイ構成に保存モーダル */}
       <SaveBuildModal
         open={saveModalState !== null}
-        mode={state.buildMode}
+        mode={state.buildMode === 'free_gears' ? 'free_gears' : 'custom_slot'}
         initialName={saveModalState?.initialName ?? ''}
         isSharedPreview={saveModalState?.isSharedPreview ?? false}
         savedBuildsCount={savedBuilds.length}

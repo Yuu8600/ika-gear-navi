@@ -266,6 +266,8 @@ function OtherItemRow({
 interface GesotownTabProps {
   buildMode?: BuildMode;
   customSlotMissingCount?: number;
+  multiWeaponCount?: number;
+  multiWeaponMissingCount?: number;
   freeGearsEmpty?: boolean;
   freeGearsMissingCount?: number;
   status: GesotownLoadStatus;
@@ -280,6 +282,8 @@ interface GesotownTabProps {
 export function GesotownTab({
   buildMode = 'custom_slot',
   customSlotMissingCount = 0,
+  multiWeaponCount = 0,
+  multiWeaponMissingCount = 0,
   freeGearsEmpty = false,
   freeGearsMissingCount = 0,
   status,
@@ -325,7 +329,9 @@ export function GesotownTab({
           <div className="min-w-0 flex-1 rounded-lg bg-cyan-50 px-2.5 py-1.5 text-[11px] font-bold text-cyan-900 ring-1 ring-cyan-200">
             {buildMode === 'free_gears'
               ? '現在の表示対象：自由ギア一覧（未作成・未所持メイン優先）'
-              : '現在の表示対象：ブキ構成（未所持メイン優先）'}
+              : buildMode === 'multi_weapon'
+                ? '現在の表示対象：複数ブキ兼用（最小物理ギア群・未所持メイン優先）'
+                : '現在の表示対象：1ブキ構成（未所持メイン優先）'}
           </div>
           <button
             type="button"
@@ -383,9 +389,15 @@ export function GesotownTab({
                     : freeGearsMissingCount > 0
                       ? 'すべてのギア枠を設定すると買い時判定が表示されます'
                       : 'すべてのギア枠を設定すると買い時判定が表示されます'
-                  : customSlotMissingCount > 0
-                    ? 'ブキ構成に未設定の枠があるため、全枠の設定完了後に買い時判定が表示されます'
-                    : 'すべてのギア枠を設定すると買い時判定が表示されます'}
+                  : buildMode === 'multi_weapon'
+                    ? multiWeaponCount < 2
+                      ? '複数ブキ兼用で2ブキ以上を追加すると買い時判定が表示されます'
+                      : multiWeaponMissingCount > 0
+                        ? '複数ブキ兼用に未設定の枠があるため、全枠の設定完了後に買い時判定が表示されます'
+                        : 'すべてのギア枠を設定すると買い時判定が表示されます'
+                    : customSlotMissingCount > 0
+                      ? 'ブキ構成に未設定の枠があるため、全枠の設定完了後に買い時判定が表示されます'
+                      : 'すべてのギア枠を設定すると買い時判定が表示されます'}
               </p>
               <button
                 type="button"

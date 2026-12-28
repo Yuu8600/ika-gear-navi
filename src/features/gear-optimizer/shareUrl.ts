@@ -4,16 +4,20 @@ import type {
   CompleteCustomGearSlotPlan,
   CompleteCustomSlotBuildTarget,
   CompleteFreeGearItem,
+  CompleteMultiWeaponEntry,
   CustomSlotBuildEvaluation,
   FreeGearsEvaluation,
   GearSlot,
+  MultiWeaponOptimizationResult,
   NormalAbilityId,
 } from '../../types/gear';
 import { getFreeGearDisplayName, MAX_FREE_GEARS } from './freeGearCost';
+import { MAX_MULTI_WEAPONS, MIN_MULTI_WEAPONS } from './multiWeaponOptimizer';
 
 /** 旧「おまかせ最安」形式のクエリパラメータ（廃止検知・安全案内用） */
 export const LEGACY_SHARE_QUERY_PARAM = 'plan';
 export const CUSTOM_SLOT_SHARE_QUERY_PARAM = 'splan';
+export const MULTI_WEAPON_SHARE_QUERY_PARAM = 'mplan';
 export const FREE_GEARS_SHARE_QUERY_PARAM = 'fplan';
 
 const MAX_ENCODED_LENGTH = 8192;
@@ -234,6 +238,7 @@ export function buildCustomSlotShareUrl(
   }
   const url = new URL(href);
   url.searchParams.delete(LEGACY_SHARE_QUERY_PARAM);
+  url.searchParams.delete(MULTI_WEAPON_SHARE_QUERY_PARAM);
   url.searchParams.delete(FREE_GEARS_SHARE_QUERY_PARAM);
   url.searchParams.set(CUSTOM_SLOT_SHARE_QUERY_PARAM, encoded);
   url.hash = '';
@@ -448,6 +453,7 @@ export function buildFreeGearsShareUrl(
   const url = new URL(href);
   url.searchParams.delete(LEGACY_SHARE_QUERY_PARAM);
   url.searchParams.delete(CUSTOM_SLOT_SHARE_QUERY_PARAM);
+  url.searchParams.delete(MULTI_WEAPON_SHARE_QUERY_PARAM);
   url.searchParams.set(FREE_GEARS_SHARE_QUERY_PARAM, encoded);
   url.hash = '';
   return url.toString();
@@ -489,6 +495,222 @@ export function buildFreeGearsShareText(
     '【イカギア最安ナビ】自由ギア設計図',
     `登録ギア: ${evaluation.totalGearCount}個（未作成 ${evaluation.activeGearCount} / 完了・作成済 ${evaluation.doneGearCount}）`,
     `あと必要かけら: ${evaluation.totalChunksNeededSum}個${savedText}（${shortageText}）`,
+    ...gearLines,
+    shareUrl,
+  ].join('\n');
+}
+
+interface CompactMultiWeaponItemV1 {
+  l: string;
+  p?: string;
+  s: [CompactCustomSlotTuple, CompactCustomSlotTuple, CompactCustomSlotTuple];
+}
+
+interface CompactMultiWeaponPlanV1 {
+  v: 1;
+  w: CompactMultiWeaponItemV1[];
+}
+
+/**
+ * 「複数ブキ兼用（multi_weapon）」モードの2〜4ブキ構成を UTF-8安全な Base64URL へエンコードする
+ * ※個人の手持ちかけら (inventory) は含めない
+ */
+export function encodeMultiWeaponPlanToQuery(
+  entries: readonly CompleteMultiWeaponEntry[],
+): string {
+  const encodeSlot = (
+    plan: CompleteCustomGearSlotPlan,
+  ): CompactCustomSlotTuple => [
+    ABILITY_INDEX_MAP.get(plan.main) ?? 0,
+    plan.mainOwned ? 1 : 0,
+    NORMAL_INDEX_MAP.get(plan.subs[0].abilityId) ?? 0,
+    plan.subs[0].owned ? 1 : 0,
+    NORMAL_INDEX_MAP.get(plan.subs[1].abilityId) ?? 0,
+    plan.subs[1].owned ? 1 : 0,
+    NORMAL_INDEX_MAP.get(plan.subs[2].abilityId) ?? 0,
+    plan.subs[2].owned ? 1 : 0,
+  ];
+
+  const payload: CompactMultiWeaponPlanV1 = {
+    v: 1,
+    w: entries.slice(0, MAX_MULTI_WEAPONS).map((entry, idx) => ({
+      l: entry.label.trim().slice(0, MAX_LABEL_LENGTH) || `ブキ #${idx + 1}`,
+      ...(entry.presetId ? { p: entry.presetId } : {}),
+      s: [
+        encodeSlot(entry.slots.head),
+        encodeSlot(entry.slots.clothing),
+        encodeSlot(entry.slots.shoes),
+      ],
+    })),
+  };
+
+  const jsonBytes = new TextEncoder().encode(JSON.stringify(payload));
+  return bytesToBase64Url(jsonBytes);
+}
+
+/**
+ * URLクエリの mplan 文字列を安全にデコード・検証する
+ * 不正・改ざん・破損・件数範囲外(2..4)・不明ID・部位制約違反・ability_doubler は null を返す
+ */
+export function decodeMultiWeaponPlanFromQuery(
+  encoded: string,
+): CompleteMultiWeaponEntry[] | null {
+  if (typeof encoded !== 'string') return null;
+  const trimmed = encoded.trim();
+  if (trimmed.length === 0 || trimmed.length > MAX_ENCODED_LENGTH) return null;
+
+  const bytes = base64UrlToBytes(trimmed);
+  if (!bytes) return null;
+
+  let parsed: unknown;
+  try {
+    const text = new TextDecoder('utf-8', { fatal: true }).decode(bytes);
+    parsed = JSON.parse(text);
+  } catch {
+    return null;
+  }
+
+  if (!parsed || typeof parsed !== 'object') return null;
+  const data = parsed as Record<string, unknown>;
+  if (data.v !== 1) return null;
+  if (
+    !Array.isArray(data.w) ||
+    data.w.length < MIN_MULTI_WEAPONS ||
+    data.w.length > MAX_MULTI_WEAPONS
+  ) {
+    return null;
+  }
+
+  const decoded: CompleteMultiWeaponEntry[] = [];
+
+  for (let wIdx = 0; wIdx < data.w.length; wIdx++) {
+    const rawItem = data.w[wIdx];
+    if (!rawItem || typeof rawItem !== 'object') return null;
+    const item = rawItem as Record<string, unknown>;
+    if (typeof item.l !== 'string' || item.l.trim().length === 0) return null;
+    if (item.p !== undefined && typeof item.p !== 'string') return null;
+    if (!Array.isArray(item.s) || item.s.length !== 3) return null;
+
+    const decodedSlots = {} as Record<GearSlot, CompleteCustomGearSlotPlan>;
+    for (let i = 0; i < 3; i++) {
+      const slot = SLOTS[i];
+      const tuple = item.s[i];
+      if (!Array.isArray(tuple) || tuple.length !== 8) return null;
+
+      const [
+        mainIdx,
+        mainOwnedFlag,
+        sub0Idx,
+        sub0OwnedFlag,
+        sub1Idx,
+        sub1OwnedFlag,
+        sub2Idx,
+        sub2OwnedFlag,
+      ] = tuple;
+
+      if (
+        typeof mainIdx !== 'number' ||
+        !Number.isInteger(mainIdx) ||
+        mainIdx < 0 ||
+        mainIdx >= ABILITIES.length
+      ) {
+        return null;
+      }
+      const mainMaster = ABILITIES[mainIdx];
+      if (!mainMaster || mainMaster.id === 'ability_doubler') return null;
+      if (mainMaster.allowedSlot !== 'any' && mainMaster.allowedSlot !== slot) {
+        return null;
+      }
+      if (mainOwnedFlag !== 0 && mainOwnedFlag !== 1) return null;
+
+      const subPairs: [unknown, unknown][] = [
+        [sub0Idx, sub0OwnedFlag],
+        [sub1Idx, sub1OwnedFlag],
+        [sub2Idx, sub2OwnedFlag],
+      ];
+      const subs: CompleteCustomGearSlotPlan['subs'] =
+        [] as unknown as CompleteCustomGearSlotPlan['subs'];
+
+      for (const [sIdx, sOwned] of subPairs) {
+        if (
+          typeof sIdx !== 'number' ||
+          !Number.isInteger(sIdx) ||
+          sIdx < 0 ||
+          sIdx >= NORMAL_ABILITY_IDS.length
+        ) {
+          return null;
+        }
+        if (sOwned !== 0 && sOwned !== 1) return null;
+        subs.push({
+          abilityId: NORMAL_ABILITY_IDS[sIdx],
+          owned: sOwned === 1,
+        });
+      }
+
+      decodedSlots[slot] = {
+        main: mainMaster.id,
+        mainOwned: mainOwnedFlag === 1,
+        subs,
+      };
+    }
+
+    decoded.push({
+      id: `mw-${wIdx + 1}`,
+      label: item.l.trim().slice(0, MAX_LABEL_LENGTH),
+      ...(typeof item.p === 'string' && item.p.length > 0 ? { presetId: item.p } : {}),
+      slots: decodedSlots,
+    });
+  }
+
+  return decoded;
+}
+
+/**
+ * 「複数ブキ兼用」モードの ?mplan=... 付き共有URLを生成する
+ */
+export function buildMultiWeaponShareUrl(
+  entries: readonly CompleteMultiWeaponEntry[],
+  baseHref?: string,
+): string {
+  const encoded = encodeMultiWeaponPlanToQuery(entries);
+  const href =
+    baseHref ?? (typeof window !== 'undefined' ? window.location.href : '');
+  if (!href) {
+    return `?${MULTI_WEAPON_SHARE_QUERY_PARAM}=${encoded}`;
+  }
+  const url = new URL(href);
+  url.searchParams.delete(LEGACY_SHARE_QUERY_PARAM);
+  url.searchParams.delete(CUSTOM_SLOT_SHARE_QUERY_PARAM);
+  url.searchParams.delete(FREE_GEARS_SHARE_QUERY_PARAM);
+  url.searchParams.set(MULTI_WEAPON_SHARE_QUERY_PARAM, encoded);
+  url.hash = '';
+  return url.toString();
+}
+
+/**
+ * 「複数ブキ兼用」モード用のSNS向けサマリーテキストを生成する
+ */
+export function buildMultiWeaponShareText(
+  result: MultiWeaponOptimizationResult,
+  shareUrl: string,
+): string {
+  const weaponNames = result.weapons.map((w) => w.label).join(' / ');
+  const gearLines = result.physicalGears.map((gear) => {
+    const mainShort = ABILITY_MAP[gear.main].shortNameJa;
+    const subsText = gear.subs
+      .map((s) => ABILITY_MAP[s].shortNameJa)
+      .join('/');
+    const roleTag = gear.isShared
+      ? `${gear.usedByWeaponIds.length}ブキ兼用`
+      : '専用';
+    return `・[${SLOT_LABELS[gear.slot]} / ${roleTag}] ${mainShort} | サブ: ${subsText}（${gear.usedByWeaponLabels.join('・')} / ${gear.totalChunkCost}個）`;
+  });
+
+  return [
+    '【イカギア最安ナビ】複数ブキ兼用ギア設計図',
+    `対象ブキ: ${weaponNames}`,
+    `作るギア数: ${result.totalPhysicalGearCount}個（個別${result.individualGearCount}個から-${result.savedGearCount}個削減）`,
+    `必要かけら合計: ${result.totalChunksNeededSum}個（個別作成より-${result.savedChunksVsRaw}個節約）`,
     ...gearLines,
     shareUrl,
   ].join('\n');

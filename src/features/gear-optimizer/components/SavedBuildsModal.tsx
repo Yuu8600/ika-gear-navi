@@ -9,8 +9,8 @@ import {
   TrashIcon,
 } from '../../../components';
 import type {
-  BuildMode,
   SavedBuildEntry,
+  SavedBuildMode,
   SavedBuildOperationResult,
 } from '../../../types/gear';
 import { isCustomSlotBuildComplete } from '../customSlotCost';
@@ -21,7 +21,7 @@ import {
   MAX_SAVED_BUILDS,
 } from '../savedBuilds';
 
-type ModeFilter = 'all' | BuildMode;
+type ModeFilter = 'all' | SavedBuildMode;
 
 function normalizeSearch(input: string): string {
   return input
@@ -35,8 +35,8 @@ function normalizeSearch(input: string): string {
 interface SavedBuildsModalProps {
   open: boolean;
   savedBuilds: readonly SavedBuildEntry[];
-  activeSavedIdByMode: Record<BuildMode, string | null>;
-  dirtySavedBuildByMode: Record<BuildMode, SavedBuildEntry | null>;
+  activeSavedIdByMode: Record<SavedBuildMode, string | null>;
+  dirtySavedBuildByMode: Record<SavedBuildMode, SavedBuildEntry | null>;
   onLoadBuild: (id: string) => void;
   onRenameBuild: (id: string, nextName: string) => SavedBuildOperationResult;
   onDuplicateBuild: (id: string) => SavedBuildOperationResult;

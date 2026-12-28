@@ -75,6 +75,8 @@ interface GearSlotInlineEditorProps {
   onToggleMainOwned: () => void;
   onSetSub: (subIndex: 0 | 1 | 2, abilityId: NormalAbilityId | null) => void;
   onToggleSubOwned: (subIndex: 0 | 1 | 2) => void;
+  /** 複数ブキ兼用モードなど、サブの所持済みトグルを非表示にする場合 true */
+  hideSubOwnedToggle?: boolean;
 }
 
 /**
@@ -91,6 +93,7 @@ export function GearSlotInlineEditor({
   onToggleMainOwned,
   onSetSub,
   onToggleSubOwned,
+  hideSubOwnedToggle = false,
 }: GearSlotInlineEditorProps) {
   const effectiveActivePosition: ActiveSlotPosition | null =
     activePosition !== null && isPositionEmpty(plan, activePosition)
@@ -267,25 +270,27 @@ export function GearSlotInlineEditor({
                 )}
               </button>
 
-              <button
-                type="button"
-                aria-pressed={entry.owned}
-                aria-label={`${slotLabel}のサブ${subIdx + 1}枠目${subShort ? `（${subShort}）` : ''}を所持済みにする`}
-                disabled={entry.abilityId === null}
-                onClick={() => onToggleSubOwned(subIdx)}
-                className={`inline-flex min-h-[44px] w-full items-center justify-center gap-0.5 rounded-lg border px-1 text-[10px] font-extrabold transition active:scale-[0.98] ${
-                  entry.abilityId === null
-                    ? 'cursor-not-allowed border-slate-200 bg-slate-100 text-slate-400 active:scale-100'
-                    : entry.owned
-                      ? 'border-emerald-500 bg-emerald-600 text-white shadow-xs'
-                      : 'border-slate-300 bg-white text-slate-600 hover:bg-slate-100'
-                }`}
-              >
-                {entry.owned ? (
-                  <CheckIcon className="h-3 w-3 shrink-0" />
-                ) : null}
-                <span>所持済</span>
-              </button>
+              {!hideSubOwnedToggle ? (
+                <button
+                  type="button"
+                  aria-pressed={entry.owned}
+                  aria-label={`${slotLabel}のサブ${subIdx + 1}枠目${subShort ? `（${subShort}）` : ''}を所持済みにする`}
+                  disabled={entry.abilityId === null}
+                  onClick={() => onToggleSubOwned(subIdx)}
+                  className={`inline-flex min-h-[44px] w-full items-center justify-center gap-0.5 rounded-lg border px-1 text-[10px] font-extrabold transition active:scale-[0.98] ${
+                    entry.abilityId === null
+                      ? 'cursor-not-allowed border-slate-200 bg-slate-100 text-slate-400 active:scale-100'
+                      : entry.owned
+                        ? 'border-emerald-500 bg-emerald-600 text-white shadow-xs'
+                        : 'border-slate-300 bg-white text-slate-600 hover:bg-slate-100'
+                  }`}
+                >
+                  {entry.owned ? (
+                    <CheckIcon className="h-3 w-3 shrink-0" />
+                  ) : null}
+                  <span>所持済</span>
+                </button>
+              ) : null}
             </div>
           );
         })}
