@@ -1,6 +1,7 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   BlueprintIcon,
+  BookmarkIcon,
   ChunkHexIcon,
   DisclaimerFooter,
   HelpIcon,
@@ -16,7 +17,13 @@ import { CustomSlotBlueprintView } from './features/gear-optimizer/components/Cu
 import { FreeGearBlueprintView } from './features/gear-optimizer/components/FreeGearBlueprintView';
 import { InventoryModal } from './features/gear-optimizer/components/InventoryModal';
 import { PresetPickerModal } from './features/gear-optimizer/components/PresetPickerModal';
+import { SaveBuildModal } from './features/gear-optimizer/components/SaveBuildModal';
+import { SavedBuildsModal } from './features/gear-optimizer/components/SavedBuildsModal';
 import { createDefaultCustomSlotBuild } from './features/gear-optimizer/customSlotCost';
+import {
+  getDefaultSaveName,
+  MAX_SAVED_BUILD_NAME_LENGTH,
+} from './features/gear-optimizer/savedBuilds';
 import { useGearPlanState } from './features/gear-optimizer/useGearPlanState';
 import {
   evaluateGesotownMatches,
@@ -47,6 +54,11 @@ export default function App() {
     freeGearsMissingSummary,
     freeGearsPhysicalPlans,
     targetLabelMap,
+    savedBuilds,
+    activeSavedIdByMode,
+    activeSavedBuild,
+    isActiveSavedBuildDirty,
+    dirtySavedBuildByMode,
     setBuildMode,
     loadCustomSlotFromPreset,
     loadCustomSlotDemoSample,
@@ -77,6 +89,14 @@ export default function App() {
     saveSharedPlanToLocal,
     discardSharedPlan,
     dismissSharedUrlNotice,
+    saveCurrentBuildAsNew,
+    overwriteActiveSavedBuild,
+    saveSharedPreviewAsNew,
+    loadSavedBuild,
+    renameSavedBuild,
+    duplicateSavedBuild,
+    deleteSavedBuild,
+    detachActiveSavedBuild,
   } = useGearPlanState();
 
   const gesotown = useGesotownData();
@@ -112,6 +132,20 @@ export default function App() {
   const [helpModalOpen, setHelpModalOpen] = useState(false);
   const [inventoryModalOpen, setInventoryModalOpen] = useState(false);
   const [presetModalOpen, setPresetModalOpen] = useState(false);
+  const [savedBuildsModalOpen, setSavedBuildsModalOpen] = useState(false);
+  const [saveModalState, setSaveModalState] = useState<{
+    initialName: string;
+    isSharedPreview: boolean;
+  } | null>(null);
+  const [savedBuildFeedback, setSavedBuildFeedback] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!savedBuildFeedback) return;
+    const timer = window.setTimeout(() => {
+      setSavedBuildFeedback(null);
+    }, 3500);
+    return () => window.clearTimeout(timer);
+  }, [savedBuildFeedback]);
 
   // ユーザーが初期ブキ構成から編集済みか判定（体験デモの誤消去防止用）
   const isCustomized = useMemo(() => {
@@ -186,6 +220,49 @@ export default function App() {
       setSelectedFreeGearId(id);
     }
     setActiveTab('build');
+  };
+
+  const openSaveCurrentModal = () => {
+    setSaveModalState({
+      initialName: getDefaultSaveName(
+        state.buildMode,
+        state.customSlotBuild,
+        state.freeGears,
+      ),
+      isSharedPreview: isViewingSharedPlan,
+    });
+  };
+
+  const openSaveAliasModal = () => {
+    const baseName = activeSavedBuild?.name ?? getDefaultSaveName(
+      state.buildMode,
+      state.customSlotBuild,
+      state.freeGears,
+    );
+    const suffix = ' の別案';
+    const aliasName = `${baseName.slice(0, MAX_SAVED_BUILD_NAME_LENGTH - suffix.length)}${suffix}`;
+    setSaveModalState({
+      initialName: aliasName,
+      isSharedPreview: false,
+    });
+  };
+
+  const handleOverwriteSavedBuild = () => {
+    const res = overwriteActiveSavedBuild();
+    if (res.ok && res.entry) {
+      setSavedBuildFeedback(`「${res.entry.name}」を上書き保存しました`);
+    } else if (res.error) {
+      setSavedBuildFeedback(res.error);
+    }
+  };
+
+  const handleLoadSavedBuild = (id: string) => {
+    const loaded = loadSavedBuild(id);
+    if (!loaded) return;
+    if (loaded.mode === 'free_gears') {
+      setSelectedFreeGearId(loaded.freeGears[0]?.id ?? null);
+    }
+    setSavedBuildFeedback(`「${loaded.name}」を読み込みました`);
   };
 
   const firstMissingFreeGear = freeGearsMissingSummary.missingItems[0] ?? null;
@@ -287,7 +364,34 @@ export default function App() {
                 保存データに戻す
               </button>
             </div>
+            <button
+              type="button"
+              onClick={() =>
+                setSaveModalState({
+                  initialName: getDefaultSaveName(
+                    state.buildMode,
+                    state.customSlotBuild,
+                    state.freeGears,
+                  ),
+                  isSharedPreview: true,
+                })
+              }
+              className="mt-2 inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-xl border border-cyan-300 bg-white px-2.5 text-xs font-extrabold text-cyan-800 hover:bg-cyan-100/60"
+            >
+              <BookmarkIcon className="h-4 w-4 shrink-0 text-cyan-600" />
+              <span>マイ構成に保存（作業データは保持）</span>
+            </button>
           </section>
+        ) : null}
+
+        {/* タブ2・3表示時のマイ構成フィードバック通知 */}
+        {savedBuildFeedback && activeTab !== 'build' ? (
+          <p
+            role="status"
+            className="mb-4 rounded-xl bg-emerald-50 px-3 py-2 text-center text-xs font-bold text-emerald-800 ring-1 ring-emerald-200"
+          >
+            {savedBuildFeedback}
+          </p>
         ) : null}
 
         {/* 破損／旧形式 共有URLフォールバック通知 */}
@@ -316,6 +420,10 @@ export default function App() {
             subOptimizationSnapshot={subOptimizationSnapshot}
             freeGears={state.freeGears}
             selectedFreeGearId={selectedFreeGearId}
+            savedBuildsCount={savedBuilds.length}
+            activeSavedBuild={activeSavedBuild}
+            isActiveSavedBuildDirty={isActiveSavedBuildDirty}
+            savedBuildFeedback={savedBuildFeedback}
             showIntroGuide={!introDismissed}
             isCustomized={isCustomized}
             onChangeBuildMode={setBuildMode}
@@ -323,6 +431,11 @@ export default function App() {
             onSelectFreeGear={setSelectedFreeGearId}
             onRunDemo={handleRunDemo}
             onDismissIntroGuide={handleDismissIntro}
+            onOpenSavedBuilds={() => setSavedBuildsModalOpen(true)}
+            onOpenSaveBuild={openSaveCurrentModal}
+            onOverwriteSavedBuild={handleOverwriteSavedBuild}
+            onOpenSaveBuildAsAlias={openSaveAliasModal}
+            onDetachActiveSavedBuild={detachActiveSavedBuild}
             onOpenCustomSlotPresetPicker={() => setPresetModalOpen(true)}
             onChangeCustomSlotLabel={setCustomSlotLabel}
             onSetCustomSlotMain={setCustomSlotMain}
@@ -357,6 +470,7 @@ export default function App() {
               onToggleCreated={toggleFreeGearCreated}
               onOpenInventory={() => setInventoryModalOpen(true)}
               onGoToFreeGear={handleGoToFreeGear}
+              onOpenSaveBuild={openSaveCurrentModal}
             />
           ) : (
             <CustomSlotBlueprintView
@@ -366,6 +480,7 @@ export default function App() {
               inventory={state.inventory}
               onOpenInventory={() => setInventoryModalOpen(true)}
               onGoToBuildSlot={handleGoToBuildSlot}
+              onOpenSaveBuild={openSaveCurrentModal}
             />
           )
         ) : null}
@@ -645,6 +760,40 @@ export default function App() {
           loadCustomSlotFromPreset(presetId);
         }}
         onClose={() => setPresetModalOpen(false)}
+      />
+
+      {/* マイ構成に保存モーダル */}
+      <SaveBuildModal
+        open={saveModalState !== null}
+        mode={state.buildMode}
+        initialName={saveModalState?.initialName ?? ''}
+        isSharedPreview={saveModalState?.isSharedPreview ?? false}
+        savedBuildsCount={savedBuilds.length}
+        customSlotBuild={state.customSlotBuild}
+        freeGears={state.freeGears}
+        onSave={(name) => {
+          const res = saveModalState?.isSharedPreview
+            ? saveSharedPreviewAsNew(name)
+            : saveCurrentBuildAsNew(name);
+          if (res.ok && res.entry) {
+            setSavedBuildFeedback(`「${res.entry.name}」を保存しました`);
+          }
+          return res;
+        }}
+        onClose={() => setSaveModalState(null)}
+      />
+
+      {/* マイ構成一覧モーダル */}
+      <SavedBuildsModal
+        open={savedBuildsModalOpen}
+        savedBuilds={savedBuilds}
+        activeSavedIdByMode={activeSavedIdByMode}
+        dirtySavedBuildByMode={dirtySavedBuildByMode}
+        onLoadBuild={handleLoadSavedBuild}
+        onRenameBuild={renameSavedBuild}
+        onDuplicateBuild={duplicateSavedBuild}
+        onDeleteBuild={deleteSavedBuild}
+        onClose={() => setSavedBuildsModalOpen(false)}
       />
     </div>
   );

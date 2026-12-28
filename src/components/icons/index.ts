@@ -4,11 +4,13 @@ export { ABILITY_VISUALS } from './abilityVisuals';
 export type { AbilityVisualTheme } from './abilityVisuals';
 export {
   BlueprintIcon,
+  BookmarkIcon,
   CheckIcon,
   ChevronDownIcon,
   ChunkHexIcon,
   CloseIcon,
   CopyIcon,
+  EditPencilIcon,
   HelpIcon,
   InfoIcon,
   LinkIcon,

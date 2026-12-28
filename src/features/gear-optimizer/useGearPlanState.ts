@@ -14,6 +14,8 @@ import type {
   GearSlot,
   NormalAbilityId,
   PhysicalGearPlan,
+  SavedBuildEntry,
+  SavedBuildOperationResult,
 } from '../../types/gear';
 import { createVer12Inventory } from './cost';
 import {
@@ -33,6 +35,19 @@ import {
   getMissingFreeGearsSummary,
   MAX_FREE_GEARS,
 } from './freeGearCost';
+import {
+  cloneCustomSlotBuild,
+  cloneFreeGears,
+  createSavedBuildEntry,
+  duplicateSavedBuildEntry,
+  isSavedBuildDirty,
+  loadSavedBuildsFromStorage,
+  MAX_SAVED_BUILDS,
+  sanitizeSavedBuildName,
+  saveSavedBuildsToStorage,
+  sortSavedBuildsByUpdatedDesc,
+  updateSavedBuildPayload,
+} from './savedBuilds';
 import {
   CUSTOM_SLOT_SHARE_QUERY_PARAM,
   decodeCustomSlotPlanFromQuery,
@@ -377,6 +392,15 @@ export function useGearPlanState() {
   );
   const [subOptimizationSnapshot, setSubOptimizationSnapshot] =
     useState<CustomSlotSubOptimizationSnapshot | null>(null);
+  const [savedBuilds, setSavedBuilds] = useState<SavedBuildEntry[]>(() =>
+    loadSavedBuildsFromStorage(),
+  );
+  const [activeSavedIdByMode, setActiveSavedIdByMode] = useState<
+    Record<BuildMode, string | null>
+  >({
+    custom_slot: null,
+    free_gears: null,
+  });
 
   useEffect(() => {
     // 共有URLプレビュー中は既存の LocalStorage を無断上書きしない
@@ -432,6 +456,40 @@ export function useGearPlanState() {
     });
     return map;
   }, [state.customSlotBuild.label, state.freeGears]);
+
+  // ===== マイ構成（保存リスト）派生値 =====
+  const activeSavedBuild: SavedBuildEntry | null = useMemo(() => {
+    const activeId = activeSavedIdByMode[state.buildMode];
+    if (!activeId) return null;
+    return (
+      savedBuilds.find((b) => b.id === activeId && b.mode === state.buildMode) ?? null
+    );
+  }, [activeSavedIdByMode, savedBuilds, state.buildMode]);
+
+  const isActiveSavedBuildDirty: boolean = useMemo(() => {
+    if (!activeSavedBuild) return false;
+    return isSavedBuildDirty(
+      activeSavedBuild,
+      state.customSlotBuild,
+      state.freeGears,
+    );
+  }, [activeSavedBuild, state.customSlotBuild, state.freeGears]);
+
+  const dirtySavedBuildByMode: Record<BuildMode, SavedBuildEntry | null> = useMemo(() => {
+    const checkMode = (mode: BuildMode): SavedBuildEntry | null => {
+      const id = activeSavedIdByMode[mode];
+      if (!id) return null;
+      const entry = savedBuilds.find((b) => b.id === id && b.mode === mode);
+      if (!entry) return null;
+      return isSavedBuildDirty(entry, state.customSlotBuild, state.freeGears)
+        ? entry
+        : null;
+    };
+    return {
+      custom_slot: checkMode('custom_slot'),
+      free_gears: checkMode('free_gears'),
+    };
+  }, [activeSavedIdByMode, savedBuilds, state.customSlotBuild, state.freeGears]);
 
   const setBuildMode = useCallback((buildMode: BuildMode) => {
     setState((prev) => ({ ...prev, buildMode }));
@@ -964,6 +1022,240 @@ export function useGearPlanState() {
     clearPlanQueryFromUrl();
   }, []);
 
+  // ===== マイ構成（保存リスト）アクション =====
+  const saveCurrentBuildAsNew = useCallback(
+    (name: string): SavedBuildOperationResult => {
+      if (savedBuilds.length >= MAX_SAVED_BUILDS) {
+        return {
+          ok: false,
+          error: `保存上限（${MAX_SAVED_BUILDS}件）に達しています。不要な構成を削除してから保存してください。`,
+        };
+      }
+      if (state.buildMode === 'free_gears' && state.freeGears.length === 0) {
+        return {
+          ok: false,
+          error: '保存するギアを1つ以上追加してください。',
+        };
+      }
+
+      const existingIds = savedBuilds.map((b) => b.id);
+      const entry =
+        state.buildMode === 'custom_slot'
+          ? createSavedBuildEntry({
+              mode: 'custom_slot',
+              name,
+              customSlotBuild: state.customSlotBuild,
+              existingIds,
+            })
+          : createSavedBuildEntry({
+              mode: 'free_gears',
+              name,
+              freeGears: state.freeGears,
+              existingIds,
+            });
+
+      const nextList = sortSavedBuildsByUpdatedDesc([entry, ...savedBuilds]);
+      const writeRes = saveSavedBuildsToStorage(nextList);
+      if (!writeRes.ok) {
+        return { ok: false, error: writeRes.error };
+      }
+      setSavedBuilds(nextList);
+      setActiveSavedIdByMode((prev) => ({
+        ...prev,
+        [state.buildMode]: entry.id,
+      }));
+      return { ok: true, entry };
+    },
+    [savedBuilds, state.buildMode, state.customSlotBuild, state.freeGears],
+  );
+
+  const overwriteActiveSavedBuild = useCallback((): SavedBuildOperationResult => {
+    if (!activeSavedBuild) {
+      return { ok: false, error: '上書き対象のマイ構成が選択されていません。' };
+    }
+    if (state.buildMode === 'free_gears' && state.freeGears.length === 0) {
+      return { ok: false, error: 'ギアが0件の状態では上書き保存できません。' };
+    }
+
+    const updated =
+      activeSavedBuild.mode === 'custom_slot'
+        ? updateSavedBuildPayload(activeSavedBuild, {
+            mode: 'custom_slot',
+            customSlotBuild: state.customSlotBuild,
+          })
+        : updateSavedBuildPayload(activeSavedBuild, {
+            mode: 'free_gears',
+            freeGears: state.freeGears,
+          });
+
+    const nextList = sortSavedBuildsByUpdatedDesc(
+      savedBuilds.map((b) => (b.id === updated.id ? updated : b)),
+    );
+    const writeRes = saveSavedBuildsToStorage(nextList);
+    if (!writeRes.ok) {
+      return { ok: false, error: writeRes.error };
+    }
+    setSavedBuilds(nextList);
+    return { ok: true, entry: updated };
+  }, [activeSavedBuild, savedBuilds, state.buildMode, state.customSlotBuild, state.freeGears]);
+
+  const saveSharedPreviewAsNew = useCallback(
+    (name: string): SavedBuildOperationResult => {
+      if (savedBuilds.length >= MAX_SAVED_BUILDS) {
+        return {
+          ok: false,
+          error: `保存上限（${MAX_SAVED_BUILDS}件）に達しています。不要な構成を削除してから保存してください。`,
+        };
+      }
+      if (state.buildMode === 'free_gears' && state.freeGears.length === 0) {
+        return {
+          ok: false,
+          error: '保存するギアを1つ以上追加してください。',
+        };
+      }
+
+      const existingIds = savedBuilds.map((b) => b.id);
+      const entry =
+        state.buildMode === 'custom_slot'
+          ? createSavedBuildEntry({
+              mode: 'custom_slot',
+              name,
+              customSlotBuild: state.customSlotBuild,
+              existingIds,
+            })
+          : createSavedBuildEntry({
+              mode: 'free_gears',
+              name,
+              freeGears: state.freeGears,
+              existingIds,
+            });
+
+      const nextList = sortSavedBuildsByUpdatedDesc([entry, ...savedBuilds]);
+      const writeRes = saveSavedBuildsToStorage(nextList);
+      if (!writeRes.ok) {
+        return { ok: false, error: writeRes.error };
+      }
+      // プレビュー中の作業データは上書きせず、マイ構成リストへストックするのみ
+      setSavedBuilds(nextList);
+      return { ok: true, entry };
+    },
+    [savedBuilds, state.buildMode, state.customSlotBuild, state.freeGears],
+  );
+
+  const loadSavedBuild = useCallback(
+    (id: string): SavedBuildEntry | null => {
+      const entry = savedBuilds.find((b) => b.id === id);
+      if (!entry) return null;
+
+      setSubOptimizationSnapshot(null);
+      if (isViewingSharedPlan) {
+        setIsViewingSharedPlan(false);
+        setSharedUrlNotice(null);
+        clearPlanQueryFromUrl();
+      }
+
+      // inventory / ver12PresetApplied は一切上書きせず維持する
+      setState((prev) =>
+        entry.mode === 'custom_slot'
+          ? {
+              ...prev,
+              buildMode: 'custom_slot',
+              customSlotBuild: cloneCustomSlotBuild(entry.customSlotBuild),
+            }
+          : {
+              ...prev,
+              buildMode: 'free_gears',
+              freeGears: cloneFreeGears(entry.freeGears),
+            },
+      );
+      setActiveSavedIdByMode((prev) => ({
+        ...prev,
+        [entry.mode]: entry.id,
+      }));
+      return entry;
+    },
+    [isViewingSharedPlan, savedBuilds],
+  );
+
+  const renameSavedBuild = useCallback(
+    (id: string, nextName: string): SavedBuildOperationResult => {
+      const target = savedBuilds.find((b) => b.id === id);
+      if (!target) {
+        return { ok: false, error: '対象の構成が見つかりませんでした。' };
+      }
+      const sanitized = sanitizeSavedBuildName(nextName, target.name);
+      const renamed: SavedBuildEntry = {
+        ...target,
+        name: sanitized,
+        updatedAt: Date.now(),
+      };
+      const nextList = sortSavedBuildsByUpdatedDesc(
+        savedBuilds.map((b) => (b.id === id ? renamed : b)),
+      );
+      const writeRes = saveSavedBuildsToStorage(nextList);
+      if (!writeRes.ok) {
+        return { ok: false, error: writeRes.error };
+      }
+      setSavedBuilds(nextList);
+      return { ok: true, entry: renamed };
+    },
+    [savedBuilds],
+  );
+
+  const duplicateSavedBuild = useCallback(
+    (id: string): SavedBuildOperationResult => {
+      if (savedBuilds.length >= MAX_SAVED_BUILDS) {
+        return {
+          ok: false,
+          error: `保存上限（${MAX_SAVED_BUILDS}件）に達しています。不要な構成を削除してから複製してください。`,
+        };
+      }
+      const target = savedBuilds.find((b) => b.id === id);
+      if (!target) {
+        return { ok: false, error: '複製対象の構成が見つかりませんでした。' };
+      }
+      const copy = duplicateSavedBuildEntry(
+        target,
+        savedBuilds.map((b) => b.id),
+      );
+      const nextList = sortSavedBuildsByUpdatedDesc([copy, ...savedBuilds]);
+      const writeRes = saveSavedBuildsToStorage(nextList);
+      if (!writeRes.ok) {
+        return { ok: false, error: writeRes.error };
+      }
+      setSavedBuilds(nextList);
+      return { ok: true, entry: copy };
+    },
+    [savedBuilds],
+  );
+
+  const deleteSavedBuild = useCallback(
+    (id: string): SavedBuildOperationResult => {
+      const target = savedBuilds.find((b) => b.id === id);
+      if (!target) {
+        return { ok: false, error: '削除対象の構成が見つかりませんでした。' };
+      }
+      const nextList = savedBuilds.filter((b) => b.id !== id);
+      const writeRes = saveSavedBuildsToStorage(nextList);
+      if (!writeRes.ok) {
+        return { ok: false, error: writeRes.error };
+      }
+      setSavedBuilds(nextList);
+      setActiveSavedIdByMode((prev) =>
+        prev[target.mode] === id ? { ...prev, [target.mode]: null } : prev,
+      );
+      return { ok: true };
+    },
+    [savedBuilds],
+  );
+
+  const detachActiveSavedBuild = useCallback(() => {
+    setActiveSavedIdByMode((prev) => ({
+      ...prev,
+      [state.buildMode]: null,
+    }));
+  }, [state.buildMode]);
+
   return {
     state,
     isViewingSharedPlan,
@@ -977,6 +1269,11 @@ export function useGearPlanState() {
     freeGearsMissingSummary,
     freeGearsPhysicalPlans,
     targetLabelMap,
+    savedBuilds,
+    activeSavedIdByMode,
+    activeSavedBuild,
+    isActiveSavedBuildDirty,
+    dirtySavedBuildByMode,
     setBuildMode,
     loadCustomSlotFromPreset,
     loadCustomSlotDemoSample,
@@ -1007,5 +1304,13 @@ export function useGearPlanState() {
     saveSharedPlanToLocal,
     discardSharedPlan,
     dismissSharedUrlNotice,
+    saveCurrentBuildAsNew,
+    overwriteActiveSavedBuild,
+    saveSharedPreviewAsNew,
+    loadSavedBuild,
+    renameSavedBuild,
+    duplicateSavedBuild,
+    deleteSavedBuild,
+    detachActiveSavedBuild,
   };
 }

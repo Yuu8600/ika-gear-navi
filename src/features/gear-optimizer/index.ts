@@ -42,6 +42,24 @@ export {
   isFreeGearsComplete,
   MAX_FREE_GEARS,
 } from './freeGearCost';
+export {
+  cloneCustomSlotBuild,
+  cloneFreeGears,
+  createSavedBuildEntry,
+  duplicateSavedBuildEntry,
+  formatSavedBuildTimestampJa,
+  generateSavedBuildId,
+  getDefaultSaveName,
+  isSavedBuildDirty,
+  loadSavedBuildsFromStorage,
+  MAX_SAVED_BUILD_NAME_LENGTH,
+  MAX_SAVED_BUILDS,
+  sanitizeSavedBuildName,
+  SAVED_BUILDS_STORAGE_KEY,
+  saveSavedBuildsToStorage,
+  sortSavedBuildsByUpdatedDesc,
+  updateSavedBuildPayload,
+} from './savedBuilds';
 export { presetToWeaponTarget, validateOptimizeInput } from './validation';
 
 export type {
@@ -71,6 +89,11 @@ export type {
   OptimizeInput,
   OptimizeOptions,
   PhysicalGearPlan,
+  SavedBuildBase,
+  SavedBuildEntry,
+  SavedBuildOperationResult,
+  SavedCustomSlotBuild,
+  SavedFreeGearsBuild,
   WeaponGearAssignment,
   WeaponTarget,
 } from '../../types/gear';
