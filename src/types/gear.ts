@@ -236,10 +236,14 @@ export interface OptimizationResult {
 
 /**
  * 作成モード
- * - custom_slot: ブキ構成をつくる（1ブキの頭・服・足＋ワンタップ最安並び替え）
- * - free_gears: ギアを自由につくる（単体ギアを好きなだけ追加・合算設計）
+ * - custom_slot: 1ブキ構成（1ブキの頭・服・足＋ワンタップ最安並び替え）
+ * - multi_weapon: 複数ブキ兼用（2〜4ブキのギア被り可視化＆最小コスト最適化）
+ * - free_gears: 自由ギア（単体ギアを好きなだけ追加・合算設計）
  */
-export type BuildMode = 'custom_slot' | 'free_gears';
+export type BuildMode = 'custom_slot' | 'multi_weapon' | 'free_gears';
+
+/** マイ構成（保存リスト）の対象モード */
+export type SavedBuildMode = 'custom_slot' | 'free_gears';
 
 export interface CustomSlotSubEntry {
   abilityId: NormalAbilityId | null;
@@ -461,4 +465,86 @@ export interface CustomSlotBuildEvaluation {
     customFromScratchSubSum: number;
     distributedFromScratchSubSum: number;
   };
+}
+
+/** 複数ブキ兼用モードの1ブキエントリ（未設定枠 null 許容） */
+export interface MultiWeaponEntry {
+  id: string;
+  label: string;
+  presetId?: string;
+  sourceSavedBuildId?: string;
+  slots: Record<GearSlot, CustomGearSlotPlan>;
+}
+
+/** 全12枠確定済みの複数ブキ兼用エントリ */
+export interface CompleteMultiWeaponEntry {
+  id: string;
+  label: string;
+  presetId?: string;
+  sourceSavedBuildId?: string;
+  slots: Record<GearSlot, CompleteCustomGearSlotPlan>;
+}
+
+/** 未設定枠が残っている複数ブキエントリ1件のサマリー */
+export interface MultiWeaponMissingEntry {
+  id: string;
+  index: number;
+  label: string;
+  missingCount: number;
+  missingSlots: GearSlot[];
+}
+
+/** 複数ブキ兼用リスト全体の未設定枠サマリー */
+export interface MultiWeaponMissingSummary {
+  totalMissingSlots: number;
+  missingEntries: MultiWeaponMissingEntry[];
+}
+
+/** 複数ブキ兼用最適化で算出された物理ギア1部位の設計図 */
+export interface SharedPhysicalGearPlan {
+  id: string;
+  slot: GearSlot;
+  main: AbilityId;
+  mainOwned: boolean;
+  subs: [NormalAbilityId, NormalAbilityId, NormalAbilityId];
+  usedByWeaponIds: string[];
+  usedByWeaponLabels: string[];
+  isShared: boolean;
+  mainChunkCost: number;
+  mainRecipe: Partial<Record<NormalAbilityId, number>>;
+  subChunkCost: number;
+  subChunksByAbility: Partial<Record<NormalAbilityId, number>>;
+  totalChunkCost: number;
+  recommendedBrands: BrandRecommendation[];
+  bestBrandScore: number;
+}
+
+/** 同部位・同メインなのに別ギアになったペアの「あと1〜2枠で統合可能」提案 */
+export interface NearMissOverlapHint {
+  slot: GearSlot;
+  main: AbilityId;
+  weaponLabels: [string, string];
+  matchingSubCount: number;
+  diffNeededCount: 1 | 2;
+  diffPairs: Array<{ from: NormalAbilityId; to: NormalAbilityId }>;
+  estimatedSavedChunks: number;
+}
+
+/** 複数ブキ兼用最適化の全体結果 */
+export interface MultiWeaponOptimizationResult {
+  weapons: CompleteMultiWeaponEntry[];
+  physicalGears: SharedPhysicalGearPlan[];
+  sharedGearCount: number;
+  totalPhysicalGearCount: number;
+  individualGearCount: number;
+  savedGearCount: number;
+  totalChunksNeeded: ChunkMap;
+  totalChunksNeededSum: number;
+  individualRawChunksSum: number;
+  individualOptimizedChunksSum: number;
+  savedChunksVsRaw: number;
+  savedChunksVsIndividualOptimal: number;
+  shortageChunks: ChunkMap;
+  totalShortageSum: number;
+  nearMissHints: NearMissOverlapHint[];
 }

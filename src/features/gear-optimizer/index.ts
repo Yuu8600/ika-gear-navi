@@ -60,6 +60,20 @@ export {
   sortSavedBuildsByUpdatedDesc,
   updateSavedBuildPayload,
 } from './savedBuilds';
+export {
+  createDefaultMultiWeaponEntries,
+  createMultiWeaponEntryFromPreset,
+  createMultiWeaponEntryFromSavedBuild,
+  detectNearMissOverlaps,
+  getMissingMultiWeaponSummary,
+  isMultiWeaponEntriesComplete,
+  isMultiWeaponEntryComplete,
+  MAX_MULTI_WEAPONS,
+  MIN_MULTI_WEAPONS,
+  multiWeaponToFreeGearItems,
+  multiWeaponToPhysicalPlans,
+  optimizeMultiWeaponBuild,
+} from './multiWeaponOptimizer';
 export { presetToWeaponTarget, validateOptimizeInput } from './validation';
 
 export type {
@@ -71,6 +85,7 @@ export type {
   CompleteCustomSlotBuildTarget,
   CompleteCustomSlotSubEntry,
   CompleteFreeGearItem,
+  CompleteMultiWeaponEntry,
   CustomGearSlotPlan,
   CustomSlotBuildEvaluation,
   CustomSlotBuildTarget,
@@ -85,15 +100,22 @@ export type {
   FreeGearsEvaluation,
   FreeGearsMissingSummary,
   MainCostMode,
+  MultiWeaponEntry,
+  MultiWeaponMissingEntry,
+  MultiWeaponMissingSummary,
+  MultiWeaponOptimizationResult,
+  NearMissOverlapHint,
   OptimizationResult,
   OptimizeInput,
   OptimizeOptions,
   PhysicalGearPlan,
   SavedBuildBase,
   SavedBuildEntry,
+  SavedBuildMode,
   SavedBuildOperationResult,
   SavedCustomSlotBuild,
   SavedFreeGearsBuild,
+  SharedPhysicalGearPlan,
   WeaponGearAssignment,
   WeaponTarget,
 } from '../../types/gear';

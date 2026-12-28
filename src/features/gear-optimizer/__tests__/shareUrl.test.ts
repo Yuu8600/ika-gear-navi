@@ -3,14 +3,22 @@ import { ABILITIES } from '../../../data';
 import { createDefaultCustomSlotBuild, evaluateCustomSlotBuild } from '../customSlotCost';
 import { createDefaultFreeGears, evaluateFreeGears } from '../freeGearCost';
 import {
+  createDefaultMultiWeaponEntries,
+  optimizeMultiWeaponBuild,
+} from '../multiWeaponOptimizer';
+import {
   buildCustomSlotShareText,
   buildCustomSlotShareUrl,
   buildFreeGearsShareText,
   buildFreeGearsShareUrl,
+  buildMultiWeaponShareText,
+  buildMultiWeaponShareUrl,
   decodeCustomSlotPlanFromQuery,
   decodeFreeGearsPlanFromQuery,
+  decodeMultiWeaponPlanFromQuery,
   encodeCustomSlotPlanToQuery,
   encodeFreeGearsPlanToQuery,
+  encodeMultiWeaponPlanToQuery,
 } from '../shareUrl';
 
 function toBase64Url(obj: unknown): string {
@@ -147,6 +155,90 @@ describe('URLシェア機能 (shareUrl: ?splan= / ?fplan=)', () => {
     expect(shareText).toContain('【イカギア最安ナビ】自由ギア設計図');
     expect(shareText).toContain('汎用ステジャ★');
     expect(shareText).toContain('作成済');
+    expect(shareText).toContain(shareUrl);
+  });
+
+  it('複数ブキ兼用（?mplan=...）のエンコード→デコード往復一致・不正拒否・テキスト出力が正しく機能すること', () => {
+    const entries = createDefaultMultiWeaponEntries();
+    entries[0].label = 'スシ前衛★';
+    entries[1].slots.shoes.mainOwned = false;
+
+    const encoded = encodeMultiWeaponPlanToQuery(entries);
+    const decoded = decodeMultiWeaponPlanFromQuery(encoded);
+
+    expect(decoded).not.toBeNull();
+    expect(decoded).toHaveLength(2);
+    expect(decoded![0].label).toBe('スシ前衛★');
+    expect(decoded![1].slots.shoes.mainOwned).toBe(false);
+    expect(decoded![0].slots).toEqual(entries[0].slots);
+
+    const doublerIdx = ABILITIES.findIndex((a) => a.id === 'ability_doubler');
+    const stealthJumpIdx = ABILITIES.findIndex((a) => a.id === 'stealth_jump');
+    const validSlots = [
+      [0, 1, 0, 0, 0, 0, 0, 0],
+      [0, 1, 0, 0, 0, 0, 0, 0],
+      [0, 1, 0, 0, 0, 0, 0, 0],
+    ];
+
+    const badPayloads = [
+      '',
+      '!!!bad!!!',
+      toBase64Url({ v: 2, w: [] }),
+      // 1ブキのみ（下限2未満）
+      toBase64Url({ v: 1, w: [{ l: 'A', s: validSlots }] }),
+      // 5ブキ（上限4超）
+      toBase64Url({
+        v: 1,
+        w: Array.from({ length: 5 }, (_, i) => ({ l: `W${i}`, s: validSlots })),
+      }),
+      // アタマにクツ専用 stealth_jump
+      toBase64Url({
+        v: 1,
+        w: [
+          {
+            l: '不正部位',
+            s: [
+              [stealthJumpIdx, 1, 0, 0, 0, 0, 0, 0],
+              [0, 1, 0, 0, 0, 0, 0, 0],
+              [0, 1, 0, 0, 0, 0, 0, 0],
+            ],
+          },
+          { l: '正常', s: validSlots },
+        ],
+      }),
+      // ability_doubler 指定
+      toBase64Url({
+        v: 1,
+        w: [
+          {
+            l: '倍化',
+            s: [
+              [0, 1, 0, 0, 0, 0, 0, 0],
+              [doublerIdx, 1, 0, 0, 0, 0, 0, 0],
+              [0, 1, 0, 0, 0, 0, 0, 0],
+            ],
+          },
+          { l: '正常', s: validSlots },
+        ],
+      }),
+    ];
+    for (const bad of badPayloads) {
+      expect(decodeMultiWeaponPlanFromQuery(bad)).toBeNull();
+    }
+
+    const shareUrl = buildMultiWeaponShareUrl(
+      entries,
+      'http://localhost:5173/ika-gear-navi/?splan=old&fplan=old2',
+    );
+    expect(shareUrl).toContain('?mplan=');
+    expect(shareUrl).not.toContain('splan=');
+    expect(shareUrl).not.toContain('fplan=');
+
+    const result = optimizeMultiWeaponBuild(entries)!;
+    const shareText = buildMultiWeaponShareText(result, shareUrl);
+    expect(shareText).toContain('【イカギア最安ナビ】複数ブキ兼用ギア設計図');
+    expect(shareText).toContain('スシ前衛★');
+    expect(shareText).toContain('2ブキ兼用');
     expect(shareText).toContain(shareUrl);
   });
 });

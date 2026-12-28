@@ -1,12 +1,12 @@
 import { ABILITY_MAP, NORMAL_ABILITY_IDS } from '../../data';
 import type {
   AbilityId,
-  BuildMode,
   CustomGearSlotPlan,
   CustomSlotBuildTarget,
   FreeGearItem,
   GearSlot,
   SavedBuildEntry,
+  SavedBuildMode,
   SavedCustomSlotBuild,
   SavedFreeGearsBuild,
 } from '../../types/gear';
@@ -73,7 +73,7 @@ export function sanitizeSavedBuildName(raw: string, fallback: string): string {
  * 保存モーダル初期表示用のデフォルト構成名を提案する
  */
 export function getDefaultSaveName(
-  mode: BuildMode,
+  mode: SavedBuildMode,
   customSlotBuild: CustomSlotBuildTarget,
   freeGears: readonly FreeGearItem[],
 ): string {
