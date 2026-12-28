@@ -23,7 +23,10 @@ import { SaveBuildModal } from './features/gear-optimizer/components/SaveBuildMo
 import { SavedBuildsModal } from './features/gear-optimizer/components/SavedBuildsModal';
 import { SavedCustomBuildPickerModal } from './features/gear-optimizer/components/SavedCustomBuildPickerModal';
 import { createDefaultCustomSlotBuild } from './features/gear-optimizer/customSlotCost';
-import { MIN_MULTI_WEAPONS } from './features/gear-optimizer/multiWeaponOptimizer';
+import {
+  createDefaultMultiWeaponEntries,
+  MIN_MULTI_WEAPONS,
+} from './features/gear-optimizer/multiWeaponOptimizer';
 import {
   getDefaultSaveName,
   MAX_SAVED_BUILD_NAME_LENGTH,
@@ -54,6 +57,8 @@ export default function App() {
     customSlotSubOptimization,
     subOptimizationSnapshot,
     customSlotPhysicalPlans,
+    multiWeaponComparison,
+    multiWeaponPlanVariant,
     multiWeaponResult,
     multiWeaponMissingSummary,
     multiWeaponPhysicalPlans,
@@ -68,7 +73,6 @@ export default function App() {
     dirtySavedBuildByMode,
     setBuildMode,
     loadCustomSlotFromPreset,
-    loadCustomSlotDemoSample,
     setCustomSlotLabel,
     setCustomSlotMain,
     toggleCustomSlotMainOwned,
@@ -78,6 +82,11 @@ export default function App() {
     applySameAsMain13,
     applyOptimizedCustomSlotSubs,
     revertOptimizedCustomSlotSubs,
+    setMultiWeaponPlanVariant,
+    rejectMultiWeaponAdjustment,
+    restoreMultiWeaponAdjustment,
+    resetRejectedMultiWeaponAdjustments,
+    loadMultiWeaponDemoSample,
     addMultiWeaponFromPreset,
     addMultiWeaponFromSavedBuild,
     removeMultiWeapon,
@@ -139,6 +148,18 @@ export default function App() {
     [gesotown.data, activeGearsForGesotown],
   );
 
+  const highPriorityGesotownGearIds = useMemo(() => {
+    const ids = new Set<string>();
+    if (gesotown.status !== 'ready') return ids;
+    for (const match of gesotownEvaluation.matches) {
+      if (match.rank !== 'SS' && match.rank !== 'S') continue;
+      for (const detail of match.matchedGears) {
+        ids.add(detail.gearId);
+      }
+    }
+    return ids;
+  }, [gesotown.status, gesotownEvaluation.matches]);
+
   const [activeTab, setActiveTab] = useState<ActiveTab>(
     isViewingSharedPlan ? 'blueprint' : 'build',
   );
@@ -185,8 +206,28 @@ export default function App() {
     }
   }, []);
 
-  // ユーザーが初期ブキ構成から編集済みか判定（体験デモの誤消去防止用）
+  // ユーザーが初期構成から編集済みか判定（体験デモの誤消去防止用）
   const isCustomized = useMemo(() => {
+    const defMulti = createDefaultMultiWeaponEntries();
+    if (state.multiWeaponEntries.length !== defMulti.length) return true;
+    for (let i = 0; i < defMulti.length; i++) {
+      const a = state.multiWeaponEntries[i];
+      const b = defMulti[i];
+      if (a.label !== b.label) return true;
+      for (const slot of ['head', 'clothing', 'shoes'] as const) {
+        if (
+          a.slots[slot].main !== b.slots[slot].main ||
+          a.slots[slot].mainOwned !== b.slots[slot].mainOwned
+        ) {
+          return true;
+        }
+        for (let k = 0; k < 3; k++) {
+          if (a.slots[slot].subs[k].abilityId !== b.slots[slot].subs[k].abilityId) {
+            return true;
+          }
+        }
+      }
+    }
     const def = createDefaultCustomSlotBuild();
     const cur = state.customSlotBuild;
     if (cur.label !== def.label) return true;
@@ -204,7 +245,7 @@ export default function App() {
       }
     }
     return false;
-  }, [state.customSlotBuild]);
+  }, [state.customSlotBuild, state.multiWeaponEntries]);
 
   const hasAnyInventory = useMemo(
     () => Object.values(state.inventory).some((v) => typeof v === 'number' && v > 0),
@@ -228,7 +269,7 @@ export default function App() {
   };
 
   const handleRunDemo = () => {
-    loadCustomSlotDemoSample();
+    loadMultiWeaponDemoSample();
     setHelpModalOpen(false);
     switchTab('blueprint');
   };
@@ -356,6 +397,21 @@ export default function App() {
   const handleApplyVer12Inventory = () => {
     applyVer12Inventory();
     showToast('Ver.12配布かけら（各100個）を反映しました');
+  };
+
+  const handleRejectMultiWeaponAdjustment = (adjustmentId: string) => {
+    rejectMultiWeaponAdjustment(adjustmentId);
+    showToast('この変更を却下して再計算しました');
+  };
+
+  const handleRestoreMultiWeaponAdjustment = (adjustmentId: string) => {
+    restoreMultiWeaponAdjustment(adjustmentId);
+    showToast('変更を元に戻して再計算しました');
+  };
+
+  const handleResetRejectedAdjustments = () => {
+    resetRejectedMultiWeaponAdjustments();
+    showToast('却下した変更をすべて元に戻しました');
   };
 
   const handleExportMultiWeaponToFreeGears = (mode: 'replace' | 'append') => {
@@ -524,6 +580,8 @@ export default function App() {
             customSlotSubOptimization={customSlotSubOptimization}
             subOptimizationSnapshot={subOptimizationSnapshot}
             multiWeaponEntries={state.multiWeaponEntries}
+            multiWeaponComparison={multiWeaponComparison}
+            multiWeaponPlanVariant={multiWeaponPlanVariant}
             multiWeaponResult={multiWeaponResult}
             savedCustomBuildsCount={savedCustomBuildsCount}
             freeGears={state.freeGears}
@@ -553,6 +611,7 @@ export default function App() {
             onClearCustomSlot={clearCustomSlot}
             onApplyOptimizedCustomSlotSubs={handleApplyOptimizedSubs}
             onRevertOptimizedCustomSlotSubs={handleRevertOptimizedSubs}
+            onSelectMultiWeaponPlanVariant={setMultiWeaponPlanVariant}
             onOpenMultiWeaponPresetPicker={() => setPresetPickerTarget('multi_weapon')}
             onOpenMultiWeaponSavedImportPicker={() => setSavedImportModalOpen(true)}
             onRemoveMultiWeapon={(id) => {
@@ -596,10 +655,16 @@ export default function App() {
           ) : state.buildMode === 'multi_weapon' ? (
             <MultiWeaponBlueprintView
               entries={state.multiWeaponEntries}
-              result={multiWeaponResult}
-              missingSummary={multiWeaponMissingSummary}
+              comparison={multiWeaponComparison}
+              planVariant={multiWeaponPlanVariant}
               inventory={state.inventory}
+              highPriorityGearIds={highPriorityGesotownGearIds}
+              missingSummary={multiWeaponMissingSummary}
               freeGearsCount={state.freeGears.length}
+              onSelectPlanVariant={setMultiWeaponPlanVariant}
+              onRejectAdjustment={handleRejectMultiWeaponAdjustment}
+              onRestoreAdjustment={handleRestoreMultiWeaponAdjustment}
+              onResetRejectedAdjustments={handleResetRejectedAdjustments}
               onOpenInventory={() => setInventoryModalOpen(true)}
               onGoToBuildTab={() => switchTab('build')}
               onExportToFreeGears={handleExportMultiWeaponToFreeGears}

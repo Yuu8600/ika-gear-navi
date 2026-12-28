@@ -65,6 +65,7 @@ export {
   createMultiWeaponEntryFromPreset,
   createMultiWeaponEntryFromSavedBuild,
   detectNearMissOverlaps,
+  evaluateMultiWeaponPlanComparison,
   getMissingMultiWeaponSummary,
   isMultiWeaponEntriesComplete,
   isMultiWeaponEntryComplete,
@@ -73,6 +74,7 @@ export {
   multiWeaponToFreeGearItems,
   multiWeaponToPhysicalPlans,
   optimizeMultiWeaponBuild,
+  rankPhysicalGearsForCrafting,
 } from './multiWeaponOptimizer';
 export { presetToWeaponTarget, validateOptimizeInput } from './validation';
 
@@ -86,6 +88,7 @@ export type {
   CompleteCustomSlotSubEntry,
   CompleteFreeGearItem,
   CompleteMultiWeaponEntry,
+  CraftingRoadmapStep,
   CustomGearSlotPlan,
   CustomSlotBuildEvaluation,
   CustomSlotBuildTarget,
@@ -100,10 +103,14 @@ export type {
   FreeGearsEvaluation,
   FreeGearsMissingSummary,
   MainCostMode,
+  MultiWeaponAdjustment,
+  MultiWeaponAdjustmentLevel,
   MultiWeaponEntry,
   MultiWeaponMissingEntry,
   MultiWeaponMissingSummary,
   MultiWeaponOptimizationResult,
+  MultiWeaponPlanComparison,
+  MultiWeaponPlanVariant,
   NearMissOverlapHint,
   OptimizationResult,
   OptimizeInput,

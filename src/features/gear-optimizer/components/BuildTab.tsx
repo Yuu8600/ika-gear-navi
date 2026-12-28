@@ -13,6 +13,8 @@ import type {
   GearSlot,
   MultiWeaponEntry,
   MultiWeaponOptimizationResult,
+  MultiWeaponPlanComparison,
+  MultiWeaponPlanVariant,
   NormalAbilityId,
   SavedBuildEntry,
 } from '../../../types/gear';
@@ -28,6 +30,8 @@ interface BuildTabProps {
   customSlotSubOptimization: CustomSlotSubOptimizationResult | null;
   subOptimizationSnapshot: CustomSlotSubOptimizationSnapshot | null;
   multiWeaponEntries: readonly MultiWeaponEntry[];
+  multiWeaponComparison: MultiWeaponPlanComparison | null;
+  multiWeaponPlanVariant: MultiWeaponPlanVariant;
   multiWeaponResult: MultiWeaponOptimizationResult | null;
   savedCustomBuildsCount: number;
   freeGears: readonly FreeGearItem[];
@@ -63,6 +67,7 @@ interface BuildTabProps {
   onApplyOptimizedCustomSlotSubs: () => void;
   onRevertOptimizedCustomSlotSubs: () => void;
   // 複数ブキ兼用（multi_weapon）モード用
+  onSelectMultiWeaponPlanVariant: (variant: MultiWeaponPlanVariant) => void;
   onOpenMultiWeaponPresetPicker: () => void;
   onOpenMultiWeaponSavedImportPicker: () => void;
   onRemoveMultiWeapon: (id: string) => void;
@@ -111,6 +116,8 @@ export function BuildTab({
   customSlotSubOptimization,
   subOptimizationSnapshot,
   multiWeaponEntries,
+  multiWeaponComparison,
+  multiWeaponPlanVariant,
   multiWeaponResult,
   savedCustomBuildsCount,
   freeGears,
@@ -140,6 +147,7 @@ export function BuildTab({
   onClearCustomSlot,
   onApplyOptimizedCustomSlotSubs,
   onRevertOptimizedCustomSlotSubs,
+  onSelectMultiWeaponPlanVariant,
   onOpenMultiWeaponPresetPicker,
   onOpenMultiWeaponSavedImportPicker,
   onRemoveMultiWeapon,
@@ -186,26 +194,6 @@ export function BuildTab({
           <button
             type="button"
             role="tab"
-            aria-selected={buildMode === 'custom_slot'}
-            onClick={() => onChangeBuildMode('custom_slot')}
-            className={`min-h-[48px] rounded-lg px-1 py-1.5 text-[11px] font-extrabold leading-snug whitespace-nowrap transition active:scale-[0.98] ${
-              buildMode === 'custom_slot'
-                ? 'bg-cyan-600 text-white shadow-xs'
-                : 'text-slate-700 hover:bg-white/70'
-            }`}
-          >
-            1ブキ構成
-            <span
-              className={`mt-0.5 block text-[9px] font-medium ${
-                buildMode === 'custom_slot' ? 'text-cyan-100' : 'text-slate-500'
-              }`}
-            >
-              頭・服・足
-            </span>
-          </button>
-          <button
-            type="button"
-            role="tab"
             aria-selected={buildMode === 'multi_weapon'}
             onClick={() => onChangeBuildMode('multi_weapon')}
             className={`min-h-[48px] rounded-lg px-1 py-1.5 text-[11px] font-extrabold leading-snug whitespace-nowrap transition active:scale-[0.98] ${
@@ -221,6 +209,26 @@ export function BuildTab({
               }`}
             >
               2〜4ブキ節約
+            </span>
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={buildMode === 'custom_slot'}
+            onClick={() => onChangeBuildMode('custom_slot')}
+            className={`min-h-[48px] rounded-lg px-1 py-1.5 text-[11px] font-extrabold leading-snug whitespace-nowrap transition active:scale-[0.98] ${
+              buildMode === 'custom_slot'
+                ? 'bg-cyan-600 text-white shadow-xs'
+                : 'text-slate-700 hover:bg-white/70'
+            }`}
+          >
+            1ブキ構成
+            <span
+              className={`mt-0.5 block text-[9px] font-medium ${
+                buildMode === 'custom_slot' ? 'text-cyan-100' : 'text-slate-500'
+              }`}
+            >
+              頭・服・足
             </span>
           </button>
           <button
@@ -371,8 +379,11 @@ export function BuildTab({
       ) : buildMode === 'multi_weapon' ? (
         <MultiWeaponBuildSection
           entries={multiWeaponEntries}
+          comparison={multiWeaponComparison}
+          planVariant={multiWeaponPlanVariant}
           result={multiWeaponResult}
           savedCustomBuildsCount={savedCustomBuildsCount}
+          onSelectPlanVariant={onSelectMultiWeaponPlanVariant}
           onOpenPresetPicker={onOpenMultiWeaponPresetPicker}
           onOpenSavedImportPicker={onOpenMultiWeaponSavedImportPicker}
           onRemoveWeapon={onRemoveMultiWeapon}

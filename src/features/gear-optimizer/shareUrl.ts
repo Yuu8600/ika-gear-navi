@@ -5,10 +5,12 @@ import type {
   CompleteCustomSlotBuildTarget,
   CompleteFreeGearItem,
   CompleteMultiWeaponEntry,
+  CraftingRoadmapStep,
   CustomSlotBuildEvaluation,
   FreeGearsEvaluation,
   GearSlot,
   MultiWeaponOptimizationResult,
+  MultiWeaponPlanVariant,
   NormalAbilityId,
 } from '../../types/gear';
 import { getFreeGearDisplayName, MAX_FREE_GEARS } from './freeGearCost';
@@ -693,9 +695,32 @@ export function buildMultiWeaponShareUrl(
 export function buildMultiWeaponShareText(
   result: MultiWeaponOptimizationResult,
   shareUrl: string,
+  options?: {
+    planVariant?: MultiWeaponPlanVariant;
+    roadmap?: readonly CraftingRoadmapStep[];
+  },
 ): string {
   const weaponNames = result.weapons.map((w) => w.label).join(' / ');
-  const gearLines = result.physicalGears.map((gear) => {
+  const planLabel =
+    options?.planVariant === 'strict'
+      ? '理想そのまま（妥協ゼロ）'
+      : '使い回し優先（おすすめ）';
+
+  const gearById = new Map(result.physicalGears.map((g) => [g.id, g]));
+  const orderedGears =
+    options?.roadmap && options.roadmap.length === result.physicalGears.length
+      ? options.roadmap
+          .map((step) => ({ step, gear: gearById.get(step.gearId) }))
+          .filter(
+            (x): x is { step: CraftingRoadmapStep; gear: (typeof result.physicalGears)[number] } =>
+              x.gear !== undefined,
+          )
+      : result.physicalGears.map((gear, idx) => ({
+          step: { stepNumber: idx + 1 } as CraftingRoadmapStep,
+          gear,
+        }));
+
+  const gearLines = orderedGears.map(({ step, gear }) => {
     const mainShort = ABILITY_MAP[gear.main].shortNameJa;
     const subsText = gear.subs
       .map((s) => ABILITY_MAP[s].shortNameJa)
@@ -703,14 +728,23 @@ export function buildMultiWeaponShareText(
     const roleTag = gear.isShared
       ? `${gear.usedByWeaponIds.length}ブキ兼用`
       : '専用';
-    return `・[${SLOT_LABELS[gear.slot]} / ${roleTag}] ${mainShort} | サブ: ${subsText}（${gear.usedByWeaponLabels.join('・')} / ${gear.totalChunkCost}個）`;
+    return `・STEP ${step.stepNumber} [${SLOT_LABELS[gear.slot]} / ${roleTag}] ${mainShort} | サブ: ${subsText}（${gear.usedByWeaponLabels.join('・')} / ${gear.totalChunkCost}個）`;
   });
 
+  const adjustmentLines =
+    result.appliedAdjustments.length > 0
+      ? [
+          '自動調整:',
+          ...result.appliedAdjustments.map((adj) => `  - ${adj.summaryText}`),
+        ]
+      : [];
+
   return [
-    '【イカギア最安ナビ】複数ブキ兼用ギア設計図',
+    `【イカギア最安ナビ】複数ブキ兼用ギア設計図（${planLabel}）`,
     `対象ブキ: ${weaponNames}`,
     `作るギア数: ${result.totalPhysicalGearCount}個（個別${result.individualGearCount}個から-${result.savedGearCount}個削減）`,
     `必要かけら合計: ${result.totalChunksNeededSum}個（個別作成より-${result.savedChunksVsRaw}個節約）`,
+    ...adjustmentLines,
     ...gearLines,
     shareUrl,
   ].join('\n');
