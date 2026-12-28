@@ -15,7 +15,7 @@ import type {
   SavedCustomSlotBuild,
   SharedPhysicalGearPlan,
 } from '../../types/gear';
-import { evaluateBrandsForAbilities } from './brand';
+import { evaluateBrandsForAbilities, getBestBrandScoreByIndices } from './brand';
 import {
   calculateShortage,
   createEmptyChunkMap,
@@ -34,8 +34,8 @@ import { cloneCustomSlotBuild } from './savedBuilds';
 export const MIN_MULTI_WEAPONS = 2;
 export const MAX_MULTI_WEAPONS = 4;
 
-const MAX_SEARCH_NODES = 4000;
-const MAX_NODES_PER_COMBO = 120;
+const MAX_SEARCH_NODES = 1500;
+const MAX_NODES_PER_COMBO = 60;
 const MAX_TRIPLES_PER_BLOCK = 16;
 const MAX_NEAR_MISS_HINTS = 5;
 const SLOTS: readonly GearSlot[] = ['head', 'clothing', 'shoes'];
@@ -339,7 +339,11 @@ function evaluateCandidateGears(
     for (const [id, cost] of Object.entries(breakdown) as [NormalAbilityId, number][]) {
       totalChunksNeeded[id] += cost;
     }
-    const { bestBrandScore } = evaluateBrandsForAbilities(g.subs);
+    const bestBrandScore = getBestBrandScoreByIndices(
+      NORMAL_INDEX_MAP.get(g.subs[0])!,
+      NORMAL_INDEX_MAP.get(g.subs[1])!,
+      NORMAL_INDEX_MAP.get(g.subs[2])!,
+    );
     brandScoreSum += bestBrandScore;
   }
 
