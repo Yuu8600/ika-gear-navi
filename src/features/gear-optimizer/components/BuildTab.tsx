@@ -29,7 +29,6 @@ interface BuildTabProps {
   savedBuildsCount: number;
   activeSavedBuild: SavedBuildEntry | null;
   isActiveSavedBuildDirty: boolean;
-  savedBuildFeedback: string | null;
   showIntroGuide: boolean;
   isCustomized: boolean;
   onChangeBuildMode: (mode: BuildMode) => void;
@@ -86,7 +85,6 @@ export function BuildTab({
   savedBuildsCount,
   activeSavedBuild,
   isActiveSavedBuildDirty,
-  savedBuildFeedback,
   showIntroGuide,
   isCustomized,
   onChangeBuildMode,
@@ -132,13 +130,13 @@ export function BuildTab({
         />
       ) : null}
 
-      {/* モード切替セグメントスイッチ（2本柱） */}
+      {/* 上部コントロールパネル：モード切替 ＋ マイ構成バー ＋ 編集中ストリップを統合 */}
       <section
-        aria-label="作成モード切替"
-        className="rounded-2xl border border-slate-200 bg-white p-1.5 shadow-xs"
+        aria-label="作成モード・マイ構成パネル"
+        className="rounded-2xl border border-slate-200 bg-white p-2.5 shadow-xs"
       >
         <div
-          className="grid grid-cols-2 gap-1.5"
+          className="grid grid-cols-2 gap-1.5 rounded-xl bg-slate-100/80 p-1"
           role="tablist"
           aria-label="作成モード"
         >
@@ -147,10 +145,10 @@ export function BuildTab({
             role="tab"
             aria-selected={buildMode === 'custom_slot'}
             onClick={() => onChangeBuildMode('custom_slot')}
-            className={`min-h-[48px] rounded-xl px-2 py-2 text-xs font-extrabold leading-snug transition ${
+            className={`min-h-[48px] rounded-lg px-2 py-1.5 text-xs font-extrabold leading-snug transition active:scale-[0.98] ${
               buildMode === 'custom_slot'
                 ? 'bg-cyan-600 text-white shadow-xs'
-                : 'bg-slate-50 text-slate-700 hover:bg-slate-100'
+                : 'text-slate-700 hover:bg-white/70'
             }`}
           >
             ブキ構成をつくる
@@ -167,10 +165,10 @@ export function BuildTab({
             role="tab"
             aria-selected={buildMode === 'free_gears'}
             onClick={() => onChangeBuildMode('free_gears')}
-            className={`min-h-[48px] rounded-xl px-2 py-2 text-xs font-extrabold leading-snug transition ${
+            className={`min-h-[48px] rounded-lg px-2 py-1.5 text-xs font-extrabold leading-snug transition active:scale-[0.98] ${
               buildMode === 'free_gears'
                 ? 'bg-cyan-600 text-white shadow-xs'
-                : 'bg-slate-50 text-slate-700 hover:bg-slate-100'
+                : 'text-slate-700 hover:bg-white/70'
             }`}
           >
             ギアを自由につくる
@@ -183,18 +181,16 @@ export function BuildTab({
             </span>
           </button>
         </div>
-      </section>
 
-      {/* マイ構成バー ＆ 編集中ストリップ */}
-      <section
-        aria-label="マイ構成操作バー"
-        className="rounded-2xl border border-slate-200 bg-white p-2.5 shadow-xs"
-      >
-        <div className="grid grid-cols-2 gap-2">
+        {/* マイ構成ツールバー */}
+        <div
+          aria-label="マイ構成操作バー"
+          className="mt-2.5 grid grid-cols-2 gap-2 border-t border-slate-100 pt-2.5"
+        >
           <button
             type="button"
             onClick={onOpenSavedBuilds}
-            className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-2.5 text-xs font-extrabold text-slate-800 transition hover:border-cyan-400 hover:bg-cyan-50"
+            className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-2.5 text-xs font-extrabold text-slate-800 transition hover:border-cyan-400 hover:bg-cyan-50 active:scale-[0.98]"
           >
             <BookmarkIcon className="h-4 w-4 shrink-0 text-cyan-600" />
             <span>マイ構成（{savedBuildsCount}件）</span>
@@ -203,9 +199,9 @@ export function BuildTab({
             type="button"
             disabled={buildMode === 'free_gears' && freeGears.length === 0}
             onClick={onOpenSaveBuild}
-            className={`inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border px-2.5 text-xs font-extrabold transition ${
+            className={`inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border px-2.5 text-xs font-extrabold transition active:scale-[0.98] ${
               buildMode === 'free_gears' && freeGears.length === 0
-                ? 'cursor-not-allowed border-slate-200 bg-slate-100 text-slate-400'
+                ? 'cursor-not-allowed border-slate-200 bg-slate-100 text-slate-400 active:scale-100'
                 : 'border-cyan-300 bg-cyan-50 text-cyan-800 hover:bg-cyan-100'
             }`}
           >
@@ -215,9 +211,9 @@ export function BuildTab({
 
         {/* 編集中ストリップ（保存済み構成を開いているときのみ） */}
         {activeSavedBuild ? (
-          <div className="mt-2.5 rounded-xl border border-cyan-200 bg-cyan-50/50 p-2.5">
-            <div className="flex items-center justify-between gap-2">
-              <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+          <div className="mt-2.5 rounded-xl border border-cyan-200/80 bg-cyan-50/60 p-2">
+            <div className="flex items-center justify-between gap-1.5">
+              <div className="flex min-w-0 flex-wrap items-center gap-1.5 pl-1">
                 <span className="truncate text-xs font-extrabold text-slate-900">
                   編集中：{activeSavedBuild.name}
                 </span>
@@ -236,12 +232,12 @@ export function BuildTab({
                 type="button"
                 onClick={onDetachActiveSavedBuild}
                 aria-label="編集中の紐付けを解除"
-                className="inline-flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-lg text-slate-500 hover:bg-white hover:text-slate-800"
+                className="inline-flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-lg text-slate-500 transition hover:bg-white hover:text-slate-800 active:scale-[0.96]"
               >
                 <CloseIcon className="h-4 w-4" />
               </button>
             </div>
-            <div className="mt-2 grid grid-cols-2 gap-1.5">
+            <div className="mt-1.5 grid grid-cols-2 gap-1.5">
               <button
                 type="button"
                 disabled={
@@ -249,11 +245,11 @@ export function BuildTab({
                   (buildMode === 'free_gears' && freeGears.length === 0)
                 }
                 onClick={onOverwriteSavedBuild}
-                className={`inline-flex min-h-[44px] items-center justify-center rounded-xl px-2 text-xs font-extrabold transition ${
+                className={`inline-flex min-h-[44px] items-center justify-center rounded-xl px-2 text-xs font-extrabold transition active:scale-[0.98] ${
                   isActiveSavedBuildDirty &&
                   !(buildMode === 'free_gears' && freeGears.length === 0)
                     ? 'bg-cyan-600 text-white shadow-xs hover:bg-cyan-700'
-                    : 'cursor-not-allowed border border-slate-200 bg-white text-slate-400'
+                    : 'cursor-not-allowed border border-slate-200 bg-white text-slate-400 active:scale-100'
                 }`}
               >
                 {isActiveSavedBuildDirty ? '上書き保存' : '保存済み'}
@@ -262,9 +258,9 @@ export function BuildTab({
                 type="button"
                 disabled={buildMode === 'free_gears' && freeGears.length === 0}
                 onClick={onOpenSaveBuildAsAlias}
-                className={`inline-flex min-h-[44px] items-center justify-center rounded-xl border px-2 text-xs font-bold transition ${
+                className={`inline-flex min-h-[44px] items-center justify-center rounded-xl border px-2 text-xs font-bold transition active:scale-[0.98] ${
                   buildMode === 'free_gears' && freeGears.length === 0
-                    ? 'cursor-not-allowed border-slate-200 bg-slate-100 text-slate-400'
+                    ? 'cursor-not-allowed border-slate-200 bg-slate-100 text-slate-400 active:scale-100'
                     : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-50'
                 }`}
               >
@@ -272,15 +268,6 @@ export function BuildTab({
               </button>
             </div>
           </div>
-        ) : null}
-
-        {savedBuildFeedback ? (
-          <p
-            role="status"
-            className="mt-2 rounded-lg bg-emerald-50 px-2.5 py-1.5 text-center text-xs font-bold text-emerald-800 ring-1 ring-emerald-200"
-          >
-            {savedBuildFeedback}
-          </p>
         ) : null}
       </section>
 

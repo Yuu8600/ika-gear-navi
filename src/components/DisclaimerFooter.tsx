@@ -8,10 +8,13 @@ export function DisclaimerFooter() {
   return (
     <footer className="mt-8 border-t border-slate-200 pt-5 text-xs leading-relaxed text-slate-500">
       <p>
-        本サイト「イカギア最安ナビ」は、個人によって制作・運営されている非公式ファンツールであり、任天堂株式会社とは一切関係ありません。
+        ※ 本サイトはスプラトゥーン3の非公式ファンツールです（任天堂株式会社とは一切関係ありません）
       </p>
       <p className="mt-1">
-        画面内の図解・オリジナルSVGアイコン・解説テキストおよびプログラムはすべて独自制作です。ゲーム内の公式画像・音声・アセット等は一切使用していません。
+        ※ 構成・マイ構成・手持ちかけらは端末のブラウザ内に自動保存されます（ログイン不要）
+      </p>
+      <p className="mt-1 text-[11px] text-slate-400">
+        図解・オリジナルSVGアイコン・プログラムはすべて独自制作です（公式画像・音声等は不使用）。
       </p>
 
       <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
@@ -61,7 +64,7 @@ export function DisclaimerFooter() {
           <section>
             <h3 className="font-bold text-slate-900">3. プライバシー・データの保存先</h3>
             <p className="mt-1">
-              アカウント登録や外部サーバーへのユーザーデータ送信は一切行いません。目標のギア構成・手持ちかけら数・作成済みチェックはすべてお使いのブラウザ内（LocalStorage）のみに保存されます。また、共有URLにも手持ちかけらや作成済みチェックは含まれません。
+              アカウント登録や外部サーバーへのユーザーデータ送信は一切行いません。目標のギア構成・マイ構成（保存リスト）・手持ちかけら数・作成済みチェックはすべてお使いのブラウザ内（LocalStorage）のみに保存されます。また、共有URLにも手持ちかけらや作成済みチェックは含まれません。
             </p>
           </section>
 

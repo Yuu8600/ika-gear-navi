@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   BlueprintIcon,
   BookmarkIcon,
@@ -10,6 +10,7 @@ import {
   ModalSheet,
   saveIntroDismissed,
   StoreIcon,
+  ToastBanner,
   WrenchIcon,
 } from './components';
 import { BuildTab } from './features/gear-optimizer/components/BuildTab';
@@ -137,15 +138,30 @@ export default function App() {
     initialName: string;
     isSharedPreview: boolean;
   } | null>(null);
-  const [savedBuildFeedback, setSavedBuildFeedback] = useState<string | null>(null);
+  const [toastMessage, setToastMessage] = useState<string | null>(null);
+
+  const showToast = useCallback((message: string) => {
+    setToastMessage(message);
+  }, []);
 
   useEffect(() => {
-    if (!savedBuildFeedback) return;
+    if (!toastMessage) return;
     const timer = window.setTimeout(() => {
-      setSavedBuildFeedback(null);
-    }, 3500);
+      setToastMessage(null);
+    }, 2800);
     return () => window.clearTimeout(timer);
-  }, [savedBuildFeedback]);
+  }, [toastMessage]);
+
+  const switchTab = useCallback((nextTab: ActiveTab) => {
+    setActiveTab(nextTab);
+    if (typeof window !== 'undefined' && typeof window.scrollTo === 'function') {
+      try {
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      } catch {
+        // 一部環境でオプション形式非対応の場合は無視
+      }
+    }
+  }, []);
 
   // ユーザーが初期ブキ構成から編集済みか判定（体験デモの誤消去防止用）
   const isCustomized = useMemo(() => {
@@ -192,7 +208,7 @@ export default function App() {
   const handleRunDemo = () => {
     loadCustomSlotDemoSample();
     setHelpModalOpen(false);
-    setActiveTab('blueprint');
+    switchTab('blueprint');
   };
 
   const customSavedByOwnedTotal = customSlotEvaluation
@@ -212,14 +228,14 @@ export default function App() {
 
   const handleGoToBuildSlot = (slot: GearSlot) => {
     setSelectedCustomSlot(slot);
-    setActiveTab('build');
+    switchTab('build');
   };
 
   const handleGoToFreeGear = (id: string | null) => {
     if (id !== null) {
       setSelectedFreeGearId(id);
     }
-    setActiveTab('build');
+    switchTab('build');
   };
 
   const openSaveCurrentModal = () => {
@@ -250,9 +266,9 @@ export default function App() {
   const handleOverwriteSavedBuild = () => {
     const res = overwriteActiveSavedBuild();
     if (res.ok && res.entry) {
-      setSavedBuildFeedback(`「${res.entry.name}」を上書き保存しました`);
+      showToast(`「${res.entry.name}」を上書き保存しました`);
     } else if (res.error) {
-      setSavedBuildFeedback(res.error);
+      showToast(res.error);
     }
   };
 
@@ -262,7 +278,53 @@ export default function App() {
     if (loaded.mode === 'free_gears') {
       setSelectedFreeGearId(loaded.freeGears[0]?.id ?? null);
     }
-    setSavedBuildFeedback(`「${loaded.name}」を読み込みました`);
+    showToast(`「${loaded.name}」を読み込みました`);
+  };
+
+  const handleRenameSavedBuild = (id: string, nextName: string) => {
+    const res = renameSavedBuild(id, nextName);
+    if (res.ok && res.entry) {
+      showToast(`名前を「${res.entry.name}」に変更しました`);
+    }
+    return res;
+  };
+
+  const handleDuplicateSavedBuild = (id: string) => {
+    const res = duplicateSavedBuild(id);
+    if (res.ok && res.entry) {
+      showToast(`「${res.entry.name}」を作成しました`);
+    }
+    return res;
+  };
+
+  const handleDeleteSavedBuild = (id: string) => {
+    const res = deleteSavedBuild(id);
+    if (res.ok) {
+      showToast('マイ構成を削除しました');
+    }
+    return res;
+  };
+
+  const handleApplyOptimizedSubs = () => {
+    const opt = customSlotSubOptimization;
+    if (!opt || !opt.canOptimize) return;
+    applyOptimizedCustomSlotSubs();
+    showToast(
+      opt.savedChunks > 0
+        ? `サブを最安配置に並び替えました（-${opt.savedChunks}個）`
+        : `不足が最小になる配置に並び替えました（不足 -${opt.savedShortage}個）`,
+    );
+  };
+
+  const handleRevertOptimizedSubs = () => {
+    if (!subOptimizationSnapshot) return;
+    revertOptimizedCustomSlotSubs();
+    showToast('並び替え前の配置に戻しました');
+  };
+
+  const handleApplyVer12Inventory = () => {
+    applyVer12Inventory();
+    showToast('Ver.12配布かけら（各100個）を反映しました');
   };
 
   const firstMissingFreeGear = freeGearsMissingSummary.missingItems[0] ?? null;
@@ -333,10 +395,16 @@ export default function App() {
         </div>
       </header>
 
+      {/* 共通軽量トースト通知 */}
+      <ToastBanner
+        message={toastMessage}
+        onDismiss={() => setToastMessage(null)}
+      />
+
       {/* メインコンテンツ */}
       <main
         className={`mx-auto max-w-lg px-3 pt-[72px] ${
-          activeTab === 'build' ? 'pb-44' : 'pb-24'
+          activeTab === 'build' ? 'pb-48' : 'pb-28'
         }`}
       >
         {/* 共有URLプレビューバナー */}
@@ -384,16 +452,6 @@ export default function App() {
           </section>
         ) : null}
 
-        {/* タブ2・3表示時のマイ構成フィードバック通知 */}
-        {savedBuildFeedback && activeTab !== 'build' ? (
-          <p
-            role="status"
-            className="mb-4 rounded-xl bg-emerald-50 px-3 py-2 text-center text-xs font-bold text-emerald-800 ring-1 ring-emerald-200"
-          >
-            {savedBuildFeedback}
-          </p>
-        ) : null}
-
         {/* 破損／旧形式 共有URLフォールバック通知 */}
         {sharedUrlNotice ? (
           <section
@@ -423,7 +481,6 @@ export default function App() {
             savedBuildsCount={savedBuilds.length}
             activeSavedBuild={activeSavedBuild}
             isActiveSavedBuildDirty={isActiveSavedBuildDirty}
-            savedBuildFeedback={savedBuildFeedback}
             showIntroGuide={!introDismissed}
             isCustomized={isCustomized}
             onChangeBuildMode={setBuildMode}
@@ -444,8 +501,8 @@ export default function App() {
             onSetCustomSlotSub={setCustomSlotSub}
             onToggleCustomSlotSubOwned={toggleCustomSlotSubOwned}
             onClearCustomSlot={clearCustomSlot}
-            onApplyOptimizedCustomSlotSubs={applyOptimizedCustomSlotSubs}
-            onRevertOptimizedCustomSlotSubs={revertOptimizedCustomSlotSubs}
+            onApplyOptimizedCustomSlotSubs={handleApplyOptimizedSubs}
+            onRevertOptimizedCustomSlotSubs={handleRevertOptimizedSubs}
             onAddFreeGear={addFreeGear}
             onDuplicateFreeGear={duplicateFreeGear}
             onRemoveFreeGear={removeFreeGear}
@@ -471,6 +528,7 @@ export default function App() {
               onOpenInventory={() => setInventoryModalOpen(true)}
               onGoToFreeGear={handleGoToFreeGear}
               onOpenSaveBuild={openSaveCurrentModal}
+              onNotify={showToast}
             />
           ) : (
             <CustomSlotBlueprintView
@@ -481,6 +539,7 @@ export default function App() {
               onOpenInventory={() => setInventoryModalOpen(true)}
               onGoToBuildSlot={handleGoToBuildSlot}
               onOpenSaveBuild={openSaveCurrentModal}
+              onNotify={showToast}
             />
           )
         ) : null}
@@ -509,7 +568,7 @@ export default function App() {
               } else if (customSlotMissingSummary.missingSlots.length > 0) {
                 setSelectedCustomSlot(customSlotMissingSummary.missingSlots[0]);
               }
-              setActiveTab('build');
+              switchTab('build');
             }}
           />
         ) : null}
@@ -559,8 +618,8 @@ export default function App() {
                   </div>
                   <button
                     type="button"
-                    onClick={() => setActiveTab('blueprint')}
-                    className="inline-flex min-h-[44px] shrink-0 items-center justify-center rounded-xl bg-cyan-600 px-3.5 text-xs font-extrabold text-white shadow-xs transition hover:bg-cyan-700"
+                    onClick={() => switchTab('blueprint')}
+                    className="inline-flex min-h-[44px] shrink-0 items-center justify-center rounded-xl bg-cyan-600 px-3.5 text-xs font-extrabold text-white shadow-xs transition hover:bg-cyan-700 active:scale-[0.98]"
                   >
                     ② 設計図を見る →
                   </button>
@@ -617,8 +676,8 @@ export default function App() {
                 </div>
                 <button
                   type="button"
-                  onClick={() => setActiveTab('blueprint')}
-                  className="inline-flex min-h-[44px] shrink-0 items-center justify-center rounded-xl bg-cyan-600 px-3.5 text-xs font-extrabold text-white shadow-xs transition hover:bg-cyan-700"
+                  onClick={() => switchTab('blueprint')}
+                  className="inline-flex min-h-[44px] shrink-0 items-center justify-center rounded-xl bg-cyan-600 px-3.5 text-xs font-extrabold text-white shadow-xs transition hover:bg-cyan-700 active:scale-[0.98]"
                 >
                   ② 設計図を見る →
                 </button>
@@ -671,7 +730,7 @@ export default function App() {
         <div className="mx-auto grid h-[60px] max-w-lg grid-cols-3">
           <button
             type="button"
-            onClick={() => setActiveTab('build')}
+            onClick={() => switchTab('build')}
             aria-current={activeTab === 'build' ? 'page' : undefined}
             className={`flex min-h-[44px] flex-col items-center justify-center gap-0.5 text-[11px] font-bold whitespace-nowrap transition ${
               activeTab === 'build'
@@ -685,7 +744,7 @@ export default function App() {
 
           <button
             type="button"
-            onClick={() => setActiveTab('blueprint')}
+            onClick={() => switchTab('blueprint')}
             aria-current={activeTab === 'blueprint' ? 'page' : undefined}
             className={`relative flex min-h-[44px] flex-col items-center justify-center gap-0.5 text-[11px] font-bold whitespace-nowrap transition ${
               activeTab === 'blueprint'
@@ -704,7 +763,7 @@ export default function App() {
 
           <button
             type="button"
-            onClick={() => setActiveTab('gesotown')}
+            onClick={() => switchTab('gesotown')}
             aria-current={activeTab === 'gesotown' ? 'page' : undefined}
             className={`relative flex min-h-[44px] flex-col items-center justify-center gap-0.5 text-[11px] font-bold whitespace-nowrap transition ${
               activeTab === 'gesotown'
@@ -746,7 +805,7 @@ export default function App() {
         open={inventoryModalOpen}
         inventory={state.inventory}
         ver12PresetApplied={state.ver12PresetApplied}
-        onApplyVer12={applyVer12Inventory}
+        onApplyVer12={handleApplyVer12Inventory}
         onReset={resetInventory}
         onChangeCount={setInventoryCount}
         onClose={() => setInventoryModalOpen(false)}
@@ -772,11 +831,16 @@ export default function App() {
         customSlotBuild={state.customSlotBuild}
         freeGears={state.freeGears}
         onSave={(name) => {
-          const res = saveModalState?.isSharedPreview
+          const isShared = saveModalState?.isSharedPreview ?? false;
+          const res = isShared
             ? saveSharedPreviewAsNew(name)
             : saveCurrentBuildAsNew(name);
           if (res.ok && res.entry) {
-            setSavedBuildFeedback(`「${res.entry.name}」を保存しました`);
+            showToast(
+              isShared
+                ? `共有プラン「${res.entry.name}」をマイ構成に保存しました`
+                : `「${res.entry.name}」を保存しました`,
+            );
           }
           return res;
         }}
@@ -790,9 +854,9 @@ export default function App() {
         activeSavedIdByMode={activeSavedIdByMode}
         dirtySavedBuildByMode={dirtySavedBuildByMode}
         onLoadBuild={handleLoadSavedBuild}
-        onRenameBuild={renameSavedBuild}
-        onDuplicateBuild={duplicateSavedBuild}
-        onDeleteBuild={deleteSavedBuild}
+        onRenameBuild={handleRenameSavedBuild}
+        onDuplicateBuild={handleDuplicateSavedBuild}
+        onDeleteBuild={handleDeleteSavedBuild}
         onClose={() => setSavedBuildsModalOpen(false)}
       />
     </div>

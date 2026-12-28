@@ -105,7 +105,7 @@ export function CustomSlotBuildSection({
           <button
             type="button"
             onClick={onOpenPresetPicker}
-            className="inline-flex min-h-[44px] shrink-0 items-center gap-1 rounded-xl border border-cyan-300 bg-cyan-50 px-3 text-xs font-bold text-cyan-800 hover:bg-cyan-100"
+            className="inline-flex min-h-[44px] shrink-0 items-center gap-1 rounded-xl border border-cyan-300 bg-cyan-50 px-3 text-xs font-bold text-cyan-800 transition hover:bg-cyan-100 active:scale-[0.98]"
           >
             <SwapIcon className="h-3.5 w-3.5" />
             <span>プリセット読込</span>
@@ -204,10 +204,10 @@ export function CustomSlotBuildSection({
             type="button"
             disabled={!isNormalMain}
             onClick={handleApply13}
-            className={`inline-flex min-h-[44px] items-center justify-center rounded-xl border px-2 text-xs font-bold transition ${
+            className={`inline-flex min-h-[44px] items-center justify-center rounded-xl border px-2 text-xs font-bold transition active:scale-[0.98] ${
               isNormalMain
                 ? 'border-cyan-300 bg-cyan-50/70 text-cyan-800 hover:bg-cyan-100'
-                : 'cursor-not-allowed border-slate-200 bg-slate-100 text-slate-400'
+                : 'cursor-not-allowed border-slate-200 bg-slate-100 text-slate-400 active:scale-100'
             }`}
           >
             メインと同じ1.3にする
@@ -215,7 +215,7 @@ export function CustomSlotBuildSection({
           <button
             type="button"
             onClick={handleClearCurrentSlot}
-            className="inline-flex min-h-[44px] items-center justify-center rounded-xl border border-rose-200 bg-rose-50/70 px-2 text-xs font-bold text-rose-700 transition hover:bg-rose-100"
+            className="inline-flex min-h-[44px] items-center justify-center rounded-xl border border-rose-200 bg-rose-50/70 px-2 text-xs font-bold text-rose-700 transition hover:bg-rose-100 active:scale-[0.98]"
           >
             この部位をクリア
           </button>
@@ -396,7 +396,7 @@ export function CustomSlotBuildSection({
                 <button
                   type="button"
                   onClick={onRevertOptimizedSubs}
-                  className="inline-flex min-h-[44px] shrink-0 items-center justify-center rounded-xl border border-slate-300 bg-white px-3.5 text-xs font-extrabold text-slate-800 shadow-xs transition hover:bg-slate-50"
+                  className="inline-flex min-h-[44px] shrink-0 items-center justify-center rounded-xl border border-slate-300 bg-white px-3.5 text-xs font-extrabold text-slate-800 shadow-xs transition hover:bg-slate-50 active:scale-[0.98]"
                 >
                   元に戻す
                 </button>
@@ -410,7 +410,7 @@ export function CustomSlotBuildSection({
               <button
                 type="button"
                 onClick={onApplyOptimizedSubs}
-                className="flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-cyan-600 to-fuchsia-600 px-3 py-2 text-xs font-extrabold text-white shadow-xs transition hover:from-cyan-700 hover:to-fuchsia-700"
+                className="flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-cyan-600 to-fuchsia-600 px-3 py-2 text-xs font-extrabold text-white shadow-xs transition hover:from-cyan-700 hover:to-fuchsia-700 active:scale-[0.98]"
               >
                 <SwapIcon className="h-4 w-4 shrink-0" />
                 <span>
