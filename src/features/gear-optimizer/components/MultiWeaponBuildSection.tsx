@@ -1,7 +1,9 @@
 import { useMemo, useState } from 'react';
 import { ABILITY_MAP } from '../../../data';
 import {
+  ABILITY_VISUALS,
   AbilityBadge,
+  AbilitySymbolIcon,
   BookmarkIcon,
   CheckIcon,
   EditPencilIcon,
@@ -259,27 +261,102 @@ export function MultiWeaponBuildSection({
                       </div>
                     </div>
 
-                    {/* メイン3枠ミニカラータイル */}
-                    <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                    {/* 3部位コンパクトプレビュー（上段：メイン四角アイコン＋名称 ／ 下段：サブ小丸アイコン3つ） */}
+                    <div className="mt-2 grid grid-cols-3 gap-1.5">
                       {SLOTS.map((slot) => {
-                        const mainId = entry.slots[slot].main;
+                        const slotPlan = entry.slots[slot];
+                        const mainId = slotPlan.main;
+                        const mainMaster = mainId ? ABILITY_MAP[mainId] : null;
+                        const mainTheme = mainId ? ABILITY_VISUALS[mainId] : null;
+
                         return (
-                          <span
+                          <div
                             key={slot}
-                            className="inline-flex items-center gap-1 rounded-lg bg-white px-1.5 py-0.5 ring-1 ring-slate-200"
+                            className="min-w-0 rounded-lg border border-slate-200 bg-white px-1.5 py-1.5"
                           >
-                            <SlotIcon
-                              slot={slot}
-                              className="h-3 w-3 shrink-0 text-slate-500"
-                            />
-                            {mainId ? (
-                              <AbilityBadge abilityId={mainId} size="sm" />
-                            ) : (
-                              <span className="text-[10px] font-bold text-amber-700">
-                                未設定
+                            {/* 上段：メイン（部位アイコン＋角丸四角アイコン＋略称） */}
+                            <div
+                              title={
+                                mainMaster
+                                  ? `${SLOT_LABELS[slot]}メイン: ${mainMaster.nameJa}`
+                                  : `${SLOT_LABELS[slot]}メイン: 未設定`
+                              }
+                              className="flex min-w-0 items-center gap-1"
+                            >
+                              <SlotIcon
+                                slot={slot}
+                                className="h-3 w-3 shrink-0 text-slate-400"
+                              />
+                              {mainId && mainMaster && mainTheme ? (
+                                <>
+                                  <span
+                                    style={{
+                                      backgroundColor: mainTheme.tileBgHex,
+                                      borderColor: mainTheme.tileBorderHex,
+                                    }}
+                                    className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-md border shadow-2xs"
+                                  >
+                                    <AbilitySymbolIcon
+                                      abilityId={mainId}
+                                      className="h-3.5 w-3.5"
+                                    />
+                                  </span>
+                                  <span
+                                    style={{ color: mainTheme.labelHex }}
+                                    className="min-w-0 truncate text-[10px] leading-none font-extrabold"
+                                  >
+                                    {mainMaster.shortNameJa}
+                                  </span>
+                                </>
+                              ) : (
+                                <span className="truncate text-[10px] font-bold text-amber-700">
+                                  未設定
+                                </span>
+                              )}
+                            </div>
+
+                            {/* 下段：サブ（極小ラベル＋小丸アイコン3つ） */}
+                            <div className="mt-1 flex items-center justify-between gap-1 border-t border-slate-100 pt-1">
+                              <span className="shrink-0 text-[8px] leading-none font-bold text-slate-400">
+                                サブ
                               </span>
-                            )}
-                          </span>
+                              <div className="flex items-center gap-1">
+                                {slotPlan.subs.map((sub, sIdx) => {
+                                  if (!sub.abilityId) {
+                                    return (
+                                      <span
+                                        key={sIdx}
+                                        role="img"
+                                        aria-label={`${SLOT_LABELS[slot]}のサブ${sIdx + 1}: 未設定`}
+                                        title={`${SLOT_LABELS[slot]}サブ${sIdx + 1}: 未設定`}
+                                        className="inline-flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded-full border border-dashed border-amber-300 bg-amber-50"
+                                      />
+                                    );
+                                  }
+                                  const subMaster = ABILITY_MAP[sub.abilityId];
+                                  const subTheme = ABILITY_VISUALS[sub.abilityId];
+                                  return (
+                                    <span
+                                      key={sIdx}
+                                      role="img"
+                                      aria-label={`${SLOT_LABELS[slot]}のサブ${sIdx + 1}: ${subMaster.nameJa}`}
+                                      title={`${SLOT_LABELS[slot]}サブ${sIdx + 1}: ${subMaster.nameJa}`}
+                                      style={{
+                                        backgroundColor: subTheme.tileBgHex,
+                                        borderColor: subTheme.tileBorderHex,
+                                      }}
+                                      className="inline-flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded-full border"
+                                    >
+                                      <AbilitySymbolIcon
+                                        abilityId={sub.abilityId}
+                                        className="h-3 w-3"
+                                      />
+                                    </span>
+                                  );
+                                })}
+                              </div>
+                            </div>
+                          </div>
                         );
                       })}
                     </div>

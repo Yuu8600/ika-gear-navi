@@ -685,6 +685,11 @@ describe('イカギア最安ナビ UI統合テスト', () => {
     expect(
       screen.getByRole('region', { name: '複数ブキ兼用 対象ブキリスト' }),
     ).toBeInTheDocument();
+    // 折りたたみ時の3ギアカードにメイン略称＋サブ小丸アイコン3つが表示されていること
+    expect(screen.getAllByText('カムバ').length).toBeGreaterThanOrEqual(2);
+    expect(
+      screen.getAllByRole('img', { name: /アタマのサブ1:/ }).length,
+    ).toBeGreaterThanOrEqual(2);
     expect(
       screen.getByRole('region', { name: '被り＆節約プレビュー' }),
     ).toBeInTheDocument();
