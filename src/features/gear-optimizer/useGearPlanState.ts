@@ -15,6 +15,8 @@ import type {
   MultiWeaponEntry,
   MultiWeaponMissingSummary,
   MultiWeaponOptimizationResult,
+  MultiWeaponPlanComparison,
+  MultiWeaponPlanVariant,
   NormalAbilityId,
   PhysicalGearPlan,
   SavedBuildEntry,
@@ -43,11 +45,11 @@ import {
   createDefaultMultiWeaponEntries,
   createMultiWeaponEntryFromPreset,
   createMultiWeaponEntryFromSavedBuild,
+  evaluateMultiWeaponPlanComparison,
   getMissingMultiWeaponSummary,
   MAX_MULTI_WEAPONS,
   multiWeaponToFreeGearItems,
   multiWeaponToPhysicalPlans,
-  optimizeMultiWeaponBuild,
 } from './multiWeaponOptimizer';
 import {
   cloneCustomSlotBuild,
@@ -130,7 +132,7 @@ function cloneCustomSlots(
 export function createDefaultPersistedState(): PersistedGearPlanState {
   return {
     version: 4,
-    buildMode: 'custom_slot',
+    buildMode: 'multi_weapon',
     customSlotBuild: createDefaultCustomSlotBuild(),
     multiWeaponEntries: createDefaultMultiWeaponEntries(),
     freeGears: createDefaultFreeGears(),
@@ -501,6 +503,10 @@ export function useGearPlanState() {
   );
   const [subOptimizationSnapshot, setSubOptimizationSnapshot] =
     useState<CustomSlotSubOptimizationSnapshot | null>(null);
+  const [multiWeaponPlanVariant, setMultiWeaponPlanVariant] =
+    useState<MultiWeaponPlanVariant>('flexible');
+  const [rejectedMultiWeaponAdjustmentIds, setRejectedMultiWeaponAdjustmentIds] =
+    useState<string[]>([]);
   const [savedBuilds, setSavedBuilds] = useState<SavedBuildEntry[]>(() =>
     loadSavedBuildsFromStorage(),
   );
@@ -541,11 +547,23 @@ export function useGearPlanState() {
     [state.customSlotBuild, customSlotEvaluation],
   );
 
-  // ===== 複数ブキ兼用（multi_weapon）評価 =====
-  const multiWeaponResult: MultiWeaponOptimizationResult | null = useMemo(
-    () => optimizeMultiWeaponBuild(state.multiWeaponEntries, state.inventory),
-    [state.multiWeaponEntries, state.inventory],
+  // ===== 複数ブキ兼用（multi_weapon）評価・2プラン比較 =====
+  const multiWeaponComparison: MultiWeaponPlanComparison | null = useMemo(
+    () =>
+      evaluateMultiWeaponPlanComparison(
+        state.multiWeaponEntries,
+        state.inventory,
+        rejectedMultiWeaponAdjustmentIds,
+      ),
+    [state.multiWeaponEntries, state.inventory, rejectedMultiWeaponAdjustmentIds],
   );
+
+  const multiWeaponResult: MultiWeaponOptimizationResult | null = useMemo(() => {
+    if (!multiWeaponComparison) return null;
+    return multiWeaponPlanVariant === 'strict'
+      ? multiWeaponComparison.strictResult
+      : multiWeaponComparison.flexibleResult;
+  }, [multiWeaponComparison, multiWeaponPlanVariant]);
 
   const multiWeaponMissingSummary: MultiWeaponMissingSummary = useMemo(
     () => getMissingMultiWeaponSummary(state.multiWeaponEntries),
@@ -858,11 +876,38 @@ export function useGearPlanState() {
   }, [subOptimizationSnapshot]);
 
   // ===== 複数ブキ兼用（multi_weapon）アクション =====
+  const rejectMultiWeaponAdjustment = useCallback((adjustmentId: string) => {
+    setRejectedMultiWeaponAdjustmentIds((prev) =>
+      prev.includes(adjustmentId) ? prev : [...prev, adjustmentId],
+    );
+  }, []);
+
+  const restoreMultiWeaponAdjustment = useCallback((adjustmentId: string) => {
+    setRejectedMultiWeaponAdjustmentIds((prev) =>
+      prev.filter((id) => id !== adjustmentId),
+    );
+  }, []);
+
+  const resetRejectedMultiWeaponAdjustments = useCallback(() => {
+    setRejectedMultiWeaponAdjustmentIds([]);
+  }, []);
+
+  const loadMultiWeaponDemoSample = useCallback(() => {
+    setRejectedMultiWeaponAdjustmentIds([]);
+    setMultiWeaponPlanVariant('flexible');
+    setState((prev) => ({
+      ...prev,
+      buildMode: 'multi_weapon',
+      multiWeaponEntries: createDefaultMultiWeaponEntries(),
+    }));
+  }, []);
+
   const addMultiWeaponFromPreset = useCallback(
     (presetId: string): string | null => {
       if (state.multiWeaponEntries.length >= MAX_MULTI_WEAPONS) return null;
       const newId = generateNextMultiWeaponId(state.multiWeaponEntries);
       const entry = createMultiWeaponEntryFromPreset(presetId, newId);
+      setRejectedMultiWeaponAdjustmentIds([]);
       setState((prev) => {
         if (prev.multiWeaponEntries.length >= MAX_MULTI_WEAPONS) return prev;
         return {
@@ -884,6 +929,7 @@ export function useGearPlanState() {
       if (!saved || saved.mode !== 'custom_slot') return null;
       const newId = generateNextMultiWeaponId(state.multiWeaponEntries);
       const entry = createMultiWeaponEntryFromSavedBuild(saved, newId);
+      setRejectedMultiWeaponAdjustmentIds([]);
       setState((prev) => {
         if (prev.multiWeaponEntries.length >= MAX_MULTI_WEAPONS) return prev;
         return {
@@ -897,6 +943,7 @@ export function useGearPlanState() {
   );
 
   const removeMultiWeapon = useCallback((id: string) => {
+    setRejectedMultiWeaponAdjustmentIds([]);
     setState((prev) => ({
       ...prev,
       multiWeaponEntries: prev.multiWeaponEntries.filter((e) => e.id !== id),
@@ -914,6 +961,7 @@ export function useGearPlanState() {
 
   const setMultiWeaponSlotMain = useCallback(
     (id: string, slot: GearSlot, abilityId: AbilityId | null) => {
+      setRejectedMultiWeaponAdjustmentIds([]);
       setState((prev) => ({
         ...prev,
         multiWeaponEntries: prev.multiWeaponEntries.map((entry) => {
@@ -944,6 +992,7 @@ export function useGearPlanState() {
 
   const toggleMultiWeaponSlotMainOwned = useCallback(
     (id: string, slot: GearSlot) => {
+      setRejectedMultiWeaponAdjustmentIds([]);
       setState((prev) => ({
         ...prev,
         multiWeaponEntries: prev.multiWeaponEntries.map((entry) => {
@@ -971,6 +1020,7 @@ export function useGearPlanState() {
       subIndex: 0 | 1 | 2,
       abilityId: NormalAbilityId | null,
     ) => {
+      setRejectedMultiWeaponAdjustmentIds([]);
       setState((prev) => ({
         ...prev,
         multiWeaponEntries: prev.multiWeaponEntries.map((entry) => {
@@ -1036,6 +1086,7 @@ export function useGearPlanState() {
 
   const applyMultiWeaponSlotMain13 = useCallback(
     (id: string, slot: GearSlot) => {
+      setRejectedMultiWeaponAdjustmentIds([]);
       setState((prev) => ({
         ...prev,
         multiWeaponEntries: prev.multiWeaponEntries.map((entry) => {
@@ -1067,6 +1118,7 @@ export function useGearPlanState() {
   );
 
   const clearMultiWeaponSlot = useCallback((id: string, slot: GearSlot) => {
+    setRejectedMultiWeaponAdjustmentIds([]);
     setState((prev) => ({
       ...prev,
       multiWeaponEntries: prev.multiWeaponEntries.map((entry) => {
@@ -1681,6 +1733,8 @@ export function useGearPlanState() {
     customSlotSubOptimization,
     subOptimizationSnapshot,
     customSlotPhysicalPlans,
+    multiWeaponComparison,
+    multiWeaponPlanVariant,
     multiWeaponResult,
     multiWeaponMissingSummary,
     multiWeaponPhysicalPlans,
@@ -1705,6 +1759,11 @@ export function useGearPlanState() {
     applySameAsMain13,
     applyOptimizedCustomSlotSubs,
     revertOptimizedCustomSlotSubs,
+    setMultiWeaponPlanVariant,
+    rejectMultiWeaponAdjustment,
+    restoreMultiWeaponAdjustment,
+    resetRejectedMultiWeaponAdjustments,
+    loadMultiWeaponDemoSample,
     addMultiWeaponFromPreset,
     addMultiWeaponFromSavedBuild,
     removeMultiWeapon,

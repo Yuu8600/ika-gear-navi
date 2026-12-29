@@ -62,10 +62,9 @@ export function IntroGuideCard({
     >
       {/* 1行キャッチコピー */}
       <p className="text-xs leading-relaxed font-bold text-slate-800">
-        <span className="text-cyan-700">1ブキ構成</span>・
-        <span className="text-emerald-700">複数ブキ兼用</span>・
-        <span className="text-fuchsia-700">自由ギア</span>の3モード対応。
-        必要かけらとゲソタウン買い時を自動計算
+        <span className="text-cyan-700">複数ブキの使い回しパズル</span>と
+        <span className="text-emerald-700">妥協の損得勘定</span>を自動計算。
+        <span className="text-fuchsia-700">着手順＆ゲソタウン買い時</span>まで一発ナビ
       </p>
 
       {/* 3ステップの流れ（横3列ミニカード） */}
@@ -78,7 +77,7 @@ export function IntroGuideCard({
             ① つくる
           </span>
           <span className="mt-0.5 text-[10px] leading-snug text-slate-500">
-            1ブキ・複数兼用・自由ギアから選択
+            使いたい2〜4ブキを選ぶ（全160種）
           </span>
         </li>
         <li className="flex flex-col items-center rounded-xl border border-slate-200/80 bg-white/90 px-1.5 py-2 text-center">
@@ -89,7 +88,7 @@ export function IntroGuideCard({
             ② 設計図
           </span>
           <span className="mt-0.5 text-[10px] leading-snug text-slate-500">
-            兼用削減・最安並び替え・差分を確認
+            理想vs使い回し比較＆まず作る1着
           </span>
         </li>
         <li className="flex flex-col items-center rounded-xl border border-slate-200/80 bg-white/90 px-1.5 py-2 text-center">
@@ -113,7 +112,7 @@ export function IntroGuideCard({
             className="rounded-xl border border-amber-300 bg-amber-50 p-2.5 text-xs text-amber-950"
           >
             <p className="font-bold">
-              現在のブキ構成がサンプル（スプラシューター）に置き換わります。試しますか？
+              現在の複数ブキ兼用リストがサンプル（スプラシューター＋.52ガロン）に置き換わります。試しますか？
             </p>
             <div className="mt-2 grid grid-cols-2 gap-2">
               <button
@@ -138,7 +137,7 @@ export function IntroGuideCard({
             onClick={handleDemoClick}
             className="inline-flex min-h-[44px] w-full items-center justify-center rounded-xl bg-fuchsia-600 px-3 py-2 text-xs font-extrabold text-white shadow-xs transition hover:bg-fuchsia-700 active:scale-[0.98]"
           >
-            例を見る：ブキ構成の設計図と節約プランを体験 →
+            例を見る：複数ブキの使い回し設計図と節約プランを体験 →
           </button>
         )}
 

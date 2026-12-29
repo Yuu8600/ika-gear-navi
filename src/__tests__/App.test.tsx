@@ -71,23 +71,23 @@ describe('イカギア最安ナビ UI統合テスト', () => {
     vi.unstubAllGlobals();
   });
 
-  it('1. 初期表示で新2モード切替・導入ガイドカード・ブキ構成エディタとサマリーが表示されること', () => {
+  it('1. 初期表示（新規アクセス）で「複数ブキ兼用」が初期選択され、3モード切替・導入ガイド・2プランミニ比較が表示されること', () => {
     render(<App />);
 
     expect(screen.getByText('イカギア最安ナビ')).toBeInTheDocument();
     expect(screen.getByRole('region', { name: '使い方ガイド' })).toBeInTheDocument();
     expect(
       screen.getByRole('button', {
-        name: '例を見る：ブキ構成の設計図と節約プランを体験 →',
+        name: '例を見る：複数ブキの使い回し設計図と節約プランを体験 →',
       }),
     ).toBeInTheDocument();
 
-    // 新3モード名称
-    expect(screen.getByRole('tab', { name: /1ブキ構成/ })).toHaveAttribute(
+    // 3モード名称と初期選択（複数ブキ兼用）
+    expect(screen.getByRole('tab', { name: /複数ブキ兼用/ })).toHaveAttribute(
       'aria-selected',
       'true',
     );
-    expect(screen.getByRole('tab', { name: /複数ブキ兼用/ })).toHaveAttribute(
+    expect(screen.getByRole('tab', { name: /1ブキ構成/ })).toHaveAttribute(
       'aria-selected',
       'false',
     );
@@ -95,23 +95,35 @@ describe('イカギア最安ナビ UI統合テスト', () => {
       'aria-selected',
       'false',
     );
-    expect(screen.getByRole('region', { name: '部位ごとギアエディタ' })).toBeInTheDocument();
-    expect(screen.getByRole('region', { name: '3ギアまとめプレビュー' })).toBeInTheDocument();
-    expect(screen.getByText('150個')).toBeInTheDocument();
+    expect(
+      screen.getByRole('region', { name: '複数ブキ兼用 対象ブキリスト' }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('region', { name: '被り＆節約プレビュー' }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('radiogroup', { name: 'プランミニ比較' }),
+    ).toBeInTheDocument();
     expect(screen.getByRole('button', { name: '② 設計図を見る →' })).toBeInTheDocument();
   });
 
-  it('2. 体験デモCTAを押すとタブ2「設計図」へ遷移してブキ構成の差分サマリーと分散比較が表示されること', () => {
+  it('2. 体験デモCTAを押すとタブ2「設計図」へ遷移して2プラン比較・使い回しマトリクス・着手順ロードマップが表示されること', () => {
     render(<App />);
 
     fireEvent.click(
       screen.getByRole('button', {
-        name: '例を見る：ブキ構成の設計図と節約プランを体験 →',
+        name: '例を見る：複数ブキの使い回し設計図と節約プランを体験 →',
       }),
     );
 
-    expect(screen.getByText('ブキ構成の設計図（差分計算）')).toBeInTheDocument();
-    expect(screen.getByLabelText('分散配置との参考比較')).toBeInTheDocument();
+    expect(screen.getByText('複数ブキ兼用設計図（2ブキ）')).toBeInTheDocument();
+    expect(screen.getByRole('region', { name: '2プラン比較' })).toBeInTheDocument();
+    expect(
+      screen.getByRole('region', { name: 'ギア使い回しマトリクス' }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('region', { name: 'まずこの1着から作る優先ロードマップ' }),
+    ).toBeInTheDocument();
   });
 
   it('3. 手持ちかけらモーダルで「Ver.12配布かけら」をセットすると不足0に更新されること', () => {
@@ -134,7 +146,7 @@ describe('イカギア最安ナビ UI統合テスト', () => {
     fireEvent.click(screen.getByRole('button', { name: '閉じる' }));
 
     expect(
-      screen.getByText('手持ちかけらだけで今すぐ完成できます！'),
+      screen.getByText('手持ちかけらだけで今すぐ全ギア完成できます！'),
     ).toBeInTheDocument();
     expect(screen.getByText('Ver.12')).toBeInTheDocument();
   });
@@ -154,24 +166,23 @@ describe('イカギア最安ナビ UI統合テスト', () => {
     fireEvent.click(screen.getByRole('button', { name: '使い方を表示' }));
     expect(screen.getByRole('region', { name: '使い方ガイド' })).toBeInTheDocument();
 
-    // ブキ構成を編集してから体験デモを押すと確認が表示されること
-    fireEvent.click(
-      screen.getByRole('button', { name: /アタマのサブ1枠目（.*）を所持済みにする/ }),
-    );
+    // 複数ブキ兼用リストを編集（1本削除）してから体験デモを押すと確認が表示されること
+    fireEvent.click(screen.getByRole('button', { name: '.52ガロンを削除' }));
     fireEvent.click(
       screen.getByRole('button', {
-        name: '例を見る：ブキ構成の設計図と節約プランを体験 →',
+        name: '例を見る：複数ブキの使い回し設計図と節約プランを体験 →',
       }),
     );
     expect(
-      screen.getByText(/現在のブキ構成がサンプル（スプラシューター）に置き換わります/),
+      screen.getByText(/現在の複数ブキ兼用リストがサンプル（スプラシューター＋\.52ガロン）に置き換わります/),
     ).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: '置き換えて試す' }));
-    expect(screen.getByText('ブキ構成の設計図（差分計算）')).toBeInTheDocument();
+    expect(screen.getByText('複数ブキ兼用設計図（2ブキ）')).toBeInTheDocument();
   });
 
   it('5. ブキ構成をつくる：タブ切替・1.3・所持済トグル（60→50→30→0）・設計図比較・サブ最安並び替え⇔元に戻すが機能すること', () => {
     render(<App />);
+    fireEvent.click(screen.getByRole('tab', { name: /1ブキ構成/ }));
 
     // 初期はアタマ（カムバ＝専用）→ 1.3無効
     expect(
@@ -221,6 +232,7 @@ describe('イカギア最安ナビ UI統合テスト', () => {
 
   it('6. ブキ構成をつくる：クリア→4連続入力→案B保留ガードが正しく動作すること', () => {
     render(<App />);
+    fireEvent.click(screen.getByRole('tab', { name: /1ブキ構成/ }));
 
     fireEvent.click(screen.getByRole('button', { name: 'この部位をクリア' }));
     expect(
@@ -351,10 +363,14 @@ describe('イカギア最安ナビ UI統合テスト', () => {
     expect(screen.getByText('登録ギア 2 / 20')).toBeInTheDocument();
     unmount();
 
-    // 破損JSONでもクラッシュせず初期状態へフォールバック
+    // 破損JSONでもクラッシュせず初期状態（複数ブキ兼用）へフォールバック
     window.localStorage.setItem(GEAR_PLAN_STORAGE_KEY, '{broken json');
     render(<App />);
-    expect(screen.getByDisplayValue('スプラシューター')).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: /複数ブキ兼用/ })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
+    expect(screen.getByText('スプラシューター')).toBeInTheDocument();
   });
 
   it('9. ?splan= / ?fplan= 共有URL復元とコピー、旧 ?plan= 終了案内、破損URLフォールバックが正しく機能すること', async () => {
@@ -415,6 +431,7 @@ describe('イカギア最安ナビ UI統合テスト', () => {
 
   it('10. ゲソタウン買い時判定（未所持メインでSSバッジ＆カード表示）と取得失敗フォールバック、免責モーダルが機能すること', async () => {
     render(<App />);
+    fireEvent.click(screen.getByRole('tab', { name: /1ブキ構成/ }));
 
     // クツのメイン所持済みをOFFにしてステジャ未所持状態にする → SS一致1件
     fireEvent.click(screen.getByRole('tab', { name: /クツ/ }));
@@ -454,6 +471,7 @@ describe('イカギア最安ナビ UI統合テスト', () => {
 
   it('11. プリセット読込モーダルで全160ブキを武器ジャンル・キーワード検索で絞り込み、選択した構成がエディタへ反映されること', () => {
     render(<App />);
+    fireEvent.click(screen.getByRole('tab', { name: /1ブキ構成/ }));
 
     fireEvent.click(screen.getByRole('button', { name: 'プリセット読込' }));
     const dialog = screen.getByRole('dialog', {
@@ -488,6 +506,7 @@ describe('イカギア最安ナビ UI統合テスト', () => {
 
   it('12. マイ構成：新規保存・編集中ストリップ・上書き・両モードフィルタ・在庫維持読み込み・名前変更・複製・2段階削除・再マウント復元が動作すること', () => {
     const { unmount } = render(<App />);
+    fireEvent.click(screen.getByRole('tab', { name: /1ブキ構成/ }));
 
     // Ver.12在庫をセット（読み込み後も維持されることを後で検証）
     fireEvent.click(screen.getByRole('button', { name: '手持ちかけら設定' }));
@@ -574,6 +593,7 @@ describe('イカギア最安ナビ UI統合テスト', () => {
   it('13. 共有URLプレビュー（?splan=）から「マイ構成に保存」で既存作業構成を壊さず保存できること', () => {
     // 事前に端末側の作業構成を保存しておく
     const { unmount } = render(<App />);
+    fireEvent.click(screen.getByRole('tab', { name: /1ブキ構成/ }));
     fireEvent.change(screen.getByLabelText(/構成名ラベル/), {
       target: { value: '自分の作業スシ' },
     });
@@ -604,6 +624,7 @@ describe('イカギア最安ナビ UI統合テスト', () => {
 
   it('14. 統一トースト通知・モーダル背景スクロール固定＆Escape閉じ・タブ切替スクロールリセットが機能すること', () => {
     render(<App />);
+    fireEvent.click(screen.getByRole('tab', { name: /1ブキ構成/ }));
 
     // モーダルを開くと body.style.overflow が hidden になり、Escape で閉じて復元されること
     expect(document.body.style.overflow).toBe('');
@@ -693,7 +714,8 @@ describe('イカギア最安ナビ UI統合テスト', () => {
     expect(
       screen.getByRole('region', { name: '被り＆節約プレビュー' }),
     ).toBeInTheDocument();
-    expect(screen.getByText('2ギア削減！')).toBeInTheDocument();
+    // 初期「使い回し優先」プランでは 6ギア → 3ギア（3ギア削減！）
+    expect(screen.getByText(/3ギア削減！/)).toBeInTheDocument();
 
     // タブ2「設計図」で使い回しマトリクスと2ブキ兼用カードが表示されること
     fireEvent.click(screen.getByRole('button', { name: '② 設計図を見る →' }));
@@ -701,7 +723,7 @@ describe('イカギア最安ナビ UI統合テスト', () => {
     expect(
       screen.getByRole('region', { name: 'ギア使い回しマトリクス' }),
     ).toBeInTheDocument();
-    expect(screen.getAllByText('2ブキ兼用').length).toBeGreaterThanOrEqual(2);
+    expect(screen.getAllByText('2ブキ兼用').length).toBeGreaterThanOrEqual(3);
 
     // 「この最小ギア群を『自由ギア』へ送る」→ 既存自由ギアがあるため確認が出て「置き換えて開始」で遷移＆トースト表示
     fireEvent.click(
@@ -713,9 +735,9 @@ describe('イカギア最安ナビ UI統合テスト', () => {
       'true',
     );
     expect(
-      screen.getByText(/最小ギア 4個を「自由ギア」へ送りました/),
+      screen.getByText(/最小ギア 3個を「自由ギア」へ送りました/),
     ).toBeInTheDocument();
-    expect(screen.getByText('登録済みギア一覧（4件）')).toBeInTheDocument();
+    expect(screen.getByText('登録済みギア一覧（3件）')).toBeInTheDocument();
 
     // 複数ブキ兼用へ戻って全160ブキモーダルから3本目を追加し、1本削除できること
     fireEvent.click(screen.getByRole('tab', { name: /複数ブキ兼用/ }));
@@ -762,5 +784,55 @@ describe('イカギア最安ナビ UI統合テスト', () => {
     );
     expect(saved.version).toBe(4);
     expect(saved.inventory.swim_speed_up).toBe(77);
+  });
+
+  it('18. 複数ブキ兼用アドバイザー：2プラン比較切替・個別却下（この変更をやめる／元に戻す）・STEP 1着手順ロードマップ＆節約ヒントが機能すること', () => {
+    render(<App />);
+
+    // 新規アクセス時は複数ブキ兼用が初期表示 → タブ2「設計図」へ遷移
+    fireEvent.click(screen.getByRole('button', { name: '② 設計図を見る →' }));
+
+    // 2プラン比較カードで「使い回し優先」が初期選択（3ギア/100個）、「理想そのまま」は4ギア/130個
+    const flexCard = screen.getByRole('radio', { name: /使い回し優先/ });
+    const strictCard = screen.getByRole('radio', { name: /理想そのまま/ });
+    expect(flexCard).toHaveAttribute('aria-checked', 'true');
+    expect(strictCard).toHaveAttribute('aria-checked', 'false');
+    expect(flexCard).toHaveTextContent('3ギア');
+    expect(strictCard).toHaveTextContent('4ギア');
+
+    // STEP 1 着手順ロードマップとブランド節約ヒントが表示されていること
+    const roadmap = screen.getByRole('region', {
+      name: 'まずこの1着から作る優先ロードマップ',
+    });
+    expect(roadmap).toHaveTextContent('STEP 1');
+    expect(roadmap).toHaveTextContent('最優先・2ブキ兼用');
+    expect(roadmap).toHaveTextContent('ドリンクで1〜2枠自然につければ');
+
+    // 差分パネルの「この変更をやめる」で即再計算（3ギア → 4ギア）＆トースト通知
+    const diffPanel = screen.getByRole('region', {
+      name: '自動調整の差分パネル',
+    });
+    expect(diffPanel).toHaveTextContent('スプラシューターのサブ');
+    fireEvent.click(screen.getByRole('button', { name: 'この変更をやめる' }));
+    expect(
+      screen.getByText('この変更を却下して再計算しました'),
+    ).toBeInTheDocument();
+    expect(flexCard).toHaveTextContent('4ギア');
+
+    // 「元に戻す」で3ギアへ復帰＆トースト通知
+    fireEvent.click(screen.getByRole('button', { name: '元に戻す' }));
+    expect(
+      screen.getByText('変更を元に戻して再計算しました'),
+    ).toBeInTheDocument();
+    expect(flexCard).toHaveTextContent('3ギア');
+
+    // 「理想そのまま」へワンタップ切替 → 4ギアのまま「自由ギア」へ送れること
+    fireEvent.click(strictCard);
+    expect(strictCard).toHaveAttribute('aria-checked', 'true');
+    fireEvent.click(
+      screen.getByRole('button', { name: 'この最小ギア群を「自由ギア」へ送る' }),
+    );
+    fireEvent.click(screen.getByRole('button', { name: '置き換えて開始' }));
+    expect(screen.getByText('登録済みギア一覧（4件）')).toBeInTheDocument();
   });
 });

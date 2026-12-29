@@ -530,6 +530,45 @@ export interface NearMissOverlapHint {
   estimatedSavedChunks: number;
 }
 
+/** 複数ブキ兼用プランの選択種別 */
+export type MultiWeaponPlanVariant = 'flexible' | 'strict';
+
+/** 複数ブキ兼用アドバイザーの自動調整レベル */
+export type MultiWeaponAdjustmentLevel =
+  | 'lv1_slot_swap'
+  | 'lv2_main_sub_swap'
+  | 'lv3_sub_align';
+
+/** アドバイザーが適用・提案した1件の調整内容 */
+export interface MultiWeaponAdjustment {
+  /** 同一入力に対して決定論的に生成される一意ID（個別却下に利用） */
+  id: string;
+  level: MultiWeaponAdjustmentLevel;
+  weaponId: string;
+  weaponLabel: string;
+  slot: GearSlot;
+  /** Lv.1（部位スワップ）時の入替先スロット */
+  swapTargetSlot?: GearSlot;
+  summaryText: string;
+  fromAbility: AbilityId;
+  toAbility: AbilityId;
+  estimatedSavedChunks: number;
+  estimatedSavedGears: number;
+  /** 個別却下可能か（Lv.2・Lv.3 は true、完全無劣化の Lv.1 は false） */
+  rejectable: boolean;
+}
+
+/** 「まずこの1着から作る」優先順位ロードマップの1ステップ */
+export interface CraftingRoadmapStep {
+  stepNumber: number;
+  gearId: string;
+  priorityBadge: string;
+  priorityReason: string;
+  canCraftNowWithInventory: boolean;
+  /** ブランド＋ドリンクによる実戦かけら節約ヒント（対象外は null） */
+  practiceTip: string | null;
+}
+
 /** 複数ブキ兼用最適化の全体結果 */
 export interface MultiWeaponOptimizationResult {
   weapons: CompleteMultiWeaponEntry[];
@@ -547,4 +586,17 @@ export interface MultiWeaponOptimizationResult {
   shortageChunks: ChunkMap;
   totalShortageSum: number;
   nearMissHints: NearMissOverlapHint[];
+  /** この解で適用された自動調整（Lv.1〜Lv.3）の一覧 */
+  appliedAdjustments: MultiWeaponAdjustment[];
+}
+
+/** 「理想そのまま（strict）」vs「使い回し優先（flexible）」の2プラン比較結果 */
+export interface MultiWeaponPlanComparison {
+  strictResult: MultiWeaponOptimizationResult;
+  flexibleResult: MultiWeaponOptimizationResult;
+  rejectedAdjustmentIds: string[];
+  rejectedAdjustments: MultiWeaponAdjustment[];
+  flexibleSavedGearsVsStrict: number;
+  flexibleSavedChunksVsStrict: number;
+  hasMeaningfulFlexibleGain: boolean;
 }
