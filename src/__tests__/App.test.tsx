@@ -544,6 +544,10 @@ describe('イカギア最安ナビ 完全無劣化（カケラ最小 vs その�
     expect(screen.getByText('空の構成を追加しました')).toBeInTheDocument();
     expect(screen.getByText('3 / 4')).toBeInTheDocument();
     expect(screen.getByText('未設定 12枠')).toBeInTheDocument();
+    // メイン所持済みトグルボタンは廃止されていること
+    expect(
+      screen.queryByRole('switch', { name: /メイン所持済み/ }),
+    ).not.toBeInTheDocument();
     expect(
       screen.getByText('未設定の枠があと 12 枠あります'),
     ).toBeInTheDocument();

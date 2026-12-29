@@ -40,17 +40,11 @@ interface BuildTabProps {
     slot: GearSlot,
     abilityId: AbilityId | null,
   ) => void;
-  onToggleWeaponSlotMainOwned: (id: string, slot: GearSlot) => void;
   onSetWeaponSlotSub: (
     id: string,
     slot: GearSlot,
     subIndex: 0 | 1 | 2,
     abilityId: NormalAbilityId | null,
-  ) => void;
-  onToggleWeaponSlotSubOwned: (
-    id: string,
-    slot: GearSlot,
-    subIndex: 0 | 1 | 2,
   ) => void;
   onApplyWeaponSlotMain13: (id: string, slot: GearSlot) => void;
   onClearWeaponSlot: (id: string, slot: GearSlot) => void;
@@ -81,9 +75,7 @@ export function BuildTab({
   onRemoveWeapon,
   onChangeWeaponLabel,
   onSetWeaponSlotMain,
-  onToggleWeaponSlotMainOwned,
   onSetWeaponSlotSub,
-  onToggleWeaponSlotSubOwned,
   onApplyWeaponSlotMain13,
   onClearWeaponSlot,
 }: BuildTabProps) {
@@ -119,9 +111,7 @@ export function BuildTab({
         onRemoveWeapon={onRemoveWeapon}
         onChangeLabel={onChangeWeaponLabel}
         onSetMain={onSetWeaponSlotMain}
-        onToggleMainOwned={onToggleWeaponSlotMainOwned}
         onSetSub={onSetWeaponSlotSub}
-        onToggleSubOwned={onToggleWeaponSlotSubOwned}
         onApplyMain13={onApplyWeaponSlotMain13}
         onClearSlot={onClearWeaponSlot}
       />

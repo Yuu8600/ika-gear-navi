@@ -237,6 +237,28 @@ function extractRescuedOwnedGearsFromLegacyFreeGears(
   return rescued;
 }
 
+function normalizeWeaponEntriesMainOwned(
+  entries: readonly MultiWeaponEntry[],
+): MultiWeaponEntry[] {
+  return cloneWeaponEntries(entries).map((entry) => ({
+    ...entry,
+    slots: {
+      head: {
+        ...entry.slots.head,
+        mainOwned: entry.slots.head.main !== null,
+      },
+      clothing: {
+        ...entry.slots.clothing,
+        mainOwned: entry.slots.clothing.main !== null,
+      },
+      shoes: {
+        ...entry.slots.shoes,
+        mainOwned: entry.slots.shoes.main !== null,
+      },
+    },
+  }));
+}
+
 function loadPersistedGearPlanWithMigration(): {
   state: PersistedGearPlanState;
   rescuedOwnedGears: RescuedOwnedGearInput[];
@@ -258,7 +280,7 @@ function loadPersistedGearPlanWithMigration(): {
     // 現行 v5
     if (data.version === 5) {
       const weaponEntries = isValidWeaponEntriesList(data.weaponEntries)
-        ? cloneWeaponEntries(data.weaponEntries)
+        ? normalizeWeaponEntriesMainOwned(data.weaponEntries)
         : createDefaultMultiWeaponEntries();
       return {
         state: { version: 5, weaponEntries },
@@ -312,7 +334,10 @@ function loadPersistedGearPlanWithMigration(): {
       }
 
       return {
-        state: { version: 5, weaponEntries },
+        state: {
+          version: 5,
+          weaponEntries: normalizeWeaponEntriesMainOwned(weaponEntries),
+        },
         rescuedOwnedGears,
       };
     }
@@ -485,17 +510,11 @@ export interface UseGearPlanStateReturn {
     slot: GearSlot,
     abilityId: AbilityId | null,
   ) => void;
-  toggleWeaponSlotMainOwned: (id: string, slot: GearSlot) => void;
   setWeaponSlotSub: (
     id: string,
     slot: GearSlot,
     subIndex: 0 | 1 | 2,
     abilityId: NormalAbilityId | null,
-  ) => void;
-  toggleWeaponSlotSubOwned: (
-    id: string,
-    slot: GearSlot,
-    subIndex: 0 | 1 | 2,
   ) => void;
   applyWeaponSlotMain13: (id: string, slot: GearSlot) => void;
   clearWeaponSlot: (id: string, slot: GearSlot) => void;
@@ -729,27 +748,8 @@ export function useGearPlanState(): UseGearPlanStateReturn {
               [slot]: {
                 ...prevSlot,
                 main: abilityId,
-                mainOwned: abilityId === null ? false : prevSlot.mainOwned,
+                mainOwned: abilityId !== null,
               },
-            },
-          };
-        }),
-      );
-    },
-    [updateWeaponEntries],
-  );
-
-  const toggleWeaponSlotMainOwned = useCallback(
-    (id: string, slot: GearSlot) => {
-      updateWeaponEntries((prev) =>
-        prev.map((e) => {
-          if (e.id !== id) return e;
-          const prevSlot = e.slots[slot];
-          return {
-            ...e,
-            slots: {
-              ...e.slots,
-              [slot]: { ...prevSlot, mainOwned: !prevSlot.mainOwned },
             },
           };
         }),
@@ -778,36 +778,6 @@ export function useGearPlanState(): UseGearPlanStateReturn {
             abilityId,
             owned: abilityId === null ? false : nextSubs[subIndex].owned,
           };
-          return {
-            ...e,
-            slots: {
-              ...e.slots,
-              [slot]: { ...prevSlot, subs: nextSubs },
-            },
-          };
-        }),
-      );
-    },
-    [updateWeaponEntries],
-  );
-
-  const toggleWeaponSlotSubOwned = useCallback(
-    (id: string, slot: GearSlot, subIndex: 0 | 1 | 2) => {
-      updateWeaponEntries((prev) =>
-        prev.map((e) => {
-          if (e.id !== id) return e;
-          const prevSlot = e.slots[slot];
-          const nextSubs: CustomGearSlotPlan['subs'] = [
-            { ...prevSlot.subs[0] },
-            { ...prevSlot.subs[1] },
-            { ...prevSlot.subs[2] },
-          ];
-          if (nextSubs[subIndex].abilityId !== null) {
-            nextSubs[subIndex] = {
-              ...nextSubs[subIndex],
-              owned: !nextSubs[subIndex].owned,
-            };
-          }
           return {
             ...e,
             slots: {
@@ -1255,9 +1225,7 @@ export function useGearPlanState(): UseGearPlanStateReturn {
     removeWeapon,
     setWeaponLabel,
     setWeaponSlotMain,
-    toggleWeaponSlotMainOwned,
     setWeaponSlotSub,
-    toggleWeaponSlotSubOwned,
     applyWeaponSlotMain13,
     clearWeaponSlot,
     loadDemoSample,

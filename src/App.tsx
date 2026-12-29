@@ -51,9 +51,7 @@ export function App() {
     removeWeapon,
     setWeaponLabel,
     setWeaponSlotMain,
-    toggleWeaponSlotMainOwned,
     setWeaponSlotSub,
-    toggleWeaponSlotSubOwned,
     applyWeaponSlotMain13,
     clearWeaponSlot,
     loadDemoSample,
@@ -530,9 +528,7 @@ export function App() {
             onRemoveWeapon={removeWeapon}
             onChangeWeaponLabel={setWeaponLabel}
             onSetWeaponSlotMain={setWeaponSlotMain}
-            onToggleWeaponSlotMainOwned={toggleWeaponSlotMainOwned}
             onSetWeaponSlotSub={setWeaponSlotSub}
-            onToggleWeaponSlotSubOwned={toggleWeaponSlotSubOwned}
             onApplyWeaponSlotMain13={applyWeaponSlotMain13}
             onClearWeaponSlot={clearWeaponSlot}
           />

@@ -58,14 +58,12 @@ interface MultiWeaponBuildSectionProps {
   onRemoveWeapon: (id: string) => void;
   onChangeLabel: (id: string, label: string) => void;
   onSetMain: (id: string, slot: GearSlot, abilityId: AbilityId | null) => void;
-  onToggleMainOwned: (id: string, slot: GearSlot) => void;
   onSetSub: (
     id: string,
     slot: GearSlot,
     subIndex: 0 | 1 | 2,
     abilityId: NormalAbilityId | null,
   ) => void;
-  onToggleSubOwned: (id: string, slot: GearSlot, subIndex: 0 | 1 | 2) => void;
   onApplyMain13: (id: string, slot: GearSlot) => void;
   onClearSlot: (id: string, slot: GearSlot) => void;
 }
@@ -91,9 +89,7 @@ export function MultiWeaponBuildSection({
   onRemoveWeapon,
   onChangeLabel,
   onSetMain,
-  onToggleMainOwned,
   onSetSub,
-  onToggleSubOwned,
   onApplyMain13,
   onClearSlot,
 }: MultiWeaponBuildSectionProps) {
@@ -531,19 +527,12 @@ export function MultiWeaponBuildSection({
                               plan={plan}
                               activePosition={activePosition}
                               isComplete={isCustomSlotComplete(plan)}
-                              hideSubOwnedToggle
                               onChangeActivePosition={setActivePosition}
                               onSetMain={(abilityId) =>
                                 onSetMain(entry.id, selectedSlot, abilityId)
                               }
-                              onToggleMainOwned={() =>
-                                onToggleMainOwned(entry.id, selectedSlot)
-                              }
                               onSetSub={(subIndex, abilityId) =>
                                 onSetSub(entry.id, selectedSlot, subIndex, abilityId)
-                              }
-                              onToggleSubOwned={(subIndex) =>
-                                onToggleSubOwned(entry.id, selectedSlot, subIndex)
                               }
                             />
                           </>

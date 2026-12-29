@@ -1,5 +1,5 @@
 import { ABILITIES, ABILITY_MAP } from '../../../data';
-import { AbilityBadge, CheckIcon } from '../../../components';
+import { AbilityBadge } from '../../../components';
 import type {
   AbilityId,
   CustomGearSlotPlan,
@@ -72,16 +72,11 @@ interface GearSlotInlineEditorProps {
   isComplete: boolean;
   onChangeActivePosition: (pos: ActiveSlotPosition | null) => void;
   onSetMain: (abilityId: AbilityId | null) => void;
-  onToggleMainOwned: () => void;
   onSetSub: (subIndex: 0 | 1 | 2, abilityId: NormalAbilityId | null) => void;
-  onToggleSubOwned: (subIndex: 0 | 1 | 2) => void;
-  /** 複数ブキ兼用モードなど、サブの所持済みトグルを非表示にする場合 true */
-  hideSubOwnedToggle?: boolean;
 }
 
 /**
- * 「ブキ構成をつくる」「ギアを自由につくる」共通の
- * 4スロット（MAIN + SUB 1〜3）＋独立「所持済」トグル＋常設ギアアイコンピッカー
+ * 4スロット（MAIN + SUB 1〜3）＋常設ギアアイコンピッカー
  */
 export function GearSlotInlineEditor({
   slot,
@@ -90,10 +85,7 @@ export function GearSlotInlineEditor({
   isComplete,
   onChangeActivePosition,
   onSetMain,
-  onToggleMainOwned,
   onSetSub,
-  onToggleSubOwned,
-  hideSubOwnedToggle = false,
 }: GearSlotInlineEditorProps) {
   const effectiveActivePosition: ActiveSlotPosition | null =
     activePosition !== null && isPositionEmpty(plan, activePosition)
@@ -101,7 +93,6 @@ export function GearSlotInlineEditor({
       : null;
 
   const slotLabel = SLOT_LABELS[slot];
-  const mainMaster = plan.main ? ABILITY_MAP[plan.main] : null;
   const exclusiveOptionsForMain = ABILITIES.filter(
     (a) =>
       a.category === 'exclusive' &&
@@ -187,38 +178,6 @@ export function GearSlotInlineEditor({
               </span>
             )}
           </button>
-
-          <button
-            type="button"
-            role="switch"
-            aria-checked={plan.mainOwned}
-            aria-label={`${slotLabel}のメイン所持済み`}
-            disabled={plan.main === null}
-            onClick={onToggleMainOwned}
-            className={`inline-flex min-h-[44px] w-full flex-col items-center justify-center rounded-lg border px-1 text-[10px] leading-tight font-extrabold transition active:scale-[0.98] ${
-              plan.main === null
-                ? 'cursor-not-allowed border-slate-200 bg-slate-100 text-slate-400 active:scale-100'
-                : plan.mainOwned
-                  ? 'border-emerald-500 bg-emerald-600 text-white shadow-xs'
-                  : 'border-amber-300 bg-amber-50 text-amber-900 hover:bg-amber-100'
-            }`}
-          >
-            {plan.main === null ? (
-              <span>所持済</span>
-            ) : plan.mainOwned ? (
-              <span className="inline-flex items-center gap-0.5">
-                <CheckIcon className="h-3 w-3 shrink-0" />
-                <span>所持済</span>
-              </span>
-            ) : (
-              <>
-                <span>書換</span>
-                <span className="text-[9px] font-bold opacity-80">
-                  {mainMaster?.category === 'exclusive' ? '15×3' : '45個'}
-                </span>
-              </>
-            )}
-          </button>
         </div>
 
         {/* SUB 1〜3 スロット */}
@@ -269,28 +228,6 @@ export function GearSlotInlineEditor({
                   </span>
                 )}
               </button>
-
-              {!hideSubOwnedToggle ? (
-                <button
-                  type="button"
-                  aria-pressed={entry.owned}
-                  aria-label={`${slotLabel}のサブ${subIdx + 1}枠目${subShort ? `（${subShort}）` : ''}を所持済みにする`}
-                  disabled={entry.abilityId === null}
-                  onClick={() => onToggleSubOwned(subIdx)}
-                  className={`inline-flex min-h-[44px] w-full items-center justify-center gap-0.5 rounded-lg border px-1 text-[10px] font-extrabold transition active:scale-[0.98] ${
-                    entry.abilityId === null
-                      ? 'cursor-not-allowed border-slate-200 bg-slate-100 text-slate-400 active:scale-100'
-                      : entry.owned
-                        ? 'border-emerald-500 bg-emerald-600 text-white shadow-xs'
-                        : 'border-slate-300 bg-white text-slate-600 hover:bg-slate-100'
-                  }`}
-                >
-                  {entry.owned ? (
-                    <CheckIcon className="h-3 w-3 shrink-0" />
-                  ) : null}
-                  <span>所持済</span>
-                </button>
-              ) : null}
             </div>
           );
         })}
