@@ -63,8 +63,8 @@ export function IntroGuideCard({
       {/* 1行キャッチコピー */}
       <p className="text-xs leading-relaxed font-bold text-slate-800">
         使いたいブキを<span className="text-cyan-700">1〜4本選ぶだけ</span>。
-        使い回しや<span className="text-emerald-700">持ってるギア流用</span>を自動計算して、
-        <span className="text-fuchsia-700">作る順番＆ゲソタウン買い時</span>まで案内します
+        <span className="text-emerald-700">性能は1ミリも変えずに</span>、サブ交換・使い回し＆持ってるギア流用で
+        <span className="text-fuchsia-700">カケラ最小の設計図</span>を自動作成。「そのまま作成」と中身ごと見比べられます
       </p>
 
       {/* 3ステップの流れ（横3列ミニカード） */}
@@ -137,7 +137,7 @@ export function IntroGuideCard({
             onClick={handleDemoClick}
             className="inline-flex min-h-[44px] w-full items-center justify-center rounded-xl bg-fuchsia-600 px-3 py-2 text-xs font-extrabold text-white shadow-xs transition hover:bg-fuchsia-700 active:scale-[0.98]"
           >
-            例を見る：2ブキの使い回し設計図と節約プランを体験 →
+            例を見る：2ブキのカケラ最小設計図とそのまま作成を比較 →
           </button>
         )}
 

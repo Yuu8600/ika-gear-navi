@@ -11,7 +11,6 @@ import {
   SlotIcon,
 } from '../../../components';
 import type {
-  ActionableNearMissCandidate,
   MultiWeaponEntry,
   MultiWeaponMissingSummary,
   MultiWeaponPlanComparison,
@@ -38,11 +37,6 @@ interface MultiWeaponBlueprintViewProps {
   highPriorityGearIds: ReadonlySet<string>;
   missingSummary: MultiWeaponMissingSummary;
   onSelectPlanVariant: (variant: MultiWeaponPlanVariant) => void;
-  onRejectAdjustment: (adjustmentId: string) => void;
-  onRestoreAdjustment: (adjustmentId: string) => void;
-  onResetRejectedAdjustments: () => void;
-  onApplyNearMissCandidate: (candidate: ActionableNearMissCandidate) => void;
-  onRevertNearMissOverride: (overrideId: string) => void;
   onMarkGearCrafted: (gear: SharedPhysicalGearPlan) => void;
   onOpenSaveBuild: () => void;
   onGoToBuildTab: () => void;
@@ -58,20 +52,17 @@ export function MultiWeaponBlueprintView({
   highPriorityGearIds,
   missingSummary,
   onSelectPlanVariant,
-  onRejectAdjustment,
-  onRestoreAdjustment,
-  onResetRejectedAdjustments,
-  onApplyNearMissCandidate,
-  onRevertNearMissOverride,
   onMarkGearCrafted,
   onOpenSaveBuild,
   onGoToBuildTab,
   onNotify,
 }: MultiWeaponBlueprintViewProps) {
   const activeResult = comparison
-    ? planVariant === 'strict'
-      ? comparison.strictResult
-      : comparison.flexibleResult
+    ? !comparison.hasOptimizationGain
+      ? comparison.optimizedResult
+      : planVariant === 'as_entered'
+        ? comparison.asEnteredResult
+        : comparison.optimizedResult
     : null;
 
   const roadmap = useMemo(
@@ -148,11 +139,7 @@ export function MultiWeaponBlueprintView({
     );
   }
 
-  const { strictResult, flexibleResult, rejectedAdjustments } = comparison;
-  const flexAdjustableCount = flexibleResult.appliedAdjustments.filter(
-    (a) => a.rejectable,
-  ).length;
-  const strictLv1Count = strictResult.appliedAdjustments.length;
+  const { optimizedResult, asEnteredResult } = comparison;
 
   const neededList = NORMAL_ABILITY_IDS.filter(
     (id) => activeResult.totalChunksNeeded[id] > 0,
@@ -163,11 +150,10 @@ export function MultiWeaponBlueprintView({
   const workRoadmapSteps = roadmap.filter((s) => s.stepNumber > 0);
   const workableGearCount = workRoadmapSteps.length;
   const isMultiWeapon = activeResult.weapons.length >= 2;
-  const showTwoPlanComparison =
-    comparison.hasMeaningfulFlexibleGain ||
-    comparison.appliedManualOverrides.length > 0 ||
-    rejectedAdjustments.length > 0;
-  const actionableCandidates = comparison.actionableNearMissCandidates;
+  const showTwoPlanComparison = comparison.hasOptimizationGain;
+  const effectivePlanVariant: MultiWeaponPlanVariant = showTwoPlanComparison
+    ? planVariant
+    : 'optimized';
 
   const handleCopyUrl = async () => {
     const url = buildMultiWeaponShareUrl(entries);
@@ -182,7 +168,7 @@ export function MultiWeaponBlueprintView({
   const handleCopyText = async () => {
     const url = buildMultiWeaponShareUrl(entries);
     const text = buildMultiWeaponShareText(activeResult, url, {
-      planVariant,
+      planVariant: effectivePlanVariant,
       roadmap,
     });
     const ok = await copyTextToClipboard(text);
@@ -195,7 +181,7 @@ export function MultiWeaponBlueprintView({
 
   return (
     <div className="space-y-4">
-      {/* 1. 2プラン比較カード または 1ブキシンプルサマリー */}
+      {/* 1. 2プラン比較カード（カケラ最小 vs そのまま作成） または 同値時単一サマリー */}
       <section
         aria-label={showTwoPlanComparison ? '2プラン比較' : '設計図サマリー'}
         className="rounded-2xl border border-cyan-200 bg-white p-3.5 shadow-xs"
@@ -217,22 +203,22 @@ export function MultiWeaponBlueprintView({
             role="radiogroup"
             aria-label="プラン選択"
           >
-            {/* 左：少し調整して安くする（おすすめ） */}
+            {/* 左：カケラ最小（おすすめ） */}
             <button
               type="button"
               role="radio"
-              aria-checked={planVariant === 'flexible'}
-              onClick={() => onSelectPlanVariant('flexible')}
+              aria-checked={planVariant === 'optimized'}
+              onClick={() => onSelectPlanVariant('optimized')}
               className={`flex min-h-[112px] flex-col justify-between rounded-xl border p-2.5 text-left transition active:scale-[0.98] ${
-                planVariant === 'flexible'
+                planVariant === 'optimized'
                   ? 'border-2 border-cyan-500 bg-cyan-50/70 shadow-xs ring-2 ring-cyan-300/50'
                   : 'border-slate-200 bg-slate-50/60 hover:border-cyan-300'
               }`}
             >
               <div>
                 <div className="flex flex-wrap items-center justify-between gap-1">
-                  <span className="text-[11px] font-extrabold text-slate-900">
-                    少し調整して安くする
+                  <span className="text-xs font-extrabold text-slate-900">
+                    カケラ最小
                   </span>
                   <span className="rounded-full bg-fuchsia-600 px-1.5 py-0.5 text-[9px] font-extrabold text-white">
                     おすすめ
@@ -241,115 +227,115 @@ export function MultiWeaponBlueprintView({
                 <p className="mt-1.5 text-base font-extrabold text-cyan-800">
                   {Math.max(
                     0,
-                    flexibleResult.totalPhysicalGearCount -
-                      flexibleResult.ownedGearExactReuseCount,
+                    optimizedResult.totalPhysicalGearCount -
+                      optimizedResult.ownedGearExactReuseCount,
                   )}
                   <span className="text-[11px] font-bold">ギア</span>
                   <span className="mx-1 text-xs text-slate-400">/</span>
-                  {flexibleResult.totalChunksNeededSum}
+                  {optimizedResult.totalChunksNeededSum}
                   <span className="text-[11px] font-bold">個</span>
                 </p>
               </div>
 
               <div className="mt-1.5 space-y-0.5">
-                {comparison.hasMeaningfulFlexibleGain ? (
+                {comparison.savedGearsVsAsEntered > 0 ||
+                comparison.savedChunksVsAsEntered > 0 ? (
                   <p className="text-[10px] font-extrabold text-emerald-700">
-                    理想比
-                    {comparison.flexibleSavedGearsVsStrict > 0
-                      ? ` -${comparison.flexibleSavedGearsVsStrict}ギア・`
+                    そのまま作成より
+                    {comparison.savedGearsVsAsEntered > 0
+                      ? ` -${comparison.savedGearsVsAsEntered}ギア`
+                      : ''}
+                    {comparison.savedGearsVsAsEntered > 0 &&
+                    comparison.savedChunksVsAsEntered > 0
+                      ? '・'
                       : ' '}
-                    -{comparison.flexibleSavedChunksVsStrict}個お得
+                    {comparison.savedChunksVsAsEntered > 0
+                      ? `-${comparison.savedChunksVsAsEntered}個`
+                      : ''}
+                    お得
                   </p>
-                ) : (
-                  <p className="text-[10px] font-bold text-slate-500">
-                    {isMultiWeapon
-                      ? `個別比 -${flexibleResult.savedGearCount}ギア削減`
-                      : '最安構成'}
-                  </p>
-                )}
-                <span className="inline-block rounded bg-white px-1.5 py-0.5 text-[9px] font-bold text-slate-700 ring-1 ring-slate-200">
-                  {flexAdjustableCount > 0
-                    ? `サブ等 ${flexAdjustableCount}件を調整`
-                    : '変更なし'}
+                ) : null}
+                <span className="inline-block rounded bg-white px-1.5 py-0.5 text-[9px] font-bold text-emerald-800 ring-1 ring-emerald-200">
+                  性能そのまま（0GP差）
                 </span>
               </div>
             </button>
 
-            {/* 右：理想のまま作る */}
+            {/* 右：そのまま作成 */}
             <button
               type="button"
               role="radio"
-              aria-checked={planVariant === 'strict'}
-              onClick={() => onSelectPlanVariant('strict')}
+              aria-checked={planVariant === 'as_entered'}
+              onClick={() => onSelectPlanVariant('as_entered')}
               className={`flex min-h-[112px] flex-col justify-between rounded-xl border p-2.5 text-left transition active:scale-[0.98] ${
-                planVariant === 'strict'
+                planVariant === 'as_entered'
                   ? 'border-2 border-cyan-500 bg-cyan-50/70 shadow-xs ring-2 ring-cyan-300/50'
                   : 'border-slate-200 bg-slate-50/60 hover:border-cyan-300'
               }`}
             >
               <div>
-                <div className="flex flex-wrap items-center justify-between gap-1">
-                  <span className="text-[11px] font-extrabold text-slate-900">
-                    理想のまま作る
-                  </span>
-                  <span className="rounded-full bg-slate-200 px-1.5 py-0.5 text-[9px] font-extrabold text-slate-700">
-                    妥協ゼロ
-                  </span>
-                </div>
+                <span className="text-xs font-extrabold text-slate-900">
+                  そのまま作成
+                </span>
                 <p className="mt-1.5 text-base font-extrabold text-slate-800">
                   {Math.max(
                     0,
-                    strictResult.totalPhysicalGearCount -
-                      strictResult.ownedGearExactReuseCount,
+                    asEnteredResult.totalPhysicalGearCount -
+                      asEnteredResult.ownedGearExactReuseCount,
                   )}
                   <span className="text-[11px] font-bold">ギア</span>
                   <span className="mx-1 text-xs text-slate-400">/</span>
-                  {strictResult.totalChunksNeededSum}
+                  {asEnteredResult.totalChunksNeededSum}
                   <span className="text-[11px] font-bold">個</span>
                 </p>
               </div>
 
               <div className="mt-1.5 space-y-0.5">
                 <p className="text-[10px] font-bold text-slate-600">
-                  {isMultiWeapon
-                    ? `個別比 -${strictResult.savedGearCount}ギア削減`
-                    : 'サブ調整なし'}
+                  入力どおりに作成
                 </p>
                 <span className="inline-block rounded bg-white px-1.5 py-0.5 text-[9px] font-bold text-slate-600 ring-1 ring-slate-200">
-                  {strictLv1Count > 0 ? '部位入替のみ(0GP差)' : '変更なし'}
+                  配置変更なし
                 </span>
               </div>
             </button>
           </div>
         ) : (
-          <div className="grid grid-cols-2 gap-2">
-            <div className="rounded-xl bg-slate-50 p-3 ring-1 ring-slate-200/80">
-              <p className="text-[11px] font-bold text-slate-500">作るギア</p>
-              <p className="mt-0.5 text-xl font-extrabold text-slate-900">
-                {workableGearCount}
-                <span className="ml-0.5 text-xs font-bold text-slate-600">
-                  個
-                </span>
-              </p>
+          <div className="space-y-2">
+            <div className="grid grid-cols-2 gap-2">
+              <div className="rounded-xl bg-slate-50 p-3 ring-1 ring-slate-200/80">
+                <p className="text-[11px] font-bold text-slate-500">作るギア</p>
+                <p className="mt-0.5 text-xl font-extrabold text-slate-900">
+                  {workableGearCount}
+                  <span className="ml-0.5 text-xs font-bold text-slate-600">
+                    個
+                  </span>
+                </p>
+              </div>
+              <div className="rounded-xl bg-cyan-50/70 p-3 ring-1 ring-cyan-200/80">
+                <p className="text-[11px] font-bold text-cyan-800">必要かけら合計</p>
+                <p className="mt-0.5 text-xl font-extrabold text-cyan-950">
+                  {activeResult.totalChunksNeededSum}
+                  <span className="ml-0.5 text-xs font-bold text-cyan-800">
+                    個
+                  </span>
+                </p>
+              </div>
             </div>
-            <div className="rounded-xl bg-cyan-50/70 p-3 ring-1 ring-cyan-200/80">
-              <p className="text-[11px] font-bold text-cyan-800">必要かけら合計</p>
-              <p className="mt-0.5 text-xl font-extrabold text-cyan-950">
-                {activeResult.totalChunksNeededSum}
-                <span className="ml-0.5 text-xs font-bold text-cyan-800">
-                  個
-                </span>
-              </p>
+            <div className="flex items-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50/80 px-3 py-2 text-[11px] font-bold text-emerald-800">
+              <CheckIcon className="h-4 w-4 shrink-0 text-emerald-600" />
+              <span>すでにカケラ最小の構成です</span>
             </div>
           </div>
         )}
 
-        {/* 節約ハイライト（元構成比） */}
-        {activeResult.savedChunksVsRaw > 0 ? (
+        {/* 節約ハイライト（カケラ最小で差があるとき） */}
+        {effectivePlanVariant === 'optimized' &&
+        comparison.savedChunksVsAsEntered > 0 ? (
           <div className="mt-2.5 flex items-center justify-between gap-2 rounded-xl bg-cyan-50/60 px-3 py-2 text-xs font-extrabold text-cyan-950 ring-1 ring-cyan-200/70">
-            <span>最安配置・節約効果</span>
+            <span>カケラ最小・節約効果（性能そのまま）</span>
             <span className="text-emerald-700">
-              -{activeResult.savedChunksVsRaw}個お得
+              -{comparison.savedChunksVsAsEntered}個お得
             </span>
           </div>
         ) : null}
@@ -369,172 +355,21 @@ export function MultiWeaponBlueprintView({
           </div>
         ) : null}
 
-        {/* すでに妥協ゼロ最安の案内（同値時・2ブキ以上） */}
-        {isMultiWeapon && !showTwoPlanComparison ? (
-          <div className="mt-2 space-y-1.5">
-            <div className="flex items-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50/80 px-3 py-2 text-[11px] font-bold text-emerald-800">
-              <CheckIcon className="h-4 w-4 shrink-0 text-emerald-600" />
-              <span>すでに理想のまま最安の使い回しです</span>
-            </div>
-            {actionableCandidates.length > 0 ? (
-              <p className="rounded-xl border border-amber-200 bg-amber-50/80 px-3 py-2 text-[11px] font-bold text-amber-950">
-                💡 下の「あと少しで兼用できる候補（{actionableCandidates.length}件）」から、サブ1〜2枠入れ替えでさらに安くする案をワンタップでお試しできます
-              </p>
-            ) : null}
+        {/* Lv.1（通常メインの0GP差部位スワップ）の安心お知らせ */}
+        {effectivePlanVariant === 'optimized' &&
+        activeResult.slotSwaps.length > 0 ? (
+          <div className="mt-2.5 rounded-xl border border-emerald-200 bg-emerald-50/60 p-2.5 text-[11px] text-emerald-950">
+            <p className="font-extrabold text-emerald-900">
+              ✨ 性能そのまま（0GP差）の部位入れ替え
+            </p>
+            <ul className="mt-1 space-y-1">
+              {activeResult.slotSwaps.map((swap) => (
+                <li key={swap.id} className="leading-relaxed font-semibold">
+                  ・{swap.summaryText}
+                </li>
+              ))}
+            </ul>
           </div>
-        ) : null}
-
-        {/* 2. 「どこを寄せたか」差分パネル（調整または却下済みがあるとき） */}
-        {(activeResult.appliedAdjustments.length > 0 ||
-          (planVariant === 'flexible' && rejectedAdjustments.length > 0)) ? (
-          <section
-            aria-label="自動調整の差分パネル"
-            className="mt-3 space-y-2 rounded-xl border border-fuchsia-200/80 bg-fuchsia-50/40 p-2.5"
-          >
-            <div>
-              <p className="text-[11px] font-extrabold text-fuchsia-950">
-                {planVariant === 'flexible'
-                  ? 'どこを調整したか（元構成はそのまま保護）'
-                  : '性能そのまま（0GP差）の部位スワップ'}
-              </p>
-              <p className="mt-0.5 text-[10px] font-semibold text-slate-500">
-                ※ タブ1の元のブキ構成は変更されません
-              </p>
-            </div>
-
-            {activeResult.appliedAdjustments.length > 0 ? (
-              <ul className="space-y-2">
-                {activeResult.appliedAdjustments.map((adj) => {
-                  const isManual = adj.source === 'manual_near_miss';
-                  return (
-                    <li
-                      key={adj.id}
-                      className="rounded-xl border border-white bg-white p-2.5 text-xs shadow-2xs ring-1 ring-slate-200/70"
-                    >
-                      <div className="flex flex-wrap items-center justify-between gap-1">
-                        <div className="flex flex-wrap items-center gap-1">
-                          <span
-                            className={`rounded-full px-2 py-0.5 text-[10px] font-extrabold ${
-                              isManual
-                                ? 'bg-cyan-600 text-white'
-                                : adj.level === 'lv1_slot_swap'
-                                  ? 'bg-emerald-100 text-emerald-800'
-                                  : adj.level === 'lv2_main_sub_swap'
-                                    ? 'bg-cyan-100 text-cyan-800'
-                                    : adj.level === 'lv4_owned_gear_align'
-                                      ? 'bg-emerald-600 text-white'
-                                      : 'bg-fuchsia-100 text-fuchsia-800'
-                            }`}
-                          >
-                            {isManual
-                              ? '選んだ入れ替え'
-                              : adj.level === 'lv1_slot_swap'
-                                ? '✨ 性能そのまま（0GP差）'
-                                : adj.level === 'lv2_main_sub_swap'
-                                  ? '等価入替（1GP差）'
-                                  : adj.level === 'lv4_owned_gear_align'
-                                    ? '✨ 持ってるギア無料流用'
-                                    : 'サブ1枠寄せ'}
-                          </span>
-                          {adj.touchesMultiStack ? (
-                            <span className="rounded-full bg-amber-100 px-1.5 py-0.5 text-[9px] font-extrabold text-amber-900">
-                              ※複数積みから1枠調整
-                            </span>
-                          ) : null}
-                        </div>
-                        {(adj.estimatedSavedGears > 0 ||
-                          adj.estimatedSavedChunks > 0) ? (
-                          <span className="text-[10px] font-extrabold text-emerald-700">
-                            {adj.estimatedSavedGears > 0
-                              ? `-${adj.estimatedSavedGears}ギア`
-                              : ''}
-                            {adj.estimatedSavedGears > 0 &&
-                            adj.estimatedSavedChunks > 0
-                              ? ' / '
-                              : ''}
-                            {adj.estimatedSavedChunks > 0
-                              ? `-${adj.estimatedSavedChunks}個`
-                              : ''}
-                          </span>
-                        ) : null}
-                      </div>
-
-                      <p className="mt-1.5 text-[11px] leading-relaxed font-bold text-slate-800">
-                        {adj.summaryText}
-                      </p>
-
-                      <div className="mt-1.5 flex flex-wrap items-center justify-between gap-2">
-                        <div className="flex items-center gap-1">
-                          <AbilityBadge abilityId={adj.fromAbility} size="sm" />
-                          <span className="text-[10px] font-extrabold text-slate-400">
-                            →
-                          </span>
-                          <AbilityBadge abilityId={adj.toAbility} size="sm" />
-                        </div>
-
-                        {isManual ? (
-                          <button
-                            type="button"
-                            onClick={() => onRevertNearMissOverride(adj.id)}
-                            className="inline-flex min-h-[44px] items-center justify-center rounded-xl border border-cyan-300 bg-cyan-50 px-3 text-[11px] font-extrabold text-cyan-800 transition hover:bg-cyan-100 active:scale-[0.98]"
-                          >
-                            元に戻す
-                          </button>
-                        ) : adj.rejectable ? (
-                          <button
-                            type="button"
-                            onClick={() => onRejectAdjustment(adj.id)}
-                            className="inline-flex min-h-[44px] items-center justify-center rounded-xl border border-slate-300 bg-slate-50 px-3 text-[11px] font-extrabold text-slate-700 transition hover:border-rose-300 hover:bg-rose-50 hover:text-rose-700 active:scale-[0.98]"
-                          >
-                            この変更をやめる
-                          </button>
-                        ) : null}
-                      </div>
-                    </li>
-                  );
-                })}
-              </ul>
-            ) : null}
-
-            {/* 却下済みの変更リスト（元に戻す） */}
-            {planVariant === 'flexible' && rejectedAdjustments.length > 0 ? (
-              <div className="rounded-xl border border-slate-200 bg-white/90 p-2.5">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-[10px] font-extrabold text-slate-600">
-                    却下した変更（{rejectedAdjustments.length}件）
-                  </span>
-                  {rejectedAdjustments.length >= 2 ? (
-                    <button
-                      type="button"
-                      onClick={onResetRejectedAdjustments}
-                      className="text-[10px] font-extrabold text-cyan-700 underline underline-offset-2"
-                    >
-                      すべて元に戻す
-                    </button>
-                  ) : null}
-                </div>
-                <ul className="mt-1.5 space-y-1.5">
-                  {rejectedAdjustments.map((adj) => (
-                    <li
-                      key={adj.id}
-                      className="flex items-center justify-between gap-2 rounded-lg bg-slate-50 px-2 py-1.5"
-                    >
-                      <span className="min-w-0 text-[11px] font-semibold text-slate-600 line-through">
-                        {adj.summaryText}
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() => onRestoreAdjustment(adj.id)}
-                        className="inline-flex min-h-[44px] shrink-0 items-center justify-center rounded-xl border border-cyan-300 bg-cyan-50 px-2.5 text-[11px] font-extrabold text-cyan-800 transition hover:bg-cyan-100 active:scale-[0.98]"
-                      >
-                        元に戻す
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            ) : null}
-          </section>
         ) : null}
 
         {/* この設計図で必要なかけら内訳（種別ミニタイル） */}
@@ -654,87 +489,7 @@ export function MultiWeaponBlueprintView({
       </section>
       ) : null}
 
-      {/* 4. 実測値つき・ワンタップ「あと少しで兼用できる候補」セクション */}
-      {actionableCandidates.length > 0 ? (
-        <section
-          aria-label="あと少しで兼用できる候補"
-          className="rounded-2xl border border-amber-200 bg-amber-50/70 p-3.5 shadow-xs"
-        >
-          <h2 className="text-xs font-extrabold text-amber-950">
-            💡 あと少しで兼用できる候補（{actionableCandidates.length}件）
-          </h2>
-          <p className="mt-0.5 text-[11px] leading-relaxed text-amber-900/90">
-            サブを1〜2枠入れ替えるとギア数を減らせます。元のブキ構成は変えずにお試しでき、いつでも元に戻せます。
-          </p>
-          <ul className="mt-2.5 space-y-2.5">
-            {actionableCandidates.map((cand) => (
-              <li
-                key={cand.id}
-                className="rounded-xl border border-amber-200 bg-white p-3 text-xs shadow-2xs"
-              >
-                {/* ヘッダー行 */}
-                <div className="flex flex-wrap items-center gap-1.5">
-                  <SlotIcon
-                    slot={cand.slot}
-                    className="h-4 w-4 shrink-0 text-amber-700"
-                  />
-                  <AbilityBadge abilityId={cand.main} size="sm" />
-                  <span className="min-w-0 flex-1 text-[11px] font-extrabold text-slate-900">
-                    {cand.weaponLabels.join('・')} を1個に統合
-                  </span>
-                </div>
-
-                {/* Before → After */}
-                <div className="mt-2 space-y-1.5">
-                  {cand.swaps.map((swap, sIdx) => (
-                    <div
-                      key={sIdx}
-                      className="flex flex-wrap items-center gap-1.5 rounded-lg bg-slate-50 px-2 py-1.5 ring-1 ring-slate-200/80"
-                    >
-                      <span className="text-[11px] font-extrabold text-slate-800">
-                        {swap.weaponLabel}：
-                      </span>
-                      <AbilityBadge abilityId={swap.fromAbility} size="sm" />
-                      <span className="text-[10px] font-extrabold text-slate-400">
-                        →
-                      </span>
-                      <AbilityBadge abilityId={swap.toAbility} size="sm" />
-                      {swap.touchesMultiStack ? (
-                        <span className="rounded-full bg-amber-100 px-1.5 py-0.5 text-[9px] font-extrabold text-amber-900">
-                          ※2枠以上積みから1枠調整
-                        </span>
-                      ) : null}
-                    </div>
-                  ))}
-                </div>
-
-                {/* 実測の節約ハイライト */}
-                <div className="mt-2 flex flex-wrap items-center justify-between gap-1 rounded-lg bg-emerald-50 px-2.5 py-1.5 text-[11px] font-extrabold text-emerald-900 ring-1 ring-emerald-200">
-                  <span>
-                    ギア数：{cand.beforeGearCount}個 → {cand.afterGearCount}個（-
-                    {cand.savedGears}ギア）
-                  </span>
-                  <span className="text-emerald-700">
-                    かけら：{cand.beforeChunksSum}個 → {cand.afterChunksSum}個
-                    {cand.savedChunks > 0 ? `（-${cand.savedChunks}個お得！）` : ''}
-                  </span>
-                </div>
-
-                {/* ワンタップ適用ボタン */}
-                <button
-                  type="button"
-                  onClick={() => onApplyNearMissCandidate(cand)}
-                  className="mt-2.5 inline-flex min-h-[44px] w-full items-center justify-center rounded-xl bg-cyan-600 px-3 text-xs font-extrabold text-white shadow-xs transition hover:bg-cyan-700 active:scale-[0.98]"
-                >
-                  この入れ替えで兼用する
-                </button>
-              </li>
-            ))}
-          </ul>
-        </section>
-      ) : null}
-
-      {/* 5. 「まずこの1着から作る」優先順位ロードマップ ＆ 作るギア詳細カード一覧 */}
+      {/* 4. 「まずこの1着から作る」優先順位ロードマップ ＆ 作るギア詳細カード一覧 */}
       <section aria-label="まずこの1着から作る優先ロードマップ" className="space-y-3">
         <div className="flex items-baseline justify-between gap-2 px-0.5">
           <h2 className="text-xs font-extrabold text-slate-900">

@@ -387,88 +387,19 @@ export interface SharedPhysicalGearPlan {
   ownedGearMatch?: OwnedGearMatchInfo;
 }
 
-/** 同部位・同メインなのに別ギアになったペアの「あと1〜2枠で統合可能」提案 */
-export interface NearMissOverlapHint {
-  slot: GearSlot;
-  main: AbilityId;
-  weaponLabels: [string, string];
-  matchingSubCount: number;
-  diffNeededCount: 1 | 2;
-  diffPairs: Array<{ from: NormalAbilityId; to: NormalAbilityId }>;
-  estimatedSavedChunks: number;
-}
+/** プランの選択種別（optimized=カケラ最小、as_entered=そのまま作成） */
+export type MultiWeaponPlanVariant = 'optimized' | 'as_entered';
 
-/** プランの選択種別（flexible=少し調整して安くする、strict=理想のまま作る） */
-export type MultiWeaponPlanVariant = 'flexible' | 'strict';
-
-/** 自動調整レベル */
-export type MultiWeaponAdjustmentLevel =
-  | 'lv1_slot_swap'
-  | 'lv2_main_sub_swap'
-  | 'lv3_sub_align'
-  | 'lv4_owned_gear_align';
-
-/** サブ1枠入れ替えの具体内容（ニアミス提案・手動オーバーレイ共通） */
-export interface NearMissSubSwap {
+/** Lv.1：通常メインの完全無劣化（0GP差）部位スワップ記録 */
+export interface SlotSwapNote {
+  id: string;
   weaponId: string;
   weaponLabel: string;
-  fromAbility: NormalAbilityId;
-  toAbility: NormalAbilityId;
-  /** 元ブキで2枠以上積んでいる（またはメイン同種の）パワーを1枠調整するか */
-  touchesMultiStack: boolean;
-}
-
-/** 方式A：タブ1の元構成を変えずに設計図側へ重ねる非破壊オーバーレイ */
-export interface AcceptedNearMissOverride {
-  id: string;
-  slot: GearSlot;
-  main: AbilityId;
-  weaponLabels: string[];
-  swaps: NearMissSubSwap[];
+  slotA: GearSlot;
+  slotB: GearSlot;
+  abilityA: AbilityId;
+  abilityB: AbilityId;
   summaryText: string;
-}
-
-/** 実際に再最適化して算出した正確な実測値を持つワンタップ提案カード用型 */
-export interface ActionableNearMissCandidate {
-  id: string;
-  slot: GearSlot;
-  main: AbilityId;
-  weaponIds: string[];
-  weaponLabels: string[];
-  swaps: NearMissSubSwap[];
-  touchesMultiStack: boolean;
-  beforeGearCount: number;
-  afterGearCount: number;
-  /** 実測の削減ギア数（>= 1） */
-  savedGears: number;
-  beforeChunksSum: number;
-  afterChunksSum: number;
-  /** 実測の節約かけら数（>= 0） */
-  savedChunks: number;
-  summaryText: string;
-}
-
-/** アドバイザーが適用・提案した1件の調整内容 */
-export interface MultiWeaponAdjustment {
-  /** 同一入力に対して決定論的に生成される一意ID（個別却下に利用） */
-  id: string;
-  level: MultiWeaponAdjustmentLevel;
-  weaponId: string;
-  weaponLabel: string;
-  slot: GearSlot;
-  /** Lv.1（部位スワップ）時の入替先スロット */
-  swapTargetSlot?: GearSlot;
-  summaryText: string;
-  fromAbility: AbilityId;
-  toAbility: AbilityId;
-  estimatedSavedChunks: number;
-  estimatedSavedGears: number;
-  /** 個別却下可能か（Lv.2〜Lv.4 は true、完全無劣化の Lv.1 は false） */
-  rejectable: boolean;
-  /** 複数積み（元2枠以上またはメイン同種）から1枠調整したか */
-  touchesMultiStack?: boolean;
-  /** 自動調整かユーザーの手動ニアミス採用か */
-  source?: 'auto' | 'manual_near_miss';
 }
 
 /** 「まずこの1着から作る」優先順位ロードマップの1ステップ */
@@ -481,7 +412,7 @@ export interface CraftingRoadmapStep {
   practiceTip: string | null;
 }
 
-/** 1〜4ブキ最適化の全体結果 */
+/** 1〜4ブキ最適化（またはそのまま作成）の全体結果 */
 export interface MultiWeaponOptimizationResult {
   weapons: CompleteMultiWeaponEntry[];
   physicalGears: SharedPhysicalGearPlan[];
@@ -495,9 +426,8 @@ export interface MultiWeaponOptimizationResult {
   individualOptimizedChunksSum: number;
   savedChunksVsRaw: number;
   savedChunksVsIndividualOptimal: number;
-  nearMissHints: NearMissOverlapHint[];
-  /** この解で適用された自動調整（Lv.1〜Lv.4）の一覧 */
-  appliedAdjustments: MultiWeaponAdjustment[];
+  /** Lv.1（通常メインの0GP差部位スワップ）が発生したときのみ記録 */
+  slotSwaps: SlotSwapNote[];
   /** 持ってるギアとマッチした物理ギア総数 */
   ownedGearReusedCount: number;
   /** 追加0個でそのまま流用できる持ってるギア数 */
@@ -506,17 +436,16 @@ export interface MultiWeaponOptimizationResult {
   ownedGearSavedChunks: number;
 }
 
-/** 「理想のまま作る（strict）」vs「少し調整して安くする（flexible）」の2プラン比較結果 */
+/** 「カケラ最小（optimized）」vs「そのまま作成（as_entered）」の完全無劣化2プラン比較結果 */
 export interface MultiWeaponPlanComparison {
-  strictResult: MultiWeaponOptimizationResult;
-  flexibleResult: MultiWeaponOptimizationResult;
-  rejectedAdjustmentIds: string[];
-  rejectedAdjustments: MultiWeaponAdjustment[];
-  flexibleSavedGearsVsStrict: number;
-  flexibleSavedChunksVsStrict: number;
-  hasMeaningfulFlexibleGain: boolean;
-  /** 現在の flexibleResult から、さらに1〜2枠のサブ入れ替えで実測1ギア以上削減できる追加候補（最大5件） */
-  actionableNearMissCandidates: ActionableNearMissCandidate[];
-  /** 現在 flexibleResult に適用中の手動非破壊オーバーレイ一覧 */
-  appliedManualOverrides: AcceptedNearMissOverride[];
+  /** カケラ最小（ブキ内/横断サブ交換 + Lv.1 0GP部位スワップ + 持ってるギア1対1流用） */
+  optimizedResult: MultiWeaponOptimizationResult;
+  /** そのまま作成（入力どおり配置の個別作成 + 持ってるギア1対1流用） */
+  asEnteredResult: MultiWeaponOptimizationResult;
+  /** asEnteredResult.totalPhysicalGearCount - optimizedResult.totalPhysicalGearCount（0以上） */
+  savedGearsVsAsEntered: number;
+  /** asEnteredResult.totalChunksNeededSum - optimizedResult.totalChunksNeededSum（0以上） */
+  savedChunksVsAsEntered: number;
+  /** カケラ最小とそのまま作成に実質的な差があるか */
+  hasOptimizationGain: boolean;
 }

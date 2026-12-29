@@ -367,9 +367,9 @@ export function buildMultiWeaponShareText(
   const weaponNames = result.weapons.map((w) => w.label).join(' / ');
   const isMulti = result.weapons.length >= 2;
   const planLabel =
-    options?.planVariant === 'strict'
-      ? '理想のまま作る'
-      : '少し調整して安くする（おすすめ）';
+    options?.planVariant === 'as_entered'
+      ? 'そのまま作成'
+      : 'カケラ最小（おすすめ）';
 
   const gearById = new Map(result.physicalGears.map((g) => [g.id, g]));
   const orderedGears =
@@ -406,11 +406,11 @@ export function buildMultiWeaponShareText(
     return `・${prefix} [${SLOT_LABELS[gear.slot]}${gear.isShared ? ` / ${roleTag}` : ''}] ${mainShort} | サブ: ${subsText}（${costLabel}）`;
   });
 
-  const adjustmentLines =
-    result.appliedAdjustments.length > 0
+  const slotSwapLines =
+    result.slotSwaps.length > 0
       ? [
-          '調整内容:',
-          ...result.appliedAdjustments.map((adj) => `  - ${adj.summaryText}`),
+          '※性能そのまま（0GP差）で通常メインの部位を入れ替えています:',
+          ...result.slotSwaps.map((s) => `  - ${s.summaryText}`),
         ]
       : [];
 
@@ -419,7 +419,7 @@ export function buildMultiWeaponShareText(
     result.totalPhysicalGearCount - result.ownedGearExactReuseCount,
   );
   const gearSummaryLine = isMulti
-    ? `作るギア数: ${workGearCount}個（全${result.totalPhysicalGearCount}ギア／個別${result.individualGearCount}個から-${result.savedGearCount}個削減）`
+    ? `作るギア数: ${workGearCount}個（全${result.totalPhysicalGearCount}ギア${result.savedGearCount > 0 ? `／個別${result.individualGearCount}個から-${result.savedGearCount}個削減` : ''}）`
     : `作るギア数: ${workGearCount}個（全${result.totalPhysicalGearCount}ギア）`;
   const chunkSummaryLine =
     result.savedChunksVsRaw > 0
@@ -431,7 +431,7 @@ export function buildMultiWeaponShareText(
     `対象ブキ: ${weaponNames}`,
     gearSummaryLine,
     chunkSummaryLine,
-    ...adjustmentLines,
+    ...slotSwapLines,
     ...gearLines,
     shareUrl,
   ].join('\n');

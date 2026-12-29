@@ -26,10 +26,7 @@ import {
   evaluateGesotownMatches,
   useGesotownData,
 } from './features/gesotown';
-import type {
-  ActionableNearMissCandidate,
-  SharedPhysicalGearPlan,
-} from './types/gear';
+import type { SharedPhysicalGearPlan } from './types/gear';
 
 type MainTab = 'build' | 'blueprint' | 'gesotown';
 
@@ -60,11 +57,6 @@ export function App() {
     clearWeaponSlot,
     loadDemoSample,
     setPlanVariant,
-    rejectAdjustment,
-    restoreAdjustment,
-    resetRejectedAdjustments,
-    applyNearMissCandidate,
-    revertNearMissOverride,
     addOwnedGear,
     updateOwnedGear,
     duplicateOwnedGear,
@@ -341,37 +333,6 @@ export function App() {
     }
   };
 
-  const handleRejectAdjustment = (adjustmentId: string) => {
-    rejectAdjustment(adjustmentId);
-    showToast('この変更を却下して再計算しました');
-  };
-
-  const handleRestoreAdjustment = (adjustmentId: string) => {
-    restoreAdjustment(adjustmentId);
-    showToast('変更を元に戻して再計算しました');
-  };
-
-  const handleResetRejectedAdjustments = () => {
-    resetRejectedAdjustments();
-    showToast('却下した変更をすべて元に戻しました');
-  };
-
-  const handleApplyNearMissCandidate = (
-    candidate: ActionableNearMissCandidate,
-  ) => {
-    applyNearMissCandidate(candidate);
-    showToast(
-      candidate.savedChunks > 0
-        ? `入れ替えを適用しました（-${candidate.savedGears}ギア・-${candidate.savedChunks}個）`
-        : `入れ替えを適用しました（-${candidate.savedGears}ギア）`,
-    );
-  };
-
-  const handleRevertNearMissOverride = (overrideId: string) => {
-    revertNearMissOverride(overrideId);
-    showToast('入れ替えを元に戻しました');
-  };
-
   const workGearCount = activeResult
     ? Math.max(
         0,
@@ -558,11 +519,6 @@ export function App() {
             highPriorityGearIds={highPriorityGesotownGearIds}
             missingSummary={missingSummary}
             onSelectPlanVariant={setPlanVariant}
-            onRejectAdjustment={handleRejectAdjustment}
-            onRestoreAdjustment={handleRestoreAdjustment}
-            onResetRejectedAdjustments={handleResetRejectedAdjustments}
-            onApplyNearMissCandidate={handleApplyNearMissCandidate}
-            onRevertNearMissOverride={handleRevertNearMissOverride}
             onMarkGearCrafted={handleMarkGearCrafted}
             onOpenSaveBuild={
               isViewingSharedPlan
@@ -615,9 +571,19 @@ export function App() {
                     {activeResult.totalChunksNeededSum}個
                   </span>
                 </p>
-                {activeResult.savedChunksVsRaw > 0 ? (
+                {comparison?.hasOptimizationGain && planVariant === 'as_entered' ? (
+                  <p className="truncate text-[10px] font-bold text-slate-500">
+                    {activeResult.ownedGearSavedChunks > 0
+                      ? `入力した配置のまま（手持ち流用 -${activeResult.ownedGearSavedChunks}個）`
+                      : '入力した配置のまま'}
+                  </p>
+                ) : comparison && comparison.savedChunksVsAsEntered > 0 ? (
                   <p className="truncate text-[10px] font-bold text-emerald-700">
-                    最安プランで -{activeResult.savedChunksVsRaw}個お得
+                    そのまま作成より -{comparison.savedChunksVsAsEntered}個お得
+                  </p>
+                ) : activeResult.ownedGearSavedChunks > 0 ? (
+                  <p className="truncate text-[10px] font-bold text-emerald-700">
+                    持ってるギア流用で -{activeResult.ownedGearSavedChunks}個お得
                   </p>
                 ) : null}
               </div>

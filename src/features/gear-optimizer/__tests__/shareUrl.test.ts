@@ -62,24 +62,30 @@ describe('URLシェア ＆ テキストコピー (shareUrl)', () => {
     expect(decodeLegacySplanToWeaponEntries('corrupted')).toBeNull();
   });
 
-  it('3. buildMultiWeaponShareText が新プラン名・STEP順・在庫表記なしで簡潔に整形されること', () => {
+  it('3. buildMultiWeaponShareText が新プラン名（カケラ最小／そのまま作成）・STEP順・在庫表記なしで簡潔に整形されること', () => {
     const entries = createDefaultMultiWeaponEntries();
     const cmp = evaluateMultiWeaponPlanComparison(entries)!;
-    const roadmap = rankPhysicalGearsForCrafting(cmp.flexibleResult.physicalGears);
+    const roadmap = rankPhysicalGearsForCrafting(cmp.optimizedResult.physicalGears);
     const url = buildMultiWeaponShareUrl(
       entries,
       'https://yuu8600.github.io/ika-gear-navi/',
     );
 
-    const text = buildMultiWeaponShareText(cmp.flexibleResult, url, {
-      planVariant: 'flexible',
+    const optText = buildMultiWeaponShareText(cmp.optimizedResult, url, {
+      planVariant: 'optimized',
       roadmap,
     });
-    expect(text).toContain('少し調整して安くする（おすすめ）');
-    expect(text).toContain('スプラシューター / .52ガロン');
-    expect(text).toContain('STEP 1');
-    expect(text).not.toContain('手持ちかけら');
-    expect(text).not.toContain('不足');
-    expect(text).toContain(url);
+    expect(optText).toContain('カケラ最小（おすすめ）');
+    expect(optText).toContain('スプラシューター / .52ガロン');
+    expect(optText).toContain('STEP 1');
+    expect(optText).not.toContain('手持ちかけら');
+    expect(optText).not.toContain('不足');
+    expect(optText).not.toContain('少し調整して安くする');
+    expect(optText).toContain(url);
+
+    const asEnteredText = buildMultiWeaponShareText(cmp.asEnteredResult, url, {
+      planVariant: 'as_entered',
+    });
+    expect(asEnteredText).toContain('そのまま作成');
   });
 });
