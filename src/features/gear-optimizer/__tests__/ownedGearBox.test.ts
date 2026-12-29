@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { SharedPhysicalGearPlan } from '../../../types/gear';
 import {
   applyCraftedGearToOwnedBox,
+  buildBlueprintSubSlotStates,
   createOwnedGearItem,
   duplicateOwnedGearItem,
   loadOwnedGearsFromStorage,
@@ -12,6 +13,7 @@ import {
   ownedGearBoxToCandidates,
   sanitizeOwnedGearLabel,
   saveOwnedGearsToStorage,
+  toggleBlueprintSubOwnedInBox,
   updateOwnedGearItem,
 } from '../ownedGearBox';
 
@@ -244,6 +246,221 @@ describe('持ってるギア永続化＆作った！登録ヘルパー (ownedGea
     const limitRes = applyCraftedGearToOwnedBox(fullBox, newPhysicalGear, 7000);
     expect(limitRes.ok).toBe(false);
     expect(limitRes.error).toContain('上限');
+    expect(limitRes.items).toHaveLength(MAX_OWNED_GEARS);
+  });
+
+  it('5. buildBlueprintSubSlotStates：重複サブ時の所持割当と増分コスト（0/10/20/30）がスプラ3仕様どおりであること', () => {
+    // [イカ速, イカ速, 安全靴] で イカ速1枠所持済 → [済/0, 未/20, 未/10]
+    const states = buildBlueprintSubSlotStates({
+      subs: ['swim_speed_up', 'swim_speed_up', 'ink_resistance_up'],
+      ownedGearMatch: {
+        ownedGearId: 'o-1',
+        ownedGearLabel: 'テスト靴',
+        matchType: 'partial_overwrite',
+        keptSubs: ['swim_speed_up'],
+        addedSubs: ['swim_speed_up', 'ink_resistance_up'],
+        savedChunksByOwnedGear: 10,
+      },
+    });
+    expect(states).toEqual([
+      { index: 0, abilityId: 'swim_speed_up', isOwned: true, incrementalChunkCost: 0 },
+      { index: 1, abilityId: 'swim_speed_up', isOwned: false, incrementalChunkCost: 20 },
+      { index: 2, abilityId: 'ink_resistance_up', isOwned: false, incrementalChunkCost: 10 },
+    ]);
+
+    // 1.3構成（同種3枠）で所持0→1→2→3の増分コスト合計が 60→50→30→0
+    const s0 = buildBlueprintSubSlotStates({
+      subs: ['swim_speed_up', 'swim_speed_up', 'swim_speed_up'],
+    });
+    expect(s0.map((s) => s.incrementalChunkCost)).toEqual([10, 20, 30]);
+
+    const s2 = buildBlueprintSubSlotStates({
+      subs: ['swim_speed_up', 'swim_speed_up', 'swim_speed_up'],
+      ownedGearMatch: {
+        ownedGearId: 'o-1',
+        ownedGearLabel: 'テスト',
+        matchType: 'partial_overwrite',
+        keptSubs: ['swim_speed_up', 'swim_speed_up'],
+        addedSubs: ['swim_speed_up'],
+        savedChunksByOwnedGear: 30,
+      },
+    });
+    expect(s2.map((s) => [s.isOwned, s.incrementalChunkCost])).toEqual([
+      [true, 0],
+      [true, 0],
+      [false, 30],
+    ]);
+  });
+
+  it('6. toggleBlueprintSubOwnedInBox：自動作成・空枠追加・不要サブ上書き・自動削除・手動ギア保護・上限30着・永続化互換', () => {
+    const baseGear: SharedPhysicalGearPlan = {
+      id: 'mw-gear-1',
+      slot: 'shoes',
+      main: 'stealth_jump',
+      mainOwned: true,
+      subs: ['ink_resistance_up', 'quick_super_jump', 'sub_resistance_up'],
+      usedByWeaponIds: ['mw-1', 'mw-2'],
+      usedByWeaponLabels: ['スプラシューター', '.52ガロン'],
+      isShared: true,
+      mainChunkCost: 0,
+      mainRecipe: {},
+      subChunkCost: 30,
+      subChunksByAbility: {
+        ink_resistance_up: 10,
+        quick_super_jump: 10,
+        sub_resistance_up: 10,
+      },
+      totalChunkCost: 30,
+      recommendedBrands: [],
+      bestBrandScore: 0,
+    };
+
+    // ① 新規ギアの1枠目タップ → autoCreatedFromBlueprint: true で自動追加
+    const res1 = toggleBlueprintSubOwnedInBox([], baseGear, 0, 1000);
+    expect(res1.ok).toBe(true);
+    expect(res1.action).toBe('marked_owned');
+    expect(res1.completedGear).toBe(false);
+    expect(res1.items).toHaveLength(1);
+    expect(res1.items[0].autoCreatedFromBlueprint).toBe(true);
+    expect(res1.items[0].subs).toEqual(['ink_resistance_up', null, null]);
+    expect(res1.items[0].preferredGearKey).toBeTruthy();
+
+    // LocalStorage 往復で autoCreatedFromBlueprint と preferredGearKey が保持されること
+    saveOwnedGearsToStorage(res1.items);
+    const reloaded = loadOwnedGearsFromStorage();
+    expect(reloaded).toHaveLength(1);
+    expect(reloaded[0].autoCreatedFromBlueprint).toBe(true);
+    expect(reloaded[0].preferredGearKey).toBe(res1.items[0].preferredGearKey);
+
+    // ② 同じギアの2枠目タップ → 増殖せず既存エントリの空枠に入る
+    const matchedAfter1: SharedPhysicalGearPlan = {
+      ...baseGear,
+      ownedGearMatch: {
+        ownedGearId: res1.items[0].id,
+        ownedGearLabel: res1.items[0].label,
+        matchType: 'partial_overwrite',
+        keptSubs: ['ink_resistance_up'],
+        addedSubs: ['quick_super_jump', 'sub_resistance_up'],
+        savedChunksByOwnedGear: 10,
+      },
+    };
+    const res2 = toggleBlueprintSubOwnedInBox(res1.items, matchedAfter1, 1, 2000);
+    expect(res2.ok).toBe(true);
+    expect(res2.items).toHaveLength(1);
+    expect(res2.items[0].subs).toEqual([
+      'ink_resistance_up',
+      'quick_super_jump',
+      null,
+    ]);
+    expect(res2.completedGear).toBe(false);
+
+    // ③ 3枠目タップ → completedGear: true
+    const matchedAfter2: SharedPhysicalGearPlan = {
+      ...baseGear,
+      ownedGearMatch: {
+        ownedGearId: res1.items[0].id,
+        ownedGearLabel: res1.items[0].label,
+        matchType: 'partial_overwrite',
+        keptSubs: ['ink_resistance_up', 'quick_super_jump'],
+        addedSubs: ['sub_resistance_up'],
+        savedChunksByOwnedGear: 20,
+      },
+    };
+    const res3 = toggleBlueprintSubOwnedInBox(res2.items, matchedAfter2, 2, 3000);
+    expect(res3.ok).toBe(true);
+    expect(res3.completedGear).toBe(true);
+    expect(res3.items[0].subs).toEqual([
+      'ink_resistance_up',
+      'quick_super_jump',
+      'sub_resistance_up',
+    ]);
+
+    // ④ 自動作成ギアの最後の1枠を解除 → 全 null になり自動削除される
+    const unmarkLast = toggleBlueprintSubOwnedInBox(
+      res1.items,
+      matchedAfter1,
+      0,
+      4000,
+    );
+    expect(unmarkLast.ok).toBe(true);
+    expect(unmarkLast.action).toBe('unmarked_owned');
+    expect(unmarkLast.items).toHaveLength(0);
+
+    // ⑤ 空枠のない手動ギア（不要サブ付き）で未所持枠タップ → 不要サブ枠だけ上書きされ keptSubs は壊れない
+    const manualFull = createOwnedGearItem({
+      slot: 'shoes',
+      label: '手動登録ステジャ',
+      main: 'stealth_jump',
+      subs: ['ink_resistance_up', 'run_speed_up', 'special_saver'],
+      now: 1000,
+    });
+    const matchedManualFull: SharedPhysicalGearPlan = {
+      ...baseGear,
+      ownedGearMatch: {
+        ownedGearId: manualFull.id,
+        ownedGearLabel: manualFull.label,
+        matchType: 'partial_overwrite',
+        keptSubs: ['ink_resistance_up'],
+        addedSubs: ['quick_super_jump', 'sub_resistance_up'],
+        savedChunksByOwnedGear: 10,
+      },
+    };
+    const resOverwrite = toggleBlueprintSubOwnedInBox(
+      [manualFull],
+      matchedManualFull,
+      1,
+      5000,
+    );
+    expect(resOverwrite.ok).toBe(true);
+    expect(resOverwrite.items[0].subs).toEqual([
+      'ink_resistance_up',
+      'quick_super_jump',
+      'special_saver',
+    ]);
+
+    // ⑥ 手動登録ギアの全枠を解除しても削除されず [null, null, null] で保持される
+    const manualOne = createOwnedGearItem({
+      slot: 'shoes',
+      label: '手動1枠ギア',
+      main: 'stealth_jump',
+      subs: ['ink_resistance_up', null, null],
+      now: 1000,
+    });
+    const matchedManualOne: SharedPhysicalGearPlan = {
+      ...baseGear,
+      ownedGearMatch: {
+        ownedGearId: manualOne.id,
+        ownedGearLabel: manualOne.label,
+        matchType: 'partial_overwrite',
+        keptSubs: ['ink_resistance_up'],
+        addedSubs: ['quick_super_jump', 'sub_resistance_up'],
+        savedChunksByOwnedGear: 10,
+      },
+    };
+    const resManualUnmark = toggleBlueprintSubOwnedInBox(
+      [manualOne],
+      matchedManualOne,
+      0,
+      6000,
+    );
+    expect(resManualUnmark.ok).toBe(true);
+    expect(resManualUnmark.items).toHaveLength(1);
+    expect(resManualUnmark.items[0].subs).toEqual([null, null, null]);
+
+    // ⑦ 上限30着到達時に新規ギアをタップすると安全にエラーを返す
+    const fullBox = Array.from({ length: MAX_OWNED_GEARS }, (_, idx) =>
+      createOwnedGearItem({
+        slot: 'head',
+        label: `既存${idx + 1}`,
+        main: 'swim_speed_up',
+        subs: [null, null, null],
+        existingIds: [],
+        now: 100 + idx,
+      }),
+    );
+    const limitRes = toggleBlueprintSubOwnedInBox(fullBox, baseGear, 0, 7000);
+    expect(limitRes.ok).toBe(false);
+    expect(limitRes.error).toContain('30着');
     expect(limitRes.items).toHaveLength(MAX_OWNED_GEARS);
   });
 });

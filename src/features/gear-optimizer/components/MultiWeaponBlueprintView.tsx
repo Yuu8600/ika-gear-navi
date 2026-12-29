@@ -23,6 +23,7 @@ import {
   MIN_MULTI_WEAPONS,
   rankPhysicalGearsForCrafting,
 } from '../multiWeaponOptimizer';
+import { buildBlueprintSubSlotStates } from '../ownedGearBox';
 import {
   buildMultiWeaponShareText,
   buildMultiWeaponShareUrl,
@@ -38,6 +39,10 @@ interface MultiWeaponBlueprintViewProps {
   missingSummary: MultiWeaponMissingSummary;
   onSelectPlanVariant: (variant: MultiWeaponPlanVariant) => void;
   onMarkGearCrafted: (gear: SharedPhysicalGearPlan) => void;
+  onToggleGearSubOwned: (
+    gear: SharedPhysicalGearPlan,
+    subIndex: 0 | 1 | 2,
+  ) => void;
   onOpenSaveBuild: () => void;
   onGoToBuildTab: () => void;
   onNotify: (message: string) => void;
@@ -53,6 +58,7 @@ export function MultiWeaponBlueprintView({
   missingSummary,
   onSelectPlanVariant,
   onMarkGearCrafted,
+  onToggleGearSubOwned,
   onOpenSaveBuild,
   onGoToBuildTab,
   onNotify,
@@ -491,22 +497,28 @@ export function MultiWeaponBlueprintView({
 
       {/* 4. 「まずこの1着から作る」優先順位ロードマップ ＆ 作るギア詳細カード一覧 */}
       <section aria-label="まずこの1着から作る優先ロードマップ" className="space-y-3">
-        <div className="flex items-baseline justify-between gap-2 px-0.5">
-          <h2 className="text-xs font-extrabold text-slate-900">
-            まずこの1着から作る（優先順位ロードマップ）
-          </h2>
-          <span className="text-[10px] font-bold text-slate-500">
-            作業 {workRoadmapSteps.length}着
-            {exactRoadmapSteps.length > 0
-              ? ` ／ 準備OK ${exactRoadmapSteps.length}着`
-              : ''}
-          </span>
+        <div className="space-y-1 px-0.5">
+          <div className="flex items-baseline justify-between gap-2">
+            <h2 className="text-xs font-extrabold text-slate-900">
+              まずこの1着から作る（優先順位ロードマップ）
+            </h2>
+            <span className="text-[10px] font-bold text-slate-500">
+              作業 {workRoadmapSteps.length}着
+              {exactRoadmapSteps.length > 0
+                ? ` ／ 準備OK ${exactRoadmapSteps.length}着`
+                : ''}
+            </span>
+          </div>
+          <p className="rounded-xl bg-cyan-50/70 px-2.5 py-1.5 text-[11px] leading-snug font-bold text-cyan-950 ring-1 ring-cyan-200/70">
+            💡 もう付いているサブをタップすると、必要かけらから即座に差し引かれます（自動で「持ってるギア」に保存）
+          </p>
         </div>
 
         {/* 手持ちそのまま流用（準備OK・追加0個）カード */}
         {exactRoadmapSteps.map((step) => {
           const gear = gearById.get(step.gearId);
           if (!gear) return null;
+          const subStates = buildBlueprintSubSlotStates(gear);
           return (
             <article
               key={gear.id}
@@ -546,19 +558,34 @@ export function MultiWeaponBlueprintView({
                   ＋
                 </span>
                 <div className="grid min-w-0 flex-1 grid-cols-3 gap-1.5">
-                  {gear.subs.map((subId, sIdx) => (
-                    <div
-                      key={sIdx}
-                      className="flex flex-col items-center justify-center rounded-xl border border-emerald-200 bg-emerald-50/40 px-1 py-1.5"
-                    >
-                      <AbilityBadge
-                        abilityId={subId}
-                        variant="tile-sm"
-                        countBadge="所持"
-                        className="w-full"
-                      />
-                    </div>
-                  ))}
+                  {subStates.map((slotState) => {
+                    const subMaster = ABILITY_MAP[slotState.abilityId];
+                    return (
+                      <button
+                        key={slotState.index}
+                        type="button"
+                        aria-pressed={slotState.isOwned}
+                        aria-label={`${SLOT_LABELS[gear.slot]}のサブ${slotState.index + 1} ${subMaster.nameJa}（所持済・タップで解除）`}
+                        onClick={() => onToggleGearSubOwned(gear, slotState.index)}
+                        className="relative flex min-h-[64px] flex-col items-center justify-between rounded-xl border-2 border-emerald-500 bg-emerald-50 px-1 py-1.5 transition hover:bg-emerald-100/70 active:scale-[0.97]"
+                      >
+                        <span
+                          aria-hidden="true"
+                          className="absolute -top-1.5 -right-1.5 inline-flex h-4 w-4 items-center justify-center rounded-full bg-emerald-600 text-white shadow-2xs"
+                        >
+                          <CheckIcon className="h-2.5 w-2.5" />
+                        </span>
+                        <AbilityBadge
+                          abilityId={slotState.abilityId}
+                          variant="tile-sm"
+                          className="w-full"
+                        />
+                        <span className="mt-1 text-[10px] leading-none font-extrabold text-emerald-800">
+                          所持済
+                        </span>
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
             </article>
@@ -572,23 +599,7 @@ export function MultiWeaponBlueprintView({
           const mainMaster = ABILITY_MAP[gear.main];
           const topBrands = gear.recommendedBrands.slice(0, 3);
           const ownedMatch = gear.ownedGearMatch;
-
-          // partial_overwrite 用に各サブ枠が所持済か上書きかを判定
-          const keptCounter = new Map<NormalAbilityId, number>();
-          if (ownedMatch) {
-            for (const k of ownedMatch.keptSubs) {
-              keptCounter.set(k, (keptCounter.get(k) ?? 0) + 1);
-            }
-          }
-          const subKeptFlags = gear.subs.map((subId) => {
-            if (!ownedMatch) return false;
-            const rem = keptCounter.get(subId) ?? 0;
-            if (rem > 0) {
-              keptCounter.set(subId, rem - 1);
-              return true;
-            }
-            return false;
-          });
+          const subStates = buildBlueprintSubSlotStates(gear);
 
           return (
             <article
@@ -680,28 +691,50 @@ export function MultiWeaponBlueprintView({
                 </span>
 
                 <div className="grid min-w-0 flex-1 grid-cols-3 gap-1.5">
-                  {gear.subs.map((subId, sIdx) => {
-                    const isKept = subKeptFlags[sIdx];
+                  {subStates.map((slotState) => {
+                    const subMaster = ABILITY_MAP[slotState.abilityId];
                     return (
-                      <div
-                        key={sIdx}
-                        className={`flex flex-col items-center justify-center rounded-xl border px-1 py-1.5 ${
-                          isKept
-                            ? 'border-emerald-300 bg-emerald-50/60'
-                            : ownedMatch
-                              ? 'border-amber-300 bg-amber-50/40'
-                              : 'border-slate-200 bg-white'
+                      <button
+                        key={slotState.index}
+                        type="button"
+                        aria-pressed={slotState.isOwned}
+                        aria-label={`${SLOT_LABELS[gear.slot]}のサブ${slotState.index + 1} ${subMaster.nameJa}（${
+                          slotState.isOwned
+                            ? '所持済・タップで解除'
+                            : `未所持・+${slotState.incrementalChunkCost}個・タップで所持済にする`
+                        }）`}
+                        onClick={() => onToggleGearSubOwned(gear, slotState.index)}
+                        className={`relative flex min-h-[64px] flex-col items-center justify-between rounded-xl px-1 py-1.5 transition active:scale-[0.97] ${
+                          slotState.isOwned
+                            ? 'border-2 border-emerald-500 bg-emerald-50 hover:bg-emerald-100/70'
+                            : 'border border-slate-300 bg-white shadow-2xs hover:border-cyan-400 hover:bg-cyan-50/40'
                         }`}
                       >
+                        {slotState.isOwned ? (
+                          <span
+                            aria-hidden="true"
+                            className="absolute -top-1.5 -right-1.5 inline-flex h-4 w-4 items-center justify-center rounded-full bg-emerald-600 text-white shadow-2xs"
+                          >
+                            <CheckIcon className="h-2.5 w-2.5" />
+                          </span>
+                        ) : null}
                         <AbilityBadge
-                          abilityId={subId}
+                          abilityId={slotState.abilityId}
                           variant="tile-sm"
-                          countBadge={
-                            ownedMatch ? (isKept ? '所持済' : '上書き') : undefined
-                          }
                           className="w-full"
                         />
-                      </div>
+                        <span
+                          className={`mt-1 text-[10px] leading-none font-extrabold ${
+                            slotState.isOwned
+                              ? 'text-emerald-800'
+                              : 'text-cyan-800'
+                          }`}
+                        >
+                          {slotState.isOwned
+                            ? '所持済'
+                            : `+${slotState.incrementalChunkCost}個`}
+                        </span>
+                      </button>
                     );
                   })}
                 </div>

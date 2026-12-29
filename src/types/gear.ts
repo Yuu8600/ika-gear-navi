@@ -334,6 +334,10 @@ export interface OwnedGearItem {
   subs: [NormalAbilityId | null, NormalAbilityId | null, NormalAbilityId | null];
   createdAt: number;
   updatedAt: number;
+  /** 設計図のサブ枠タップから自動作成されたエントリか（全枠解除時の自動削除判定用） */
+  autoCreatedFromBlueprint?: boolean;
+  /** 同(slot, main)ギアが複数あるときの安定した割り当て用親和キー */
+  preferredGearKey?: string;
 }
 
 /** 最適化エンジンへ渡す持ってるギア候補 */
@@ -343,6 +347,16 @@ export interface OwnedGearCandidate {
   label: string;
   main: AbilityId;
   subs: [NormalAbilityId | null, NormalAbilityId | null, NormalAbilityId | null];
+  preferredGearKey?: string;
+}
+
+/** 設計図カードのサブ1枠ごとの所持状態と次かけらコスト */
+export interface BlueprintSubSlotState {
+  index: 0 | 1 | 2;
+  abilityId: NormalAbilityId;
+  isOwned: boolean;
+  /** 未所持なら次に付けるときの増分コスト（10/20/30）、所持済なら 0 */
+  incrementalChunkCost: number;
 }
 
 /** 持ってるギアの流用種別（exact_reuse=追加0個そのまま使用, partial_overwrite=一部上書き・追加） */

@@ -88,7 +88,7 @@ export function IntroGuideCard({
             ② 設計図
           </span>
           <span className="mt-0.5 text-[10px] leading-snug text-slate-500">
-            安く作る順番を確認・作ったら「作った！」
+            所持済サブをタップで自動差し引き
           </span>
         </li>
         <li className="flex flex-col items-center rounded-xl border border-slate-200/80 bg-white/90 px-1.5 py-2 text-center">

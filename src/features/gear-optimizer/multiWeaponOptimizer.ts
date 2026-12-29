@@ -1013,23 +1013,56 @@ export function applyOwnedGearMatchingToResult(
     if (groupOwned.length === 0) continue;
 
     // 各物理ギアに対し上位 gearIndices.length 件の候補だけを抽出（1対1最適解を保証しつつ高速化）
+    const computeAffinity = (
+      gear: SharedPhysicalGearPlan,
+      owned: OwnedGearCandidate,
+    ): number => {
+      let score = 0;
+      if (owned.preferredGearKey) {
+        const sortedSubs = [...gear.subs].sort(
+          (a, b) =>
+            (NORMAL_INDEX_MAP.get(a) ?? 0) - (NORMAL_INDEX_MAP.get(b) ?? 0),
+        );
+        const gearKey = `${gear.slot}|${gear.main}|${sortedSubs.join(',')}`;
+        if (owned.preferredGearKey === gearKey) {
+          score += 4;
+        }
+      }
+      if (
+        gear.usedByWeaponLabels.some((w) => {
+          const short = w.trim().slice(0, 6);
+          return short.length > 0 && owned.label.includes(short);
+        })
+      ) {
+        score += 1;
+      }
+      return score;
+    };
+
     const perGearCandidates = gearIndices.map((gIdx) => {
       const gear = result.physicalGears[gIdx];
       const cands: Array<{
         ownedIdx: number;
         owned: OwnedGearCandidate;
         evalRes: OwnedGearOverwriteEvaluation;
+        affinity: number;
       }> = [];
       for (let oi = 0; oi < groupOwned.length; oi++) {
         const evalRes = evaluateOwnedGearOverwriteCost(gear, groupOwned[oi].owned);
         if (evalRes) {
-          cands.push({ ownedIdx: oi, owned: groupOwned[oi].owned, evalRes });
+          cands.push({
+            ownedIdx: oi,
+            owned: groupOwned[oi].owned,
+            evalRes,
+            affinity: computeAffinity(gear, groupOwned[oi].owned),
+          });
         }
       }
       cands.sort(
         (a, b) =>
           b.evalRes.savedChunks - a.evalRes.savedChunks ||
           a.evalRes.diffSubCost - b.evalRes.diffSubCost ||
+          b.affinity - a.affinity ||
           a.ownedIdx - b.ownedIdx,
       );
       return cands.slice(0, gearIndices.length);
@@ -1037,21 +1070,44 @@ export function applyOwnedGearMatchingToResult(
 
     const usedOwned = new Set<number>();
     const currentChoice: Array<
-      { ownedIdx: number; owned: OwnedGearCandidate; evalRes: OwnedGearOverwriteEvaluation } | null
+      | {
+          ownedIdx: number;
+          owned: OwnedGearCandidate;
+          evalRes: OwnedGearOverwriteEvaluation;
+          affinity: number;
+        }
+      | null
     > = new Array(gearIndices.length).fill(null);
 
     let bestChoice: typeof currentChoice = [...currentChoice];
     let bestSaved = 0;
     let bestExactCount = 0;
+    let bestKeptSubs = 0;
+    let bestAffinity = -1;
 
-    const searchAssign = (pos: number, accSaved: number, accExact: number) => {
+    const searchAssign = (
+      pos: number,
+      accSaved: number,
+      accExact: number,
+      accKept: number,
+      accAffinity: number,
+    ) => {
       if (pos === gearIndices.length) {
-        if (
+        const isBetter =
           accSaved > bestSaved ||
-          (accSaved === bestSaved && accExact > bestExactCount)
-        ) {
+          (accSaved === bestSaved && accExact > bestExactCount) ||
+          (accSaved === bestSaved &&
+            accExact === bestExactCount &&
+            accKept > bestKeptSubs) ||
+          (accSaved === bestSaved &&
+            accExact === bestExactCount &&
+            accKept === bestKeptSubs &&
+            accAffinity > bestAffinity);
+        if (isBetter) {
           bestSaved = accSaved;
           bestExactCount = accExact;
+          bestKeptSubs = accKept;
+          bestAffinity = accAffinity;
           bestChoice = [...currentChoice];
         }
         return;
@@ -1066,6 +1122,8 @@ export function applyOwnedGearMatchingToResult(
           pos + 1,
           accSaved + cand.evalRes.savedChunks,
           accExact + (cand.evalRes.matchType === 'exact_reuse' ? 1 : 0),
+          accKept + cand.evalRes.keptSubs.length,
+          accAffinity + cand.affinity,
         );
         currentChoice[pos] = null;
         usedOwned.delete(cand.ownedIdx);
@@ -1073,10 +1131,10 @@ export function applyOwnedGearMatchingToResult(
 
       // 未割当の枝
       currentChoice[pos] = null;
-      searchAssign(pos + 1, accSaved, accExact);
+      searchAssign(pos + 1, accSaved, accExact, accKept, accAffinity);
     };
 
-    searchAssign(0, 0, 0);
+    searchAssign(0, 0, 0, 0, 0);
 
     for (let pos = 0; pos < gearIndices.length; pos++) {
       const chosen = bestChoice[pos];

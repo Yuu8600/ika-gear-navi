@@ -13,6 +13,7 @@ import {
   loadIntroDismissed,
   saveIntroDismissed,
 } from './components';
+import { ABILITY_MAP } from './data';
 import { BuildTab } from './features/gear-optimizer/components/BuildTab';
 import { MultiWeaponBlueprintView } from './features/gear-optimizer/components/MultiWeaponBlueprintView';
 import { OwnedGearBoxModal } from './features/gear-optimizer/components/OwnedGearBoxModal';
@@ -50,9 +51,7 @@ export function App() {
     removeWeapon,
     setWeaponLabel,
     setWeaponSlotMain,
-    toggleWeaponSlotMainOwned,
     setWeaponSlotSub,
-    toggleWeaponSlotSubOwned,
     applyWeaponSlotMain13,
     clearWeaponSlot,
     loadDemoSample,
@@ -62,6 +61,7 @@ export function App() {
     duplicateOwnedGear,
     removeOwnedGear,
     markPhysicalGearAsCrafted,
+    togglePhysicalGearSubOwned,
     saveCurrentAsNewBuild,
     saveSharedPlanToSavedBuilds,
     overwriteActiveSavedBuild,
@@ -333,6 +333,29 @@ export function App() {
     }
   };
 
+  const handleToggleGearSubOwned = (
+    physicalGear: SharedPhysicalGearPlan,
+    subIndex: 0 | 1 | 2,
+  ) => {
+    const res = togglePhysicalGearSubOwned(physicalGear, subIndex);
+    if (!res.ok) {
+      if (res.error) showToast(res.error);
+      return;
+    }
+    if (res.completedGear) {
+      showToast('ギアが完成しました！（準備OKに移動）');
+      return;
+    }
+    if (res.abilityId) {
+      const shortName = ABILITY_MAP[res.abilityId].shortNameJa;
+      if (res.action === 'marked_owned') {
+        showToast(`${shortName}を「所持済」にしました`);
+      } else if (res.action === 'unmarked_owned') {
+        showToast(`${shortName}の「所持済」を解除しました`);
+      }
+    }
+  };
+
   const workGearCount = activeResult
     ? Math.max(
         0,
@@ -505,9 +528,7 @@ export function App() {
             onRemoveWeapon={removeWeapon}
             onChangeWeaponLabel={setWeaponLabel}
             onSetWeaponSlotMain={setWeaponSlotMain}
-            onToggleWeaponSlotMainOwned={toggleWeaponSlotMainOwned}
             onSetWeaponSlotSub={setWeaponSlotSub}
-            onToggleWeaponSlotSubOwned={toggleWeaponSlotSubOwned}
             onApplyWeaponSlotMain13={applyWeaponSlotMain13}
             onClearWeaponSlot={clearWeaponSlot}
           />
@@ -520,6 +541,7 @@ export function App() {
             missingSummary={missingSummary}
             onSelectPlanVariant={setPlanVariant}
             onMarkGearCrafted={handleMarkGearCrafted}
+            onToggleGearSubOwned={handleToggleGearSubOwned}
             onOpenSaveBuild={
               isViewingSharedPlan
                 ? handleOpenSaveSharedPreview
