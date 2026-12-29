@@ -28,6 +28,7 @@ import {
   encodeMultiWeaponPlanToQuery,
 } from '../features/gear-optimizer/shareUrl';
 import { GEAR_PLAN_STORAGE_KEY } from '../features/gear-optimizer/useGearPlanState';
+import type { CompleteMultiWeaponEntry } from '../types/gear';
 import type { SanitizedGesotownData } from '../types/gesotown';
 
 const SAMPLE_GESOTOWN_DATA: SanitizedGesotownData = {
@@ -77,7 +78,7 @@ function mockFetchGesotown(data: SanitizedGesotownData | null = SAMPLE_GESOTOWN_
   );
 }
 
-describe('イカギア最安ナビ 完全1本道UI統合テスト', () => {
+describe('イカギア最安ナビ 完全無劣化（カケラ最小 vs そのまま作成）UI統合テスト', () => {
   beforeEach(() => {
     window.localStorage.clear();
     window.history.replaceState(null, '', '/');
@@ -90,7 +91,7 @@ describe('イカギア最安ナビ 完全1本道UI統合テスト', () => {
     vi.unstubAllGlobals();
   });
 
-  it('1. 初期表示＆認知負荷削減チェック：廃止UI・文言が存在せず、完全1本道UIと日常語ラベルが表示されること', () => {
+  it('1. 初期表示＆廃止文言チェック：「カケラ最小」「そのまま作成」が表示され、妥協・書き換え系文言が存在しないこと', () => {
     render(<App />);
 
     // ヘッダーは「持ってるギア」と「?」のみ
@@ -111,21 +112,23 @@ describe('イカギア最安ナビ 完全1本道UI統合テスト', () => {
     expect(screen.getByText('スプラシューター')).toBeInTheDocument();
     expect(screen.getByText('.52ガロン')).toBeInTheDocument();
     expect(
-      screen.getByRole('radio', { name: /少し調整して安くする/ }),
+      screen.getByRole('radio', { name: /カケラ最小/ }),
     ).toHaveAttribute('aria-checked', 'true');
     expect(
-      screen.getByRole('radio', { name: /理想のまま作る/ }),
+      screen.getByRole('radio', { name: /そのまま作成/ }),
     ).toHaveAttribute('aria-checked', 'false');
 
-    // 廃止された概念・文言が画面に1つも存在しないこと
+    // 廃止された概念・妥協文言が画面に1つも存在しないこと
     const bodyText = document.body.textContent ?? '';
     for (const forbidden of [
       '自由ギア',
       '手持ちかけら',
       'Ver.12',
-      '自由ギアへ送る',
-      '1ブキ構成',
-      '複数ブキ兼用',
+      '少し調整して安くする',
+      'この変更をやめる',
+      'あと少しで兼用できる候補',
+      'この入れ替えで兼用する',
+      '妥協',
     ]) {
       expect(bodyText).not.toContain(forbidden);
     }
@@ -138,7 +141,6 @@ describe('イカギア最安ナビ 完全1本道UI統合テスト', () => {
       screen.getByRole('region', { name: '使い方ガイド' }),
     ).toBeInTheDocument();
 
-    // 閉じると LocalStorage に保存され、再マウント後も閉じたまま
     fireEvent.click(screen.getByRole('button', { name: 'わかった（閉じる）' }));
     expect(window.localStorage.getItem(INTRO_DISMISSED_STORAGE_KEY)).toBe('1');
     expect(
@@ -151,18 +153,16 @@ describe('イカギア最安ナビ 完全1本道UI統合テスト', () => {
       screen.queryByRole('region', { name: '使い方ガイド' }),
     ).not.toBeInTheDocument();
 
-    // ヘッダー「？」で再表示 → 体験デモCTAでタブ2へ遷移
     fireEvent.click(screen.getByRole('button', { name: '使い方を表示' }));
     fireEvent.click(
       screen.getByRole('button', {
-        name: /例を見る：2ブキの使い回し設計図と節約プランを体験/,
+        name: /例を見る：2ブキのカケラ最小設計図とそのまま作成を比較/,
       }),
     );
     expect(
       screen.getByRole('region', { name: 'まずこの1着から作る優先ロードマップ' }),
     ).toBeInTheDocument();
 
-    // 免責モーダル
     fireEvent.click(
       screen.getByRole('button', { name: 'このサイトについて・プライバシー' }),
     );
@@ -171,10 +171,9 @@ describe('イカギア最安ナビ 完全1本道UI統合テスト', () => {
     ).toBeInTheDocument();
   });
 
-  it('3. 1ブキ選択フロー：2本→1本に減らすと使い回しマトリクスが非表示になり、1ブキ最安サマリーが表示されること', () => {
+  it('3. 1ブキ選択フロー：2本→1本に減らすと使い回しマトリクスが非表示になり、1ブキ設計図が表示されること', () => {
     render(<App />);
 
-    // .52ガロンを削除して1ブキ（スプラシューターのみ）にする
     fireEvent.click(screen.getByRole('button', { name: '.52ガロンを削除' }));
     expect(screen.queryByText('.52ガロン')).not.toBeInTheDocument();
     expect(
@@ -184,67 +183,72 @@ describe('イカギア最安ナビ 完全1本道UI統合テスト', () => {
     ).toBeInTheDocument();
     expect(screen.getByText('最安構成プレビュー')).toBeInTheDocument();
 
-    // タブ2「② 設計図」へ遷移 → 使い回しマトリクスは非表示、STEP 1 ロードマップは表示
     fireEvent.click(screen.getAllByRole('button', { name: /② 設計図/ })[0]);
     expect(
       screen.queryByRole('region', { name: 'ギア使い回しマトリクス' }),
     ).not.toBeInTheDocument();
     expect(
-      screen.getByRole('region', { name: '設計図サマリー' }),
-    ).toBeInTheDocument();
-    expect(
       screen.getByRole('region', { name: 'まずこの1着から作る優先ロードマップ' }),
     ).toHaveTextContent('STEP 1');
   });
 
-  it('4. 2ブキ設計図：2プラン切替・個別却下（この変更をやめる／元に戻す）・使い回しマトリクス・ドリンクヒント', () => {
+  it('4. タブ1＆タブ2で「カケラ最小」と「そのまま作成」をワンタップ切替でき、ギア数・かけら・ギアカード一覧が即座に切り替わること', () => {
     render(<App />);
 
+    // タブ1：初期はカケラ最小（4ギア）、そのまま作成（6ギア）に切替可能
+    const tab1Opt = screen.getByRole('radio', { name: /カケラ最小/ });
+    const tab1Raw = screen.getByRole('radio', { name: /そのまま作成/ });
+    expect(tab1Opt).toHaveTextContent('4ギア');
+    expect(tab1Raw).toHaveTextContent('6ギア');
+
+    fireEvent.click(tab1Raw);
+    expect(tab1Raw).toHaveAttribute('aria-checked', 'true');
+    fireEvent.click(tab1Opt);
+    expect(tab1Opt).toHaveAttribute('aria-checked', 'true');
+
+    // タブ2「② 設計図」へ遷移
     fireEvent.click(screen.getAllByRole('button', { name: /② 設計図/ })[0]);
 
-    const flexCard = screen.getByRole('radio', { name: /少し調整して安くする/ });
-    const strictCard = screen.getByRole('radio', { name: /理想のまま作る/ });
-    expect(flexCard).toHaveTextContent('3ギア');
-    expect(strictCard).toHaveTextContent('4ギア');
+    const optCard = screen.getByRole('radio', { name: /^カケラ最小/ });
+    const rawCard = screen.getByRole('radio', { name: /^そのまま作成/ });
+    expect(optCard).toHaveTextContent('4ギア');
+    expect(optCard).toHaveTextContent('性能そのまま（0GP差）');
+    expect(rawCard).toHaveTextContent('6ギア');
+    expect(rawCard).toHaveTextContent('入力どおりに作成');
 
-    // 使い回しマトリクスが表示されていること
+    // 使い回しマトリクス＆STEP 1ロードマップ＆ドリンクヒント
     expect(
       screen.getByRole('region', { name: 'ギア使い回しマトリクス' }),
     ).toBeInTheDocument();
-
-    // STEP 1 着手順ロードマップ＆ドリンク節約ヒント
     const roadmap = screen.getByRole('region', {
       name: 'まずこの1着から作る優先ロードマップ',
     });
+    expect(roadmap).toHaveTextContent('作業 4着');
     expect(roadmap).toHaveTextContent('STEP 1');
     expect(roadmap).toHaveTextContent('ドリンクで1〜2枠自然につければ');
 
-    // 「この変更をやめる」で Tier 1 却下 → 代替 Tier 2 も却下すると 3ギア→4ギア、「元に戻す」で3ギアに復帰
-    fireEvent.click(screen.getByRole('button', { name: 'この変更をやめる' }));
-    expect(
-      screen.getByText('この変更を却下して再計算しました'),
-    ).toBeInTheDocument();
-    expect(screen.getByText('※複数積みから1枠調整')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'この変更をやめる' }));
-    expect(flexCard).toHaveTextContent('4ギア');
+    // 「そのまま作成」へワンタップ切替 → 作業ギアが 4着 → 6着 に即座に更新
+    fireEvent.click(rawCard);
+    expect(rawCard).toHaveAttribute('aria-checked', 'true');
+    expect(roadmap).toHaveTextContent('作業 6着');
 
-    fireEvent.click(screen.getAllByRole('button', { name: '元に戻す' })[0]);
-    expect(
-      screen.getByText('変更を元に戻して再計算しました'),
-    ).toBeInTheDocument();
-    expect(flexCard).toHaveTextContent('3ギア');
-
-    // 「理想のまま作る」へ切替
-    fireEvent.click(strictCard);
-    expect(strictCard).toHaveAttribute('aria-checked', 'true');
+    // タブ2画面にも廃止文言が存在しないこと
+    const blueprintText = document.body.textContent ?? '';
+    for (const forbidden of [
+      '少し調整して安くする',
+      'この変更をやめる',
+      'あと少しで兼用できる候補',
+      'この入れ替えで兼用する',
+    ]) {
+      expect(blueprintText).not.toContain(forbidden);
+    }
   });
 
   it('5. 設計図の「作った！」ボタン結合テスト：新規ギア追加(+1)と一部上書きギアの重複なし更新で即座に「準備OK」になること', () => {
-    // 事前に「一部上書き」になる育成中ステジャン靴を1着登録しておく
     const baseCmp = evaluateMultiWeaponPlanComparison(
       createDefaultMultiWeaponEntries(),
     )!;
-    const shoesGear = baseCmp.flexibleResult.physicalGears.find(
+    const shoesGear = baseCmp.optimizedResult.physicalGears.find(
       (g) => g.slot === 'shoes',
     )!;
     const partialOwned = createOwnedGearItem({
@@ -261,11 +265,9 @@ describe('イカギア最安ナビ 完全1本道UI統合テスト', () => {
       screen.getByRole('button', { name: '持ってるギア' }),
     ).toHaveTextContent('1');
 
-    // タブ2「② 設計図」へ遷移
     fireEvent.click(screen.getAllByRole('button', { name: /② 設計図/ })[0]);
 
-    // ① 一部上書きギアで「上書き完了！（持ってるギアを更新）」を押す
-    // → 件数は 1 のまま増殖せず、即座に「準備OK・そのまま使用」に切り替わる
+    // ① 一部上書きギアで「上書き完了！」を押す → 件数1のまま「準備OK・そのまま使用」へ
     fireEvent.click(
       screen.getByRole('button', {
         name: '上書き完了！（持ってるギアを更新）',
@@ -280,8 +282,7 @@ describe('イカギア最安ナビ 完全1本道UI統合テスト', () => {
     expect(screen.getByText('準備OK・そのまま使用')).toBeInTheDocument();
     expect(screen.getByText('追加 0個')).toBeInTheDocument();
 
-    // ② 残りの新規ギアで「作った！（持ってるギアに登録）」を押す
-    // → 持ってるギア件数が 1 → 2 に増え、即座に「準備OK」が増える
+    // ② 新規ギアで「作った！」を押す → 件数 1 → 2 に増える
     const craftButtons = screen.getAllByRole('button', {
       name: '作った！（持ってるギアに登録）',
     });
@@ -292,37 +293,12 @@ describe('イカギア最安ナビ 完全1本道UI統合テスト', () => {
     expect(screen.getAllByText('準備OK・そのまま使用')).toHaveLength(2);
   });
 
-  it('6. 持ってるギアモーダルからの登録（Lv.4 1枠寄せ無料流用＆個別却下）と再マウント永続化', () => {
+  it('6. 持ってるギアモーダルからの登録（完全流用＆再マウント永続化）', () => {
     const baseCmp = evaluateMultiWeaponPlanComparison(
       createDefaultMultiWeaponEntries(),
     )!;
     const slotLabelMap = { head: 'アタマ', clothing: 'フク', shoes: 'クツ' } as const;
-    const slots = ['head', 'clothing', 'shoes'] as const;
-    let targetGear = baseCmp.flexibleResult.physicalGears[0];
-    let nonCoreSubIdx = -1;
-    for (const g of baseCmp.flexibleResult.physicalGears) {
-      for (let i = 0; i < 3; i++) {
-        const subId = g.subs[i];
-        const isCore = g.usedByWeaponIds.some((wid) => {
-          const w = baseCmp.flexibleResult.weapons.find((x) => x.id === wid)!;
-          let cnt = 0;
-          for (const s of slots) {
-            for (const sub of w.slots[s].subs) {
-              if (sub.abilityId === subId) cnt++;
-            }
-          }
-          return cnt >= 2 || slots.some((s) => w.slots[s].main === subId);
-        });
-        if (!isCore) {
-          targetGear = g;
-          nonCoreSubIdx = i;
-          break;
-        }
-      }
-      if (nonCoreSubIdx >= 0) break;
-    }
-    const ownedSubs = [...targetGear.subs];
-    ownedSubs[nonCoreSubIdx] = 'ink_recovery_up';
+    const targetGear = baseCmp.optimizedResult.physicalGears[0];
 
     const { unmount } = render(<App />);
 
@@ -342,7 +318,7 @@ describe('イカギア最安ナビ 完全1本道UI統合テスト', () => {
         name: `${ABILITY_MAP[targetGear.main].nameJa}を手持ちメインに設定`,
       }),
     );
-    ownedSubs.forEach((subId, idx) => {
+    targetGear.subs.forEach((subId, idx) => {
       fireEvent.click(
         within(modal).getByRole('button', {
           name: `${ABILITY_MAP[subId].nameJa}を手持ちサブ${idx + 1}に設定`,
@@ -359,10 +335,9 @@ describe('イカギア最安ナビ 完全1本道UI統合テスト', () => {
     fireEvent.click(within(modal).getByRole('button', { name: '閉じる' }));
     fireEvent.click(screen.getAllByRole('button', { name: /② 設計図/ })[0]);
 
-    expect(screen.getByText('✨ 持ってるギア無料流用')).toBeInTheDocument();
     expect(screen.getByText('準備OK・そのまま使用')).toBeInTheDocument();
+    expect(screen.getByText('追加 0個')).toBeInTheDocument();
 
-    // 再マウント後も持ってるギアが復元されること
     unmount();
     render(<App />);
     expect(
@@ -380,7 +355,6 @@ describe('イカギア最安ナビ 完全1本道UI統合テスト', () => {
         presetId: customPreset.presetId,
         slots: customPreset.slots,
       },
-      // multiWeaponEntries を空にして customSlotBuild からの移行を検証
       multiWeaponEntries: [],
       freeGears: [
         {
@@ -447,25 +421,19 @@ describe('イカギア最安ナビ 完全1本道UI統合テスト', () => {
 
     render(<App />);
 
-    // customSlotBuild が1ブキとして引き継がれていること
     expect(screen.getByText('引き継ぎわかば')).toBeInTheDocument();
-
-    // created: true の freeGears が持ってるギアへ自動救済移行されていること
     expect(
       screen.getByRole('button', { name: '持ってるギア' }),
     ).toHaveTextContent('1');
     const savedOwnedRaw = window.localStorage.getItem(OWNED_GEARS_STORAGE_KEY);
     expect(savedOwnedRaw).toContain('救済ステジャ靴');
     expect(savedOwnedRaw).not.toContain('未作成ギア');
-
-    // 旧 savedBuilds の custom_slot は1ブキセットとして復元され、free_gears はスキップ
     expect(
       screen.getByRole('button', { name: 'マイ構成(1)' }),
     ).toBeInTheDocument();
   });
 
   it('8. URLシェア後方互換：?splan= は1ブキとして正常復元、?fplan= / ?plan= は終了案内バナーで安全処理されること', () => {
-    // ① 旧 ?splan=
     const one = createMultiWeaponEntryFromPreset('52_gal', 'mw-1');
     const splan = encodeCustomSlotPlanToQuery({
       label: one.label,
@@ -481,7 +449,6 @@ describe('イカギア最安ナビ 完全1本道UI統合テスト', () => {
     expect(screen.getByText('ギア設計図（1ブキ）')).toBeInTheDocument();
     unmount();
 
-    // ② 旧 ?fplan=
     window.history.replaceState(null, '', '/?fplan=dummy');
     const r2 = render(<App />);
     expect(
@@ -491,7 +458,6 @@ describe('イカギア最安ナビ 完全1本道UI統合テスト', () => {
     ).toBeInTheDocument();
     r2.unmount();
 
-    // ③ 旧 ?plan=
     window.history.replaceState(null, '', '/?plan=dummy');
     const r3 = render(<App />);
     expect(
@@ -501,7 +467,6 @@ describe('イカギア最安ナビ 完全1本道UI統合テスト', () => {
     ).toBeInTheDocument();
     r3.unmount();
 
-    // ④ 現行 ?mplan=（2ブキ）
     const mplan = encodeMultiWeaponPlanToQuery(createDefaultMultiWeaponEntries());
     window.history.replaceState(null, '', `/?mplan=${mplan}`);
     render(<App />);
@@ -510,10 +475,9 @@ describe('イカギア最安ナビ 完全1本道UI統合テスト', () => {
     ).toBeInTheDocument();
   });
 
-  it('9. マイ構成CRUD（1〜4ブキセットの保存・一覧読み込み・名前変更・複製・削除）＆ 全160ブキ追加モーダル', () => {
+  it('9. マイ構成CRUD（1〜4ブキセットの保存・一覧読み込み・複製）＆ 全160ブキ追加モーダル', () => {
     render(<App />);
 
-    // 全160ブキモーダルから3本目を追加
     fireEvent.click(
       screen.getByRole('button', { name: /ブキを追加（全160種）/ }),
     );
@@ -524,7 +488,6 @@ describe('イカギア最安ナビ 完全1本道UI統合テスト', () => {
     fireEvent.click(within(picker).getByRole('button', { name: /わかばシューター/ }));
     expect(screen.getByText('わかばシューター')).toBeInTheDocument();
 
-    // 保存モーダルから名前付き保存
     fireEvent.click(screen.getByRole('button', { name: '保存' }));
     const saveModal = screen.getByRole('dialog', { name: 'マイ構成に保存' });
     fireEvent.change(within(saveModal).getByLabelText('保存する構成名'), {
@@ -536,7 +499,6 @@ describe('イカギア最安ナビ 完全1本道UI統合テスト', () => {
     ).toBeInTheDocument();
     expect(screen.getByText('編集中：ガチエリア3本柱')).toBeInTheDocument();
 
-    // マイ構成モーダルで複製・削除を確認
     fireEvent.click(screen.getByRole('button', { name: 'マイ構成(1)' }));
     const listModal = screen.getByRole('dialog', { name: 'マイ構成' });
     fireEvent.click(
@@ -561,7 +523,6 @@ describe('イカギア最安ナビ 完全1本道UI統合テスト', () => {
     ).toBeInTheDocument();
     unmount();
 
-    // ネットワーク失敗フォールバック
     mockFetchGesotown(null);
     render(<App />);
     fireEvent.click(screen.getByRole('button', { name: /③ ゲソタウン/ }));
@@ -574,10 +535,9 @@ describe('イカギア最安ナビ 完全1本道UI統合テスト', () => {
     });
   });
 
-  it('11. 「空で追加」ボタンで頭・服・足すべて空欄の構成が追加され、即編集＆未設定12枠ガード・上限4本制御が機能すること', () => {
+  it('11. 「空の構成を追加」ボタンで頭・服・足すべて空欄の構成が追加され、未設定12枠ガード・上限4本制御が機能すること', () => {
     render(<App />);
 
-    // 初期2ブキに「空の構成を追加」で3本目を追加
     const addEmptyBtn = screen.getByRole('button', { name: '空の構成を追加' });
     fireEvent.click(addEmptyBtn);
 
@@ -591,84 +551,68 @@ describe('イカギア最安ナビ 完全1本道UI統合テスト', () => {
       screen.getByRole('button', { name: '② 設計図を見る →' }),
     ).toBeDisabled();
 
-    // もう1回押して4本目になると、追加ボタン2つとも上限で無効化されること
     fireEvent.click(addEmptyBtn);
     expect(screen.getByText('4 / 4')).toBeInTheDocument();
     expect(addEmptyBtn).toBeDisabled();
   });
 
-  it('12. 同値時の重複2プラン＆おすすめバッジ非表示と、実行可能ニアミス候補の1タップ適用・元に戻す（非破壊オーバーレイ）', () => {
-    // ① 同値時のクリーン表示：メインが一切被らない2ブキ（わかば＋リッター4K）では
-    // 「おすすめ」バッジや重複する2プラン比較ラジオが表示されないこと
-    const nonOverlap = [
-      createMultiWeaponEntryFromPreset('splattershot_jr', 'mw-1'),
-      createMultiWeaponEntryFromPreset('e_liter_4k', 'mw-2'),
-    ];
+  it('12. 同値時（すでにカケラ最小の配置）：重複する2プランカードや「おすすめ」バッジを出さず単一サマリー表示になること', () => {
+    const alreadyOptimal: CompleteMultiWeaponEntry = {
+      id: 'opt-1',
+      label: 'すでに最安ブキ',
+      slots: {
+        head: {
+          main: 'comeback',
+          mainOwned: true,
+          subs: [
+            { abilityId: 'swim_speed_up', owned: false },
+            { abilityId: 'intensify_action', owned: false },
+            { abilityId: 'ink_resistance_up', owned: false },
+          ],
+        },
+        clothing: {
+          main: 'ninja_squid',
+          mainOwned: true,
+          subs: [
+            { abilityId: 'swim_speed_up', owned: false },
+            { abilityId: 'intensify_action', owned: false },
+            { abilityId: 'quick_super_jump', owned: false },
+          ],
+        },
+        shoes: {
+          main: 'stealth_jump',
+          mainOwned: true,
+          subs: [
+            { abilityId: 'swim_speed_up', owned: false },
+            { abilityId: 'intensify_action', owned: false },
+            { abilityId: 'sub_resistance_up', owned: false },
+          ],
+        },
+      },
+    };
     window.localStorage.setItem(
       GEAR_PLAN_STORAGE_KEY,
       JSON.stringify({
         version: 5,
-        weaponEntries: nonOverlap,
-        planVariant: 'flexible',
+        weaponEntries: [alreadyOptimal],
       }),
     );
 
-    const { unmount } = render(<App />);
-    expect(
-      screen.queryByRole('radio', { name: /少し調整して安くする/ }),
-    ).not.toBeInTheDocument();
-    expect(screen.queryByText('おすすめ')).not.toBeInTheDocument();
-
-    fireEvent.click(screen.getAllByRole('button', { name: /② 設計図/ })[0]);
-    expect(
-      screen.queryByRole('radio', { name: /少し調整して安くする/ }),
-    ).not.toBeInTheDocument();
-    expect(screen.queryByText('おすすめ')).not.toBeInTheDocument();
-    unmount();
-
-    // ② 実行可能ニアミス候補の1タップ適用＆元に戻す（非破壊）
-    window.localStorage.clear();
     render(<App />);
+
+    // タブ1：重複2プランやおすすめバッジなし、単一サマリーのみ
+    expect(
+      screen.queryByRole('radio', { name: /カケラ最小/ }),
+    ).not.toBeInTheDocument();
+    expect(screen.queryByText('おすすめ')).not.toBeInTheDocument();
+    expect(screen.getByText('すでにカケラ最小の配置です')).toBeInTheDocument();
+
+    // タブ2：同様に重複2プランやおすすめバッジなし
     fireEvent.click(screen.getAllByRole('button', { name: /② 設計図/ })[0]);
-
-    // 自動Lv.3（Tier 1 ＆ 代替 Tier 2）を却下して 4ギア に戻すと「💡 あと少しで兼用できる候補」カードが表示される
-    fireEvent.click(screen.getByRole('button', { name: 'この変更をやめる' }));
-    fireEvent.click(screen.getByRole('button', { name: 'この変更をやめる' }));
-    const nearMissSection = screen.getByRole('region', {
-      name: 'あと少しで兼用できる候補',
-    });
-    expect(nearMissSection).toBeInTheDocument();
-    const applyBtn = within(nearMissSection).getAllByRole('button', {
-      name: 'この入れ替えで兼用する',
-    })[0];
-
-    // 1タップで非破壊オーバーレイ適用 → トースト表示・3ギアに削減・選んだ入れ替えバッジ表示
-    fireEvent.click(applyBtn);
     expect(
-      screen.getByText(/入れ替えを適用しました/),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByRole('radio', { name: /少し調整して安くする/ }),
-    ).toHaveTextContent('3ギア');
-    expect(screen.getByText('選んだ入れ替え')).toBeInTheDocument();
-    expect(
-      screen.getByText('※ タブ1の元のブキ構成は変更されません'),
-    ).toBeInTheDocument();
-
-    // 「元に戻す」で手動入れ替えだけ解除 → トースト表示・4ギアへ復帰
-    const diffSection = screen.getByText('選んだ入れ替え').closest('section')!;
-    const revertBtn = within(diffSection).getAllByRole('button', {
-      name: '元に戻す',
-    })[0];
-    fireEvent.click(revertBtn);
-    expect(screen.getByText('入れ替えを元に戻しました')).toBeInTheDocument();
-    expect(
-      screen.getByRole('radio', { name: /少し調整して安くする/ }),
-    ).toHaveTextContent('4ギア');
-
-    // タブ1へ戻っても元のブキ構成がそのまま維持されていること
-    fireEvent.click(screen.getAllByRole('button', { name: /① ブキを選ぶ/ })[0]);
-    expect(screen.getByText('スプラシューター')).toBeInTheDocument();
-    expect(screen.getByText('.52ガロン')).toBeInTheDocument();
+      screen.queryByRole('radio', { name: /カケラ最小/ }),
+    ).not.toBeInTheDocument();
+    expect(screen.queryByText('おすすめ')).not.toBeInTheDocument();
+    expect(screen.getByText('すでにカケラ最小の構成です')).toBeInTheDocument();
   });
 });

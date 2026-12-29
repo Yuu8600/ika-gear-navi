@@ -155,26 +155,8 @@ export function MultiWeaponBuildSection({
     return items;
   }, [entries]);
 
-  const showTwoPlanMiniComparison =
-    comparison !== null &&
-    (comparison.hasMeaningfulFlexibleGain ||
-      comparison.appliedManualOverrides.length > 0 ||
-      comparison.rejectedAdjustments.length > 0);
-
-  const actionableNearMissCount =
-    comparison?.actionableNearMissCandidates.length ?? 0;
-  const maxActionableSavedGears =
-    comparison && comparison.actionableNearMissCandidates.length > 0
-      ? Math.max(
-          ...comparison.actionableNearMissCandidates.map((c) => c.savedGears),
-        )
-      : 0;
-  const maxActionableSavedChunks =
-    comparison && comparison.actionableNearMissCandidates.length > 0
-      ? Math.max(
-          ...comparison.actionableNearMissCandidates.map((c) => c.savedChunks),
-        )
-      : 0;
+  const showTwoPlanComparison =
+    comparison !== null && comparison.hasOptimizationGain;
 
   const workGearCount = result
     ? Math.max(0, result.totalPhysicalGearCount - result.ownedGearExactReuseCount)
@@ -688,9 +670,9 @@ export function MultiWeaponBuildSection({
           <p className="mt-2 rounded-xl bg-amber-50 px-3 py-2.5 text-xs font-bold text-amber-950 ring-1 ring-amber-200">
             未設定の枠をすべて埋めると、最安の設計図が計算されます
           </p>
-        ) : showTwoPlanMiniComparison ? (
+        ) : showTwoPlanComparison ? (
           <div className="mt-2.5 space-y-2.5">
-            {/* 2プランミニ比較（ワンタップ切替） */}
+            {/* 2プランミニ比較（カケラ最小 vs そのまま作成・ワンタップ切替） */}
             <div
               className="grid grid-cols-2 gap-1.5"
               role="radiogroup"
@@ -699,17 +681,17 @@ export function MultiWeaponBuildSection({
               <button
                 type="button"
                 role="radio"
-                aria-checked={planVariant === 'flexible'}
-                onClick={() => onSelectPlanVariant('flexible')}
+                aria-checked={planVariant === 'optimized'}
+                onClick={() => onSelectPlanVariant('optimized')}
                 className={`min-h-[72px] rounded-xl border p-2 text-left transition active:scale-[0.98] ${
-                  planVariant === 'flexible'
+                  planVariant === 'optimized'
                     ? 'border-2 border-cyan-500 bg-cyan-50/80 ring-1 ring-cyan-200'
                     : 'border-slate-200 bg-slate-50/70 hover:border-cyan-300'
                 }`}
               >
                 <div className="flex items-center justify-between gap-1">
-                  <span className="text-[10px] font-extrabold text-cyan-900">
-                    少し調整して安くする
+                  <span className="text-[11px] font-extrabold text-cyan-900">
+                    カケラ最小
                   </span>
                   <span className="shrink-0 rounded bg-fuchsia-600 px-1 py-0.5 text-[8px] font-extrabold text-white">
                     おすすめ
@@ -718,65 +700,65 @@ export function MultiWeaponBuildSection({
                 <p className="mt-1 text-xs font-extrabold text-slate-900">
                   {Math.max(
                     0,
-                    comparison.flexibleResult.totalPhysicalGearCount -
-                      comparison.flexibleResult.ownedGearExactReuseCount,
+                    comparison.optimizedResult.totalPhysicalGearCount -
+                      comparison.optimizedResult.ownedGearExactReuseCount,
                   )}
-                  ギア・{comparison.flexibleResult.totalChunksNeededSum}個
+                  ギア・{comparison.optimizedResult.totalChunksNeededSum}個
                 </p>
                 <p className="mt-0.5 text-[10px] font-extrabold text-emerald-700">
-                  {comparison.hasMeaningfulFlexibleGain
-                    ? `理想比${
-                        comparison.flexibleSavedGearsVsStrict > 0
-                          ? ` -${comparison.flexibleSavedGearsVsStrict}ギア /`
-                          : ''
-                      } -${comparison.flexibleSavedChunksVsStrict}個`
-                    : `${comparison.flexibleResult.savedGearCount}ギア削減`}
+                  {comparison.savedGearsVsAsEntered > 0 &&
+                  comparison.savedChunksVsAsEntered > 0
+                    ? `-${comparison.savedGearsVsAsEntered}ギア・-${comparison.savedChunksVsAsEntered}個お得`
+                    : comparison.savedGearsVsAsEntered > 0
+                      ? `-${comparison.savedGearsVsAsEntered}ギアお得`
+                      : comparison.savedChunksVsAsEntered > 0
+                        ? `-${comparison.savedChunksVsAsEntered}個お得`
+                        : '性能そのまま（0GP差）'}
                 </p>
               </button>
 
               <button
                 type="button"
                 role="radio"
-                aria-checked={planVariant === 'strict'}
-                onClick={() => onSelectPlanVariant('strict')}
+                aria-checked={planVariant === 'as_entered'}
+                onClick={() => onSelectPlanVariant('as_entered')}
                 className={`min-h-[72px] rounded-xl border p-2 text-left transition active:scale-[0.98] ${
-                  planVariant === 'strict'
+                  planVariant === 'as_entered'
                     ? 'border-2 border-cyan-500 bg-cyan-50/80 ring-1 ring-cyan-200'
                     : 'border-slate-200 bg-slate-50/70 hover:border-cyan-300'
                 }`}
               >
-                <span className="text-[10px] font-extrabold text-slate-700">
-                  理想のまま作る
+                <span className="text-[11px] font-extrabold text-slate-700">
+                  そのまま作成
                 </span>
                 <p className="mt-1 text-xs font-extrabold text-slate-900">
                   {Math.max(
                     0,
-                    comparison.strictResult.totalPhysicalGearCount -
-                      comparison.strictResult.ownedGearExactReuseCount,
+                    comparison.asEnteredResult.totalPhysicalGearCount -
+                      comparison.asEnteredResult.ownedGearExactReuseCount,
                   )}
-                  ギア・{comparison.strictResult.totalChunksNeededSum}個
+                  ギア・{comparison.asEnteredResult.totalChunksNeededSum}個
                 </p>
                 <p className="mt-0.5 text-[10px] font-semibold text-slate-500">
-                  {entries.length >= 2
-                    ? `妥協ゼロ（個別比 -${comparison.strictResult.savedGearCount}ギア）`
-                    : 'サブ調整なし'}
+                  入力した配置のまま
                 </p>
               </button>
             </div>
 
-            {/* 選択中プランの削減ハイライト */}
+            {/* 選択中プランのサマリーハイライト */}
             <div className="flex flex-wrap items-center justify-between gap-1 rounded-xl bg-emerald-50/80 px-2.5 py-2 text-[11px] font-extrabold text-emerald-900 ring-1 ring-emerald-200/80">
               <span>
                 作るギア：{workGearCount}個
-                {result.savedGearCount > 0
+                {planVariant === 'optimized' && result.savedGearCount > 0
                   ? `（${result.savedGearCount}ギア削減！）`
                   : result.ownedGearExactReuseCount > 0
                     ? `（持ってるギア ${result.ownedGearExactReuseCount}着はそのまま）`
                     : ''}
               </span>
-              {result.savedChunksVsRaw > 0 ? (
+              {planVariant === 'optimized' &&
+              comparison.savedChunksVsAsEntered > 0 ? (
                 <span className="text-emerald-700">
-                  -{result.savedChunksVsRaw}個お得
+                  -{comparison.savedChunksVsAsEntered}個お得
                 </span>
               ) : null}
             </div>
@@ -811,7 +793,7 @@ export function MultiWeaponBuildSection({
             ) : null}
           </div>
         ) : (
-          /* 同値時または1ブキ調整なし：すっきり単一サマリー表示（おすすめバッジなし） */
+          /* 同値時（すでにカケラ最小）：すっきり単一サマリー表示（おすすめバッジなし） */
           <div className="mt-2.5 space-y-2">
             <div className="grid grid-cols-2 gap-2">
               <div className="rounded-xl bg-slate-50 px-3 py-2 ring-1 ring-slate-200/80">
@@ -833,37 +815,10 @@ export function MultiWeaponBuildSection({
                 </p>
               </div>
             </div>
-            {entries.length >= 2 ? (
-              <div className="flex items-center gap-1.5 rounded-xl bg-emerald-50/80 px-2.5 py-2 text-[11px] font-bold text-emerald-900 ring-1 ring-emerald-200/80">
-                <CheckIcon className="h-3.5 w-3.5 shrink-0 text-emerald-600" />
-                <span>すでに理想のまま最安の使い回しです</span>
-              </div>
-            ) : result.savedChunksVsRaw > 0 || result.ownedGearReusedCount > 0 ? (
-              <div className="flex flex-wrap items-center justify-between gap-1 rounded-xl bg-emerald-50/80 px-2.5 py-2 text-[11px] font-extrabold text-emerald-900 ring-1 ring-emerald-200/80">
-                <span>
-                  最安分散
-                  {result.ownedGearReusedCount > 0
-                    ? `＋持ってるギア ${result.ownedGearReusedCount}着流用`
-                    : ''}
-                  で節約
-                </span>
-                <span className="text-emerald-700">
-                  -{result.savedChunksVsRaw}個お得
-                </span>
-              </div>
-            ) : null}
-            {actionableNearMissCount > 0 ? (
-              <p className="rounded-xl border border-amber-200 bg-amber-50/80 px-2.5 py-2 text-[11px] leading-snug font-bold text-amber-950">
-                💡 サブを1〜2枠入れ替えると
-                <span className="mx-0.5 font-extrabold text-emerald-700">
-                  さらに最大 -{maxActionableSavedGears}ギア
-                  {maxActionableSavedChunks > 0
-                    ? `・-${maxActionableSavedChunks}個`
-                    : ''}
-                </span>
-                節約できる候補が {actionableNearMissCount}件あります（② 設計図で試せます）
-              </p>
-            ) : null}
+            <div className="flex items-center gap-1.5 rounded-xl bg-emerald-50/80 px-2.5 py-2 text-[11px] font-bold text-emerald-900 ring-1 ring-emerald-200/80">
+              <CheckIcon className="h-3.5 w-3.5 shrink-0 text-emerald-600" />
+              <span>すでにカケラ最小の配置です</span>
+            </div>
           </div>
         )}
       </section>

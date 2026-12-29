@@ -39,10 +39,10 @@ export {
 } from './savedBuilds';
 export {
   applyOwnedGearMatchingToResult,
+  buildAsEnteredResult,
   createDefaultMultiWeaponEntries,
   createEmptyMultiWeaponEntry,
   createMultiWeaponEntryFromPreset,
-  detectNearMissOverlaps,
   evaluateMultiWeaponPlanComparison,
   evaluateOwnedGearOverwriteCost,
   getMissingMultiWeaponSummary,
@@ -53,7 +53,6 @@ export {
   MIN_MULTI_WEAPONS,
   multiWeaponToPhysicalPlans,
   optimizeMultiWeaponBuild,
-  overrideFromNearMissCandidate,
   rankPhysicalGearsForCrafting,
 } from './multiWeaponOptimizer';
 export {
@@ -74,8 +73,6 @@ export {
 export { presetToWeaponTarget, validateOptimizeInput } from './validation';
 
 export type {
-  AcceptedNearMissOverride,
-  ActionableNearMissCandidate,
   BrandRecommendation,
   ChunkInventory,
   ChunkMap,
@@ -88,16 +85,12 @@ export type {
   CustomSlotBuildTarget,
   CustomSlotSubEntry,
   MainCostMode,
-  MultiWeaponAdjustment,
-  MultiWeaponAdjustmentLevel,
   MultiWeaponEntry,
   MultiWeaponMissingEntry,
   MultiWeaponMissingSummary,
   MultiWeaponOptimizationResult,
   MultiWeaponPlanComparison,
   MultiWeaponPlanVariant,
-  NearMissOverlapHint,
-  NearMissSubSwap,
   OptimizationResult,
   OptimizeInput,
   OptimizeOptions,
@@ -110,6 +103,7 @@ export type {
   SavedBuildEntry,
   SavedBuildOperationResult,
   SharedPhysicalGearPlan,
+  SlotSwapNote,
   WeaponGearAssignment,
   WeaponTarget,
 } from '../../types/gear';
