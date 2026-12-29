@@ -597,7 +597,7 @@ export function MultiWeaponBuildSection({
                   : 'border-slate-300 bg-white text-slate-700 hover:border-cyan-400 hover:bg-slate-50'
               }`}
             >
-              空で追加
+              ＋ 空の構成を追加
             </button>
           </div>
           {entries.length === 1 ? (
