@@ -408,6 +408,46 @@ export type MultiWeaponAdjustmentLevel =
   | 'lv3_sub_align'
   | 'lv4_owned_gear_align';
 
+/** サブ1枠入れ替えの具体内容（ニアミス提案・手動オーバーレイ共通） */
+export interface NearMissSubSwap {
+  weaponId: string;
+  weaponLabel: string;
+  fromAbility: NormalAbilityId;
+  toAbility: NormalAbilityId;
+  /** 元ブキで2枠以上積んでいる（またはメイン同種の）パワーを1枠調整するか */
+  touchesMultiStack: boolean;
+}
+
+/** 方式A：タブ1の元構成を変えずに設計図側へ重ねる非破壊オーバーレイ */
+export interface AcceptedNearMissOverride {
+  id: string;
+  slot: GearSlot;
+  main: AbilityId;
+  weaponLabels: string[];
+  swaps: NearMissSubSwap[];
+  summaryText: string;
+}
+
+/** 実際に再最適化して算出した正確な実測値を持つワンタップ提案カード用型 */
+export interface ActionableNearMissCandidate {
+  id: string;
+  slot: GearSlot;
+  main: AbilityId;
+  weaponIds: string[];
+  weaponLabels: string[];
+  swaps: NearMissSubSwap[];
+  touchesMultiStack: boolean;
+  beforeGearCount: number;
+  afterGearCount: number;
+  /** 実測の削減ギア数（>= 1） */
+  savedGears: number;
+  beforeChunksSum: number;
+  afterChunksSum: number;
+  /** 実測の節約かけら数（>= 0） */
+  savedChunks: number;
+  summaryText: string;
+}
+
 /** アドバイザーが適用・提案した1件の調整内容 */
 export interface MultiWeaponAdjustment {
   /** 同一入力に対して決定論的に生成される一意ID（個別却下に利用） */
@@ -425,6 +465,10 @@ export interface MultiWeaponAdjustment {
   estimatedSavedGears: number;
   /** 個別却下可能か（Lv.2〜Lv.4 は true、完全無劣化の Lv.1 は false） */
   rejectable: boolean;
+  /** 複数積み（元2枠以上またはメイン同種）から1枠調整したか */
+  touchesMultiStack?: boolean;
+  /** 自動調整かユーザーの手動ニアミス採用か */
+  source?: 'auto' | 'manual_near_miss';
 }
 
 /** 「まずこの1着から作る」優先順位ロードマップの1ステップ */
@@ -471,4 +515,8 @@ export interface MultiWeaponPlanComparison {
   flexibleSavedGearsVsStrict: number;
   flexibleSavedChunksVsStrict: number;
   hasMeaningfulFlexibleGain: boolean;
+  /** 現在の flexibleResult から、さらに1〜2枠のサブ入れ替えで実測1ギア以上削減できる追加候補（最大5件） */
+  actionableNearMissCandidates: ActionableNearMissCandidate[];
+  /** 現在 flexibleResult に適用中の手動非破壊オーバーレイ一覧 */
+  appliedManualOverrides: AcceptedNearMissOverride[];
 }

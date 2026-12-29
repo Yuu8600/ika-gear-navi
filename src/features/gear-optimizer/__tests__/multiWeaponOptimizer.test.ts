@@ -17,6 +17,7 @@ import {
   getMissingMultiWeaponSummary,
   multiWeaponToPhysicalPlans,
   optimizeMultiWeaponBuild,
+  overrideFromNearMissCandidate,
   rankPhysicalGearsForCrafting,
 } from '../multiWeaponOptimizer';
 
@@ -436,15 +437,28 @@ describe('複数ブキ兼用・被り可視化エンジン (multiWeaponOptimizer
     expect(lv3Adjs[0].fromAbility).toBe('special_saver');
     expect(lv3Adjs[0].toAbility).toBe('intensify_action');
 
-    // 個別却下：その変更IDを却下すると strict と同等の4ギアに戻り、rejectedAdjustments に保持される
-    const rejectedCmp = evaluateMultiWeaponPlanComparison(defaults, [], [
+    // 個別却下：Tier 1 を却下すると、残存ありの Tier 2（.52ガロン アク強 4→3）が代替提案される
+    const rejectedFirstCmp = evaluateMultiWeaponPlanComparison(defaults, [], [
       lv3Adjs[0].id,
     ])!;
-    expect(rejectedCmp.flexibleResult.totalPhysicalGearCount).toBe(4);
-    expect(rejectedCmp.rejectedAdjustments).toHaveLength(1);
-    expect(rejectedCmp.rejectedAdjustments[0].id).toBe(lv3Adjs[0].id);
+    expect(rejectedFirstCmp.rejectedAdjustments).toHaveLength(1);
+    expect(rejectedFirstCmp.rejectedAdjustments[0].id).toBe(lv3Adjs[0].id);
+    const fallbackLv3 = rejectedFirstCmp.flexibleResult.appliedAdjustments.find(
+      (a) => a.level === 'lv3_sub_align',
+    )!;
+    expect(fallbackLv3).toBeDefined();
+    expect(fallbackLv3.touchesMultiStack).toBe(true);
 
-    // コア保護テスト：全サブが count >= 2 のコアパワーだけで構成された2ブキでは Lv.3 が発火しない
+    // 代替の Tier 2 も却下すると strict と同等の4ギアに戻り、両方が rejectedAdjustments に保持される
+    const rejectedBothCmp = evaluateMultiWeaponPlanComparison(defaults, [], [
+      lv3Adjs[0].id,
+      fallbackLv3.id,
+    ])!;
+    expect(rejectedBothCmp.flexibleResult.totalPhysicalGearCount).toBe(4);
+    expect(rejectedBothCmp.rejectedAdjustments).toHaveLength(2);
+
+    // コア保護テスト①（残存保証付きTier 2）：count === 2 のサブを 2→1 に1枠だけ調整してギア削減できる場合は
+    // touchesMultiStack: true として許可されること
     const coreOnlyA: CompleteMultiWeaponEntry = {
       id: 'core-a',
       label: 'コアA',
@@ -512,11 +526,96 @@ describe('複数ブキ兼用・被り可視化エンジン (multiWeaponOptimizer
       },
     };
     const coreCmp = evaluateMultiWeaponPlanComparison([coreOnlyA, coreOnlyB])!;
-    expect(
-      coreCmp.flexibleResult.appliedAdjustments.filter(
-        (a) => a.level === 'lv3_sub_align',
-      ),
-    ).toHaveLength(0);
+    const tier2Adjs = coreCmp.flexibleResult.appliedAdjustments.filter(
+      (a) => a.level === 'lv3_sub_align',
+    );
+    expect(tier2Adjs.length).toBeGreaterThanOrEqual(1);
+    expect(tier2Adjs[0].touchesMultiStack).toBe(true);
+    expect(coreCmp.flexibleResult.totalPhysicalGearCount).toBeLessThan(
+      coreCmp.strictResult.totalPhysicalGearCount,
+    );
+
+    // コア保護テスト②（完全消滅禁止）：2枠積みパワーを 2→0 に全消ししないと統合できないペアは自動Lv.3が発火しないこと
+    const noElimA: CompleteMultiWeaponEntry = {
+      id: 'noelim-a',
+      label: '全消し禁止A',
+      slots: {
+        head: {
+          main: 'comeback',
+          mainOwned: true,
+          subs: [
+            { abilityId: 'swim_speed_up', owned: false },
+            { abilityId: 'intensify_action', owned: false },
+            { abilityId: 'intensify_action', owned: false },
+          ],
+        },
+        clothing: {
+          main: 'ninja_squid',
+          mainOwned: true,
+          subs: [
+            { abilityId: 'quick_respawn', owned: false },
+            { abilityId: 'quick_respawn', owned: false },
+            { abilityId: 'quick_respawn', owned: false },
+          ],
+        },
+        shoes: {
+          main: 'stealth_jump',
+          mainOwned: true,
+          subs: [
+            { abilityId: 'special_saver', owned: false },
+            { abilityId: 'special_saver', owned: false },
+            { abilityId: 'special_saver', owned: false },
+          ],
+        },
+      },
+    };
+    const noElimB: CompleteMultiWeaponEntry = {
+      id: 'noelim-b',
+      label: '全消し禁止B',
+      slots: {
+        head: {
+          main: 'comeback',
+          mainOwned: true,
+          subs: [
+            { abilityId: 'swim_speed_up', owned: false },
+            { abilityId: 'run_speed_up', owned: false },
+            { abilityId: 'run_speed_up', owned: false },
+          ],
+        },
+        clothing: {
+          main: 'thermal_ink',
+          mainOwned: true,
+          subs: [
+            { abilityId: 'ink_saver_main', owned: false },
+            { abilityId: 'ink_saver_main', owned: false },
+            { abilityId: 'ink_saver_main', owned: false },
+          ],
+        },
+        shoes: {
+          main: 'drop_roller',
+          mainOwned: true,
+          subs: [
+            { abilityId: 'ink_saver_sub', owned: false },
+            { abilityId: 'ink_saver_sub', owned: false },
+            { abilityId: 'ink_saver_sub', owned: false },
+          ],
+        },
+      },
+    };
+    const noElimCmp = evaluateMultiWeaponPlanComparison([noElimA, noElimB])!;
+    // 元2枠以上のパワーはどのブキでも 0枠へ完全消滅していないこと（残存>=1保証）
+    for (const orig of [noElimA, noElimB]) {
+      const origCounts = countWeaponReqSubs(orig);
+      const flexWeapon = noElimCmp.flexibleResult.weapons.find(
+        (w) => w.id === orig.id,
+      )!;
+      const flexCounts = countWeaponReqSubs(flexWeapon);
+      for (const id of NORMAL_ABILITY_IDS) {
+        if (origCounts[id] >= 2) {
+          expect(flexCounts[id]).toBeGreaterThanOrEqual(1);
+        }
+      }
+    }
   });
 
   it('9. 着手順ロードマップ（rankPhysicalGearsForCrafting）：兼用ブキ数・ゲソタウン一致・コスト順で並び、practiceTip が生成されること', () => {
@@ -921,5 +1020,109 @@ describe('複数ブキ兼用・被り可視化エンジン (multiWeaponOptimizer
     )!;
     expect(rejectedSolo.flexibleResult.totalChunksNeededSum).toBe(70);
     expect(rejectedSolo.rejectedAdjustments).toHaveLength(1);
+  });
+
+  it('15. 4ブキ実戦ケース：メイン被りの多い4ブキでも高速完了し、自動調整または実測付きニアミス候補で節約提案が出ること', () => {
+    const fourWeapons = [
+      createMultiWeaponEntryFromPreset('splattershot', 'mw-1'),
+      createMultiWeaponEntryFromPreset('52_gal', 'mw-2'),
+      createMultiWeaponEntryFromPreset('splash_o_matic', 'mw-3'),
+      createMultiWeaponEntryFromPreset('52_gal_deco', 'mw-4'),
+    ];
+
+    const t0 = performance.now();
+    const cmp = evaluateMultiWeaponPlanComparison(fourWeapons)!;
+    const elapsedMs = performance.now() - t0;
+
+    expect(cmp).not.toBeNull();
+    expect(elapsedMs).toBeLessThan(250);
+    expect(
+      cmp.hasMeaningfulFlexibleGain || cmp.actionableNearMissCandidates.length > 0,
+    ).toBe(true);
+    for (const cand of cmp.actionableNearMissCandidates) {
+      expect(cand.savedGears).toBeGreaterThanOrEqual(1);
+      expect(cand.savedChunks).toBeGreaterThanOrEqual(0);
+    }
+  });
+
+  it('16. 実行可能なニアミス候補の厳密実測一致 ＆ 方式A（非破壊オーバーレイ）の適用・復元検証', () => {
+    const defaults = createDefaultMultiWeaponEntries();
+    const snapshot = JSON.stringify(defaults);
+
+    // 自動Lv.3（Tier 1 ＆ 代替 Tier 2）を却下して4ギア状態にすると、ニアミス候補に実測付きの1枠入れ替えが提示される
+    const baseCmp = evaluateMultiWeaponPlanComparison(defaults)!;
+    const autoLv3 = baseCmp.flexibleResult.appliedAdjustments.find(
+      (a) => a.level === 'lv3_sub_align',
+    )!;
+    expect(autoLv3).toBeDefined();
+
+    const afterFirstReject = evaluateMultiWeaponPlanComparison(defaults, [], [
+      autoLv3.id,
+    ])!;
+    const fallbackLv3 = afterFirstReject.flexibleResult.appliedAdjustments.find(
+      (a) => a.level === 'lv3_sub_align',
+    )!;
+    expect(fallbackLv3).toBeDefined();
+
+    const rejectedIds = [autoLv3.id, fallbackLv3.id];
+    const rejectedCmp = evaluateMultiWeaponPlanComparison(
+      defaults,
+      [],
+      rejectedIds,
+    )!;
+    expect(rejectedCmp.flexibleResult.totalPhysicalGearCount).toBe(4);
+    expect(rejectedCmp.actionableNearMissCandidates.length).toBeGreaterThanOrEqual(1);
+
+    const cand = rejectedCmp.actionableNearMissCandidates[0];
+    expect(cand.savedGears).toBeGreaterThanOrEqual(1);
+    expect(cand.afterGearCount).toBe(cand.beforeGearCount - cand.savedGears);
+    expect(cand.afterChunksSum).toBe(cand.beforeChunksSum - cand.savedChunks);
+
+    // 候補を非破壊オーバーレイとして適用すると、実測値と100%完全一致する
+    const override = overrideFromNearMissCandidate(cand);
+    const appliedCmp = evaluateMultiWeaponPlanComparison(
+      defaults,
+      [],
+      rejectedIds,
+      [override],
+    )!;
+
+    expect(appliedCmp.flexibleResult.totalPhysicalGearCount).toBe(
+      cand.afterGearCount,
+    );
+    expect(appliedCmp.flexibleResult.totalChunksNeededSum).toBe(
+      cand.afterChunksSum,
+    );
+    // strictResult および入力の defaults 配列は一切変更されない（非破壊）
+    expect(appliedCmp.strictResult.totalPhysicalGearCount).toBe(
+      rejectedCmp.strictResult.totalPhysicalGearCount,
+    );
+    expect(appliedCmp.strictResult.totalChunksNeededSum).toBe(
+      rejectedCmp.strictResult.totalChunksNeededSum,
+    );
+    expect(JSON.stringify(defaults)).toBe(snapshot);
+
+    // appliedManualOverrides と source: 'manual_near_miss' が記録されていること
+    expect(appliedCmp.appliedManualOverrides).toHaveLength(1);
+    expect(appliedCmp.appliedManualOverrides[0].id).toBe(override.id);
+    expect(
+      appliedCmp.flexibleResult.appliedAdjustments.some(
+        (a) => a.id === override.id && a.source === 'manual_near_miss',
+      ),
+    ).toBe(true);
+
+    // オーバーレイ解除（[]）で元の状態に完全復帰すること
+    const revertedCmp = evaluateMultiWeaponPlanComparison(
+      defaults,
+      [],
+      rejectedIds,
+      [],
+    )!;
+    expect(revertedCmp.flexibleResult.totalPhysicalGearCount).toBe(
+      rejectedCmp.flexibleResult.totalPhysicalGearCount,
+    );
+    expect(revertedCmp.flexibleResult.totalChunksNeededSum).toBe(
+      rejectedCmp.flexibleResult.totalChunksNeededSum,
+    );
   });
 });

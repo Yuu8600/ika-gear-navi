@@ -219,14 +219,16 @@ describe('イカギア最安ナビ 完全1本道UI統合テスト', () => {
     expect(roadmap).toHaveTextContent('STEP 1');
     expect(roadmap).toHaveTextContent('ドリンクで1〜2枠自然につければ');
 
-    // 「この変更をやめる」で3ギア→4ギア、「元に戻す」で3ギアに復帰
+    // 「この変更をやめる」で Tier 1 却下 → 代替 Tier 2 も却下すると 3ギア→4ギア、「元に戻す」で3ギアに復帰
     fireEvent.click(screen.getByRole('button', { name: 'この変更をやめる' }));
     expect(
       screen.getByText('この変更を却下して再計算しました'),
     ).toBeInTheDocument();
+    expect(screen.getByText('※複数積みから1枠調整')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'この変更をやめる' }));
     expect(flexCard).toHaveTextContent('4ギア');
 
-    fireEvent.click(screen.getByRole('button', { name: '元に戻す' }));
+    fireEvent.click(screen.getAllByRole('button', { name: '元に戻す' })[0]);
     expect(
       screen.getByText('変更を元に戻して再計算しました'),
     ).toBeInTheDocument();
@@ -593,5 +595,80 @@ describe('イカギア最安ナビ 完全1本道UI統合テスト', () => {
     fireEvent.click(addEmptyBtn);
     expect(screen.getByText('4 / 4')).toBeInTheDocument();
     expect(addEmptyBtn).toBeDisabled();
+  });
+
+  it('12. 同値時の重複2プラン＆おすすめバッジ非表示と、実行可能ニアミス候補の1タップ適用・元に戻す（非破壊オーバーレイ）', () => {
+    // ① 同値時のクリーン表示：メインが一切被らない2ブキ（わかば＋リッター4K）では
+    // 「おすすめ」バッジや重複する2プラン比較ラジオが表示されないこと
+    const nonOverlap = [
+      createMultiWeaponEntryFromPreset('splattershot_jr', 'mw-1'),
+      createMultiWeaponEntryFromPreset('e_liter_4k', 'mw-2'),
+    ];
+    window.localStorage.setItem(
+      GEAR_PLAN_STORAGE_KEY,
+      JSON.stringify({
+        version: 5,
+        weaponEntries: nonOverlap,
+        planVariant: 'flexible',
+      }),
+    );
+
+    const { unmount } = render(<App />);
+    expect(
+      screen.queryByRole('radio', { name: /少し調整して安くする/ }),
+    ).not.toBeInTheDocument();
+    expect(screen.queryByText('おすすめ')).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getAllByRole('button', { name: /② 設計図/ })[0]);
+    expect(
+      screen.queryByRole('radio', { name: /少し調整して安くする/ }),
+    ).not.toBeInTheDocument();
+    expect(screen.queryByText('おすすめ')).not.toBeInTheDocument();
+    unmount();
+
+    // ② 実行可能ニアミス候補の1タップ適用＆元に戻す（非破壊）
+    window.localStorage.clear();
+    render(<App />);
+    fireEvent.click(screen.getAllByRole('button', { name: /② 設計図/ })[0]);
+
+    // 自動Lv.3（Tier 1 ＆ 代替 Tier 2）を却下して 4ギア に戻すと「💡 あと少しで兼用できる候補」カードが表示される
+    fireEvent.click(screen.getByRole('button', { name: 'この変更をやめる' }));
+    fireEvent.click(screen.getByRole('button', { name: 'この変更をやめる' }));
+    const nearMissSection = screen.getByRole('region', {
+      name: 'あと少しで兼用できる候補',
+    });
+    expect(nearMissSection).toBeInTheDocument();
+    const applyBtn = within(nearMissSection).getAllByRole('button', {
+      name: 'この入れ替えで兼用する',
+    })[0];
+
+    // 1タップで非破壊オーバーレイ適用 → トースト表示・3ギアに削減・選んだ入れ替えバッジ表示
+    fireEvent.click(applyBtn);
+    expect(
+      screen.getByText(/入れ替えを適用しました/),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('radio', { name: /少し調整して安くする/ }),
+    ).toHaveTextContent('3ギア');
+    expect(screen.getByText('選んだ入れ替え')).toBeInTheDocument();
+    expect(
+      screen.getByText('※ タブ1の元のブキ構成は変更されません'),
+    ).toBeInTheDocument();
+
+    // 「元に戻す」で手動入れ替えだけ解除 → トースト表示・4ギアへ復帰
+    const diffSection = screen.getByText('選んだ入れ替え').closest('section')!;
+    const revertBtn = within(diffSection).getAllByRole('button', {
+      name: '元に戻す',
+    })[0];
+    fireEvent.click(revertBtn);
+    expect(screen.getByText('入れ替えを元に戻しました')).toBeInTheDocument();
+    expect(
+      screen.getByRole('radio', { name: /少し調整して安くする/ }),
+    ).toHaveTextContent('4ギア');
+
+    // タブ1へ戻っても元のブキ構成がそのまま維持されていること
+    fireEvent.click(screen.getAllByRole('button', { name: /① ブキを選ぶ/ })[0]);
+    expect(screen.getByText('スプラシューター')).toBeInTheDocument();
+    expect(screen.getByText('.52ガロン')).toBeInTheDocument();
   });
 });

@@ -53,6 +53,7 @@ export {
   MIN_MULTI_WEAPONS,
   multiWeaponToPhysicalPlans,
   optimizeMultiWeaponBuild,
+  overrideFromNearMissCandidate,
   rankPhysicalGearsForCrafting,
 } from './multiWeaponOptimizer';
 export {
@@ -73,6 +74,8 @@ export {
 export { presetToWeaponTarget, validateOptimizeInput } from './validation';
 
 export type {
+  AcceptedNearMissOverride,
+  ActionableNearMissCandidate,
   BrandRecommendation,
   ChunkInventory,
   ChunkMap,
@@ -94,6 +97,7 @@ export type {
   MultiWeaponPlanComparison,
   MultiWeaponPlanVariant,
   NearMissOverlapHint,
+  NearMissSubSwap,
   OptimizationResult,
   OptimizeInput,
   OptimizeOptions,
