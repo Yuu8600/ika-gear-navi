@@ -1,11 +1,10 @@
-import { ABILITY_MAP, NORMAL_ABILITY_IDS } from '../../data';
+import { ABILITY_MAP, NORMAL_ABILITY_IDS, WEAPON_PRESETS } from '../../data';
 import type {
   AbilityId,
-  ChunkInventory,
   CompleteCustomGearSlotPlan,
-  CompleteFreeGearItem,
   CompleteMultiWeaponEntry,
   CraftingRoadmapStep,
+  CustomGearSlotPlan,
   GearSlot,
   MultiWeaponAdjustment,
   MultiWeaponEntry,
@@ -18,12 +17,10 @@ import type {
   OwnedGearCandidate,
   OwnedGearMatchInfo,
   PhysicalGearPlan,
-  SavedCustomSlotBuild,
   SharedPhysicalGearPlan,
 } from '../../types/gear';
 import { evaluateBrandsForAbilities, getBestBrandScoreByIndices } from './brand';
 import {
-  calculateShortage,
   createEmptyChunkMap,
   distributeSubsRoundRobin,
   getMainChunkBreakdown,
@@ -32,13 +29,8 @@ import {
   minBalancedSubCost,
   subCountToChunks,
 } from './cost';
-import {
-  createCustomSlotBuildFromPreset,
-  isCustomSlotComplete,
-} from './customSlotCost';
-import { cloneCustomSlotBuild } from './savedBuilds';
 
-export const MIN_MULTI_WEAPONS = 2;
+export const MIN_MULTI_WEAPONS = 1;
 export const MAX_MULTI_WEAPONS = 4;
 
 const MAX_SEARCH_NODES = 1500;
@@ -62,6 +54,18 @@ const NORMAL_INDEX_MAP = new Map<NormalAbilityId, number>(
 );
 
 /**
+ * 1部位のメイン・サブ3枠がすべて設定済み（非 null）かを判定する型ガード
+ */
+export function isCustomSlotComplete(
+  slotPlan: CustomGearSlotPlan,
+): slotPlan is CompleteCustomGearSlotPlan {
+  return (
+    slotPlan.main !== null &&
+    slotPlan.subs.every((entry) => entry.abilityId !== null)
+  );
+}
+
+/**
  * 1ブキの全12枠が設定済み（非 null）か判定する型ガード
  */
 export function isMultiWeaponEntryComplete(
@@ -71,7 +75,7 @@ export function isMultiWeaponEntryComplete(
 }
 
 /**
- * 複数ブキリストが 2〜4 件あり、すべてのブキの全12枠が設定済みか判定する型ガード
+ * ブキリストが 1〜4 件あり、すべてのブキの全12枠が設定済みか判定する型ガード
  */
 export function isMultiWeaponEntriesComplete(
   entries: readonly MultiWeaponEntry[],
@@ -125,35 +129,75 @@ export function getMissingMultiWeaponSummary(
 }
 
 /**
- * プリセットIDから複数ブキ兼用エントリを生成する
+ * プリセットIDからブキエントリを生成する（全160ブキ対応）
  */
 export function createMultiWeaponEntryFromPreset(
   presetId: string,
   id: string,
 ): CompleteMultiWeaponEntry {
-  const build = createCustomSlotBuildFromPreset(presetId);
+  const preset =
+    WEAPON_PRESETS.find((p) => p.id === presetId) ?? WEAPON_PRESETS[0];
+
+  const flatSubs: NormalAbilityId[] = [];
+  for (const abilityId of NORMAL_ABILITY_IDS) {
+    const count = preset.subCounts[abilityId] ?? 0;
+    for (let i = 0; i < count; i++) {
+      flatSubs.push(abilityId);
+    }
+  }
+  while (flatSubs.length < 9) {
+    flatSubs.push('swim_speed_up');
+  }
+
+  const makeSlot = (
+    slot: GearSlot,
+    offset: number,
+  ): CompleteCustomGearSlotPlan => ({
+    main: preset.main[slot],
+    mainOwned: true,
+    subs: [
+      { abilityId: flatSubs[offset], owned: false },
+      { abilityId: flatSubs[offset + 1], owned: false },
+      { abilityId: flatSubs[offset + 2], owned: false },
+    ],
+  });
+
   return {
     id,
-    label: build.label,
-    presetId: build.presetId,
-    slots: build.slots,
+    label: preset.weaponNameJa,
+    presetId: preset.id,
+    slots: {
+      head: makeSlot('head', 0),
+      clothing: makeSlot('clothing', 3),
+      shoes: makeSlot('shoes', 6),
+    },
   };
 }
 
 /**
- * 保存済み「1ブキ構成」から複数ブキ兼用エントリをディープコピー生成する
+ * 頭・服・足の全12枠が空欄（null）のカスタムブキエントリを生成する
  */
-export function createMultiWeaponEntryFromSavedBuild(
-  saved: SavedCustomSlotBuild,
+export function createEmptyMultiWeaponEntry(
   id: string,
+  label = '',
 ): MultiWeaponEntry {
-  const cloned = cloneCustomSlotBuild(saved.customSlotBuild);
+  const makeEmptySlot = (): CustomGearSlotPlan => ({
+    main: null,
+    mainOwned: false,
+    subs: [
+      { abilityId: null, owned: false },
+      { abilityId: null, owned: false },
+      { abilityId: null, owned: false },
+    ],
+  });
   return {
     id,
-    label: saved.name.trim() || cloned.label || 'マイブキ構成',
-    ...(cloned.presetId !== undefined ? { presetId: cloned.presetId } : {}),
-    sourceSavedBuildId: saved.id,
-    slots: cloned.slots,
+    label,
+    slots: {
+      head: makeEmptySlot(),
+      clothing: makeEmptySlot(),
+      shoes: makeEmptySlot(),
+    },
   };
 }
 
@@ -192,7 +236,6 @@ interface EvaluatedSolution {
   gears: CandidateGearAssignment[];
   totalChunksNeededSum: number;
   totalPhysicalGearCount: number;
-  totalShortageSum: number;
   brandScoreSum: number;
 }
 
@@ -332,7 +375,6 @@ function generateTripleCandidatesFromIntersection(
 
 function evaluateCandidateGears(
   gears: CandidateGearAssignment[],
-  inventory?: ChunkInventory,
 ): EvaluatedSolution {
   const totalChunksNeeded = createEmptyChunkMap();
   let totalChunksNeededSum = 0;
@@ -359,13 +401,10 @@ function evaluateCandidateGears(
     brandScoreSum += bestBrandScore;
   }
 
-  const { totalShortageSum } = calculateShortage(totalChunksNeeded, inventory);
-
   return {
     gears,
     totalChunksNeededSum,
     totalPhysicalGearCount: gears.length,
-    totalShortageSum,
     brandScoreSum,
   };
 }
@@ -376,9 +415,6 @@ function isBetterSolution(a: EvaluatedSolution, b: EvaluatedSolution): boolean {
   }
   if (a.totalPhysicalGearCount !== b.totalPhysicalGearCount) {
     return a.totalPhysicalGearCount < b.totalPhysicalGearCount;
-  }
-  if (a.totalShortageSum !== b.totalShortageSum) {
-    return a.totalShortageSum < b.totalShortageSum;
   }
   return a.brandScoreSum > b.brandScoreSum;
 }
@@ -474,7 +510,6 @@ export function detectNearMissOverlaps(
  */
 function runCoreMultiWeaponOptimization(
   entries: readonly CompleteMultiWeaponEntry[],
-  inventory?: ChunkInventory,
   ownedGearPool: readonly OwnedGearCandidate[] = [],
 ): MultiWeaponOptimizationResult {
 
@@ -534,7 +569,7 @@ function runCoreMultiWeaponOptimization(
       });
     }
   }
-  let best = evaluateCandidateGears(baselineGears, inventory);
+  let best = evaluateCandidateGears(baselineGears);
 
   // 2. 部位ごとの集合分割候補を生成
   const headParts = generateSlotPartitions('head', entries, reqSubs);
@@ -711,7 +746,7 @@ function runCoreMultiWeaponOptimization(
           }
         }
 
-        const evaluated = evaluateCandidateGears(gears, inventory);
+        const evaluated = evaluateCandidateGears(gears);
         if (isBetterSolution(evaluated, best)) {
           best = evaluated;
         }
@@ -920,10 +955,6 @@ function runCoreMultiWeaponOptimization(
     };
   });
 
-  const { shortageChunks, totalShortageSum } = calculateShortage(
-    totalChunksNeeded,
-    inventory,
-  );
   const individualGearCount = weaponCount * 3;
   const totalPhysicalGearCount = physicalGears.length;
   const nearMissHints = detectNearMissOverlaps(physicalGears);
@@ -944,8 +975,6 @@ function runCoreMultiWeaponOptimization(
       0,
       individualOptimizedChunksSum - totalChunksNeededSum,
     ),
-    shortageChunks,
-    totalShortageSum,
     nearMissHints,
     appliedAdjustments: [],
     ownedGearReusedCount: 0,
@@ -1030,7 +1059,6 @@ export function evaluateOwnedGearOverwriteCost(
 export function applyOwnedGearMatchingToResult(
   result: MultiWeaponOptimizationResult,
   ownedGearPool: readonly OwnedGearCandidate[],
-  inventory?: ChunkInventory,
 ): MultiWeaponOptimizationResult {
   if (ownedGearPool.length === 0 || result.physicalGears.length === 0) {
     return result;
@@ -1190,7 +1218,6 @@ export function applyOwnedGearMatchingToResult(
       const ownedGearMatch: OwnedGearMatchInfo = {
         ownedGearId: owned.id,
         ownedGearLabel: owned.label,
-        source: owned.source,
         matchType: evalRes.matchType,
         keptSubs: evalRes.keptSubs,
         addedSubs: evalRes.addedSubs,
@@ -1212,11 +1239,6 @@ export function applyOwnedGearMatchingToResult(
     },
   );
 
-  const { shortageChunks, totalShortageSum } = calculateShortage(
-    totalChunksNeeded,
-    inventory,
-  );
-
   return {
     ...result,
     physicalGears: updatedGears,
@@ -1230,8 +1252,6 @@ export function applyOwnedGearMatchingToResult(
       0,
       result.individualOptimizedChunksSum - totalChunksNeededSum,
     ),
-    shortageChunks,
-    totalShortageSum,
     ownedGearReusedCount,
     ownedGearExactReuseCount,
     ownedGearSavedChunks,
@@ -1291,10 +1311,7 @@ function isResultStrictlyBetter(
   if (candidate.totalChunksNeededSum !== baseline.totalChunksNeededSum) {
     return candidate.totalChunksNeededSum < baseline.totalChunksNeededSum;
   }
-  if (candidate.totalPhysicalGearCount !== baseline.totalPhysicalGearCount) {
-    return candidate.totalPhysicalGearCount < baseline.totalPhysicalGearCount;
-  }
-  return candidate.totalShortageSum < baseline.totalShortageSum;
+  return candidate.totalPhysicalGearCount < baseline.totalPhysicalGearCount;
 }
 
 function countPairwiseMainOverlaps(
@@ -1426,7 +1443,6 @@ function generateSlotPermutationsForWeapon(
  */
 function applyLv1SlotSwaps(
   entries: readonly CompleteMultiWeaponEntry[],
-  inventory?: ChunkInventory,
   ownedGearPool: readonly OwnedGearCandidate[] = [],
 ): {
   entries: CompleteMultiWeaponEntry[];
@@ -1434,11 +1450,11 @@ function applyLv1SlotSwaps(
   adjustments: MultiWeaponAdjustment[];
 } {
   const baseEntries = cloneCompleteMultiWeaponEntries(entries);
-  const baseResult = runCoreMultiWeaponOptimization(
-    baseEntries,
-    inventory,
-    ownedGearPool,
-  );
+  const baseResult = runCoreMultiWeaponOptimization(baseEntries, ownedGearPool);
+
+  if (baseEntries.length < 2) {
+    return { entries: baseEntries, result: baseResult, adjustments: [] };
+  }
 
   const perWeaponPerms = baseEntries.map((e) =>
     generateSlotPermutationsForWeapon(e),
@@ -1520,16 +1536,11 @@ function applyLv1SlotSwaps(
   let bestSwapCount = 0;
 
   for (const cand of topCandidates) {
-    const res = runCoreMultiWeaponOptimization(
-      cand.entries,
-      inventory,
-      ownedGearPool,
-    );
+    const res = runCoreMultiWeaponOptimization(cand.entries, ownedGearPool);
     if (
       isResultStrictlyBetter(res, bestResult) ||
       (res.totalChunksNeededSum === bestResult.totalChunksNeededSum &&
         res.totalPhysicalGearCount === bestResult.totalPhysicalGearCount &&
-        res.totalShortageSum === bestResult.totalShortageSum &&
         bestWeaponPerms !== null &&
         cand.swapCount < bestSwapCount)
     ) {
@@ -1638,13 +1649,15 @@ function applyLv2MainSubSwaps(
   startResult: MultiWeaponOptimizationResult,
   rejectedSet: ReadonlySet<string>,
   skippedRejectedMap: Map<string, MultiWeaponAdjustment>,
-  inventory?: ChunkInventory,
 ): {
   entries: CompleteMultiWeaponEntry[];
   result: MultiWeaponOptimizationResult;
   adjustments: MultiWeaponAdjustment[];
 } {
   let workingEntries = cloneCompleteMultiWeaponEntries(startEntries);
+  if (workingEntries.length < 2) {
+    return { entries: workingEntries, result: startResult, adjustments: [] };
+  }
   let currentRes = startResult;
   const adjustments: MultiWeaponAdjustment[] = [];
   const usedWeaponSlots = new Set<string>();
@@ -1706,7 +1719,7 @@ function applyLv2MainSubSwaps(
           const nextEntries = workingEntries.map((e, idx) =>
             idx === w ? updatedWeapon : e,
           );
-          const nextRes = runCoreMultiWeaponOptimization(nextEntries, inventory);
+          const nextRes = runCoreMultiWeaponOptimization(nextEntries);
           const savedGears =
             currentRes.totalPhysicalGearCount - nextRes.totalPhysicalGearCount;
           const savedChunks =
@@ -1775,12 +1788,18 @@ function applyLv3SubAlignments(
   startResult: MultiWeaponOptimizationResult,
   rejectedSet: ReadonlySet<string>,
   skippedRejectedMap: Map<string, MultiWeaponAdjustment>,
-  inventory?: ChunkInventory,
 ): {
   entries: CompleteMultiWeaponEntry[];
   result: MultiWeaponOptimizationResult;
   adjustments: MultiWeaponAdjustment[];
 } {
+  if (startEntries.length < 2) {
+    return {
+      entries: cloneCompleteMultiWeaponEntries(startEntries),
+      result: startResult,
+      adjustments: [],
+    };
+  }
   // ガード1: 元構成からブキごとのコアパワー集合を算出（元サブ2枠以上 OR 元メインと同種）
   const coreByWeapon = new Map<string, Set<NormalAbilityId>>();
   for (const orig of originalEntries) {
@@ -1876,7 +1895,7 @@ function applyLv3SubAlignments(
           const nextEntries = workingEntries.map((e, idx) =>
             idx === wIdx ? updatedWeapon : e,
           );
-          const nextRes = runCoreMultiWeaponOptimization(nextEntries, inventory);
+          const nextRes = runCoreMultiWeaponOptimization(nextEntries);
           const savedGears =
             currentRes.totalPhysicalGearCount - nextRes.totalPhysicalGearCount;
           const savedChunks =
@@ -1975,7 +1994,6 @@ function applyLv4OwnedGearAlignments(
   ownedGearPool: readonly OwnedGearCandidate[],
   rejectedSet: ReadonlySet<string>,
   skippedRejectedMap: Map<string, MultiWeaponAdjustment>,
-  inventory?: ChunkInventory,
 ): {
   entries: CompleteMultiWeaponEntry[];
   matchedResult: MultiWeaponOptimizationResult;
@@ -2019,7 +2037,6 @@ function applyLv4OwnedGearAlignments(
   let currentMatched = applyOwnedGearMatchingToResult(
     startCoreResult,
     ownedGearPool,
-    inventory,
   );
   const adjustments: MultiWeaponAdjustment[] = [];
 
@@ -2102,13 +2119,11 @@ function applyLv4OwnedGearAlignments(
 
         const nextCore = runCoreMultiWeaponOptimization(
           nextEntries,
-          inventory,
           ownedGearPool,
         );
         const nextMatched = applyOwnedGearMatchingToResult(
           nextCore,
           ownedGearPool,
-          inventory,
         );
 
         // 手持ちギアが実際に exact_reuse（追加0個）としてマッチし、総かけらが10個以上減ること
@@ -2136,7 +2151,7 @@ function applyLv4OwnedGearAlignments(
           weaponId: gear.usedByWeaponIds[0],
           weaponLabel: gear.usedByWeaponLabels.join('・'),
           slot: gear.slot,
-          summaryText: `手持ち「${owned.label}」に1枠寄せ（${shortFrom} 0.1 → ${shortTo} 0.1）で追加0個で流用`,
+          summaryText: `持ってるギア「${owned.label}」に1枠寄せ（${shortFrom} 0.1 → ${shortTo} 0.1）で追加0個で流用`,
           fromAbility,
           toAbility,
           estimatedSavedChunks: savedChunks,
@@ -2176,42 +2191,39 @@ function applyLv4OwnedGearAlignments(
 }
 
 /**
- * 2〜4ブキの要求スペック（3部位メイン＋サブ9枠マルチセット）を1枠も劣化させずに
- * 兼用ギアとサブ配置を最適化する純粋関数（Lv.1 通常メイン部位スワップ＋手持ちギア1対1流用適用）
- * ガード: 2ブキ未満 または 未設定枠(null)がある場合は null を返す
+ * 1〜4ブキの要求スペック（3部位メイン＋サブ9枠マルチセット）を1枠も劣化させずに
+ * 最安分散・兼用ギア・持ってるギア1対1流用を最適化する純粋関数
+ * ガード: 0ブキ または 未設定枠(null)がある場合は null を返す
  */
 export function optimizeMultiWeaponBuild(
   entries: readonly MultiWeaponEntry[],
-  inventory?: ChunkInventory,
   ownedGearPool: readonly OwnedGearCandidate[] = [],
 ): MultiWeaponOptimizationResult | null {
   if (!isMultiWeaponEntriesComplete(entries)) {
     return null;
   }
-  const lv1 = applyLv1SlotSwaps(entries, inventory, ownedGearPool);
-  return applyOwnedGearMatchingToResult(lv1.result, ownedGearPool, inventory);
+  const lv1 = applyLv1SlotSwaps(entries, ownedGearPool);
+  return applyOwnedGearMatchingToResult(lv1.result, ownedGearPool);
 }
 
 /**
- * 「理想そのまま（strict: Lv.1＋手持ち1対1流用）」と
- * 「使い回し優先（flexible: Lv.1＋Lv.2＋Lv.3＋Lv.4手持ち無料流用寄せ）」
- * の2プランを比較算出する純粋関数（個別却下 rejectedAdjustmentIds 対応）
+ * 「理想のまま作る（strict: Lv.1＋持ってるギア1対1流用）」と
+ * 「少し調整して安くする（flexible: Lv.1＋Lv.2＋Lv.3＋Lv.4持ってるギア無料流用寄せ）」
+ * の2プランを比較算出する純粋関数（1〜4ブキ統一・個別却下 rejectedAdjustmentIds 対応）
  */
 export function evaluateMultiWeaponPlanComparison(
   entries: readonly MultiWeaponEntry[],
-  inventory?: ChunkInventory,
-  rejectedAdjustmentIds: readonly string[] = [],
   ownedGearPool: readonly OwnedGearCandidate[] = [],
+  rejectedAdjustmentIds: readonly string[] = [],
 ): MultiWeaponPlanComparison | null {
   if (!isMultiWeaponEntriesComplete(entries)) {
     return null;
   }
 
-  const lv1 = applyLv1SlotSwaps(entries, inventory, ownedGearPool);
+  const lv1 = applyLv1SlotSwaps(entries, ownedGearPool);
   const strictResult = applyOwnedGearMatchingToResult(
     lv1.result,
     ownedGearPool,
-    inventory,
   );
 
   const rejectedSet = new Set(rejectedAdjustmentIds);
@@ -2222,7 +2234,6 @@ export function evaluateMultiWeaponPlanComparison(
     lv1.result,
     rejectedSet,
     skippedRejectedMap,
-    inventory,
   );
   const lv3 = applyLv3SubAlignments(
     entries,
@@ -2230,7 +2241,6 @@ export function evaluateMultiWeaponPlanComparison(
     lv2.result,
     rejectedSet,
     skippedRejectedMap,
-    inventory,
   );
   const lv4 = applyLv4OwnedGearAlignments(
     entries,
@@ -2240,7 +2250,6 @@ export function evaluateMultiWeaponPlanComparison(
     ownedGearPool,
     rejectedSet,
     skippedRejectedMap,
-    inventory,
   );
 
   // 未却下時の参照パスから、連鎖的に消えた却下IDのメタデータも補完する
@@ -2256,7 +2265,6 @@ export function evaluateMultiWeaponPlanComparison(
         lv1.result,
         refEmpty,
         refMap,
-        inventory,
       );
       const refLv3 = applyLv3SubAlignments(
         entries,
@@ -2264,7 +2272,6 @@ export function evaluateMultiWeaponPlanComparison(
         refLv2.result,
         refEmpty,
         refMap,
-        inventory,
       );
       const refLv4 = applyLv4OwnedGearAlignments(
         entries,
@@ -2274,7 +2281,6 @@ export function evaluateMultiWeaponPlanComparison(
         ownedGearPool,
         refEmpty,
         refMap,
-        inventory,
       );
       for (const adj of [
         ...refLv2.adjustments,
@@ -2387,13 +2393,12 @@ function buildPracticeTip(gear: SharedPhysicalGearPlan): string | null {
 
 /**
  * 「まずこの1着から作る」優先順位ロードマップを算出する純粋関数
- * - exact_reuse（手持ちそのまま・追加0個）は stepNumber: 0（準備OK）として分離
+ * - exact_reuse（持ってるギアそのまま・追加0個）は stepNumber: 0（準備OK）として分離
  * - 作業が必要なギア（partial_overwrite / 新規）に STEP 1〜 を採番
- *   優先順：① 使い回しブキ数が多い → ② 手持ち一部上書き優先 → ③ 今すぐ作れる or ゲソタウンSS/S一致 → ④ 必要かけらが安い
+ *   優先順：① 使い回しブキ数が多い → ② 持ってるギア一部上書き優先 → ③ ゲソタウンSS/S一致 → ④ 必要かけらが安い
  */
 export function rankPhysicalGearsForCrafting(
   physicalGears: readonly SharedPhysicalGearPlan[],
-  inventory?: ChunkInventory,
   highPriorityGearIds?: ReadonlySet<string>,
 ): CraftingRoadmapStep[] {
   const exactReuseGears: SharedPhysicalGearPlan[] = [];
@@ -2408,31 +2413,10 @@ export function rankPhysicalGearsForCrafting(
   }
 
   const enrichedWork = workGears.map((gear) => {
-    const mergedNeeded = new Map<NormalAbilityId, number>();
-    for (const [id, cost] of Object.entries(gear.mainRecipe) as [
-      NormalAbilityId,
-      number,
-    ][]) {
-      mergedNeeded.set(id, (mergedNeeded.get(id) ?? 0) + cost);
-    }
-    for (const [id, cost] of Object.entries(gear.subChunksByAbility) as [
-      NormalAbilityId,
-      number,
-    ][]) {
-      mergedNeeded.set(id, (mergedNeeded.get(id) ?? 0) + cost);
-    }
-
-    let canCraftNowWithInventory = true;
-    for (const [id, cost] of mergedNeeded.entries()) {
-      if ((inventory?.[id] ?? 0) < cost) {
-        canCraftNowWithInventory = false;
-        break;
-      }
-    }
     const isGesotownHot = highPriorityGearIds?.has(gear.id) ?? false;
     const isPartialOverwrite =
       gear.ownedGearMatch?.matchType === 'partial_overwrite';
-    return { gear, canCraftNowWithInventory, isGesotownHot, isPartialOverwrite };
+    return { gear, isGesotownHot, isPartialOverwrite };
   });
 
   enrichedWork.sort((a, b) => {
@@ -2442,9 +2426,9 @@ export function rankPhysicalGearsForCrafting(
     if (Number(b.isPartialOverwrite) !== Number(a.isPartialOverwrite)) {
       return Number(b.isPartialOverwrite) - Number(a.isPartialOverwrite);
     }
-    const aReady = a.canCraftNowWithInventory || a.isGesotownHot ? 1 : 0;
-    const bReady = b.canCraftNowWithInventory || b.isGesotownHot ? 1 : 0;
-    if (bReady !== aReady) return bReady - aReady;
+    if (Number(b.isGesotownHot) !== Number(a.isGesotownHot)) {
+      return Number(b.isGesotownHot) - Number(a.isGesotownHot);
+    }
     if (a.gear.totalChunkCost !== b.gear.totalChunkCost) {
       return a.gear.totalChunkCost - b.gear.totalChunkCost;
     }
@@ -2452,39 +2436,33 @@ export function rankPhysicalGearsForCrafting(
   });
 
   const workSteps: CraftingRoadmapStep[] = enrichedWork.map(
-    ({ gear, canCraftNowWithInventory, isGesotownHot, isPartialOverwrite }, idx) => {
+    ({ gear, isGesotownHot, isPartialOverwrite }, idx) => {
       const weaponCount = gear.usedByWeaponIds.length;
       const ownedMatch = gear.ownedGearMatch;
       let priorityBadge: string;
       if (isPartialOverwrite) {
-        priorityBadge = `手持ち流用・残り${gear.totalChunkCost}個`;
+        priorityBadge = `持ってるギア流用・残り${gear.totalChunkCost}個`;
       } else if (idx === 0 && gear.isShared) {
         priorityBadge = `最優先・${weaponCount}ブキ兼用`;
       } else if (gear.isShared) {
         priorityBadge = `${weaponCount}ブキ兼用`;
       } else if (isGesotownHot) {
         priorityBadge = 'ゲソタウン買い時';
-      } else if (canCraftNowWithInventory) {
-        priorityBadge = '今すぐ作れる';
       } else {
-        priorityBadge = '専用仕上げ';
+        priorityBadge = idx === 0 ? 'まずこの1着' : '仕上げギア';
       }
 
       let priorityReason: string;
       if (isPartialOverwrite && ownedMatch) {
-        priorityReason = `手持ち「${ownedMatch.ownedGearLabel}」をベースに上書きすればすぐ完成します`;
+        priorityReason = `持ってるギア「${ownedMatch.ownedGearLabel}」をベースに上書きすればすぐ完成します`;
       } else if (gear.isShared && isGesotownHot) {
         priorityReason = `${weaponCount}ブキ兼用かつゲソタウンSS/S一致！今すぐ確保すると最もお得です`;
-      } else if (gear.isShared && canCraftNowWithInventory) {
-        priorityReason = `${weaponCount}ブキで使い回せて、手持ちかけらだけで今すぐ完成できます`;
       } else if (gear.isShared) {
         priorityReason = `${weaponCount}ブキで使い回せるため、先に作ると複数ブキが一気に戦力化します`;
       } else if (isGesotownHot) {
         priorityReason = 'ゲソタウンにSS/S一致あり！おカネで買えばかけらを節約できます';
-      } else if (canCraftNowWithInventory) {
-        priorityReason = '手持ちかけらだけで今すぐ完成できます';
       } else {
-        priorityReason = `必要かけら ${gear.totalChunkCost}個で仕上げられる専用ギアです`;
+        priorityReason = `必要かけら ${gear.totalChunkCost}個で仕上げられます`;
       }
 
       return {
@@ -2492,7 +2470,6 @@ export function rankPhysicalGearsForCrafting(
         gearId: gear.id,
         priorityBadge,
         priorityReason,
-        canCraftNowWithInventory,
         practiceTip: buildPracticeTip(gear),
       };
     },
@@ -2501,9 +2478,8 @@ export function rankPhysicalGearsForCrafting(
   const exactSteps: CraftingRoadmapStep[] = exactReuseGears.map((gear) => ({
     stepNumber: 0,
     gearId: gear.id,
-    priorityBadge: '準備OK・手持ち流用',
-    priorityReason: `手持ち「${gear.ownedGearMatch?.ownedGearLabel ?? ''}」をそのまま使い回せます（追加0個）`,
-    canCraftNowWithInventory: true,
+    priorityBadge: '準備OK・持ってるギア流用',
+    priorityReason: `持ってるギア「${gear.ownedGearMatch?.ownedGearLabel ?? ''}」をそのまま使い回せます（追加0個）`,
     practiceTip: null,
   }));
 
@@ -2511,8 +2487,8 @@ export function rankPhysicalGearsForCrafting(
 }
 
 /**
- * 複数ブキ兼用最適化結果をゲソタウン照合用の PhysicalGearPlan[] へ変換する
- * - exact_reuse（手持ちそのまま・残り0個）は除外
+ * 1〜4ブキ最適化結果をゲソタウン照合用の PhysicalGearPlan[] へ変換する
+ * - exact_reuse（持ってるギアそのまま・残り0個）は除外
  * - partial_overwrite は needsMain: false、addedSubs 基準のおすすめブランドで照合
  */
 export function multiWeaponToPhysicalPlans(
@@ -2547,60 +2523,4 @@ export function multiWeaponToPhysicalPlans(
         needsMain: gear.ownedGearMatch ? false : !gear.mainOwned,
       };
     });
-}
-
-function shortenWeaponLabelForGearName(label: string): string {
-  const trimmed = label.trim();
-  if (trimmed.length <= 6) return trimmed;
-  return trimmed.slice(0, 6);
-}
-
-/**
- * 複数ブキ兼用で算出した最小物理ギア群を「自由ギア（FreeGearItem[]）」へ変換する
- * - exact_reuse（追加0個）はすでに完成済みのため除外
- * - partial_overwrite は mainOwned: true、引き継ぐ keptSubs を owned: true として正確に設定
- */
-export function multiWeaponToFreeGearItems(
-  result: MultiWeaponOptimizationResult,
-): CompleteFreeGearItem[] {
-  const workableGears = result.physicalGears.filter(
-    (gear) => gear.ownedGearMatch?.matchType !== 'exact_reuse',
-  );
-
-  return workableGears.map((gear, idx) => {
-    const mainShort = ABILITY_MAP[gear.main].shortNameJa;
-    const rawLabel = gear.ownedGearMatch
-      ? `${gear.ownedGearMatch.ownedGearLabel.slice(0, 32)}（流用）`
-      : gear.isShared
-        ? `兼用(${gear.usedByWeaponLabels
-            .map(shortenWeaponLabelForGearName)
-            .join('・')}) ${mainShort}`
-        : `${shortenWeaponLabelForGearName(gear.usedByWeaponLabels[0] ?? 'ブキ')} ${mainShort}`;
-
-    const keptCounter = new Map<NormalAbilityId, number>();
-    if (gear.ownedGearMatch) {
-      for (const s of gear.ownedGearMatch.keptSubs) {
-        keptCounter.set(s, (keptCounter.get(s) ?? 0) + 1);
-      }
-    }
-
-    const subs = gear.subs.map((abilityId) => {
-      const rem = keptCounter.get(abilityId) ?? 0;
-      if (rem > 0) {
-        keptCounter.set(abilityId, rem - 1);
-        return { abilityId, owned: true };
-      }
-      return { abilityId, owned: false };
-    }) as CompleteFreeGearItem['subs'];
-
-    return {
-      id: `free-${idx + 1}`,
-      slot: gear.slot,
-      label: rawLabel.slice(0, 40),
-      main: gear.main,
-      mainOwned: gear.ownedGearMatch ? true : gear.mainOwned,
-      subs,
-      created: false,
-    };
-  });
 }

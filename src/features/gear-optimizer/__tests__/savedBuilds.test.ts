@@ -1,13 +1,11 @@
 // @vitest-environment jsdom
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type {
-  CustomSlotBuildTarget,
-  SavedCustomSlotBuild,
-  SavedFreeGearsBuild,
-} from '../../../types/gear';
-import { createDefaultCustomSlotBuild } from '../customSlotCost';
-import { createDefaultFreeGears } from '../freeGearCost';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
+  createDefaultMultiWeaponEntries,
+  createMultiWeaponEntryFromPreset,
+} from '../multiWeaponOptimizer';
+import {
+  cloneWeaponEntries,
   createSavedBuildEntry,
   duplicateSavedBuildEntry,
   getDefaultSaveName,
@@ -21,190 +19,128 @@ import {
   updateSavedBuildPayload,
 } from '../savedBuilds';
 
-describe('マイ構成（保存リスト）ロジック・永続化 (savedBuilds)', () => {
+describe('マイ構成（1〜4ブキセット）ロジック＆永続化 (savedBuilds)', () => {
   beforeEach(() => {
     window.localStorage.clear();
   });
 
-  afterEach(() => {
-    vi.restoreAllMocks();
-  });
+  it('1. 作成・ディープコピー・名前サニタイズ・デフォルト名提案', () => {
+    const oneWeapon = [createMultiWeaponEntryFromPreset('splattershot', 'mw-1')];
+    expect(getDefaultSaveName(oneWeapon)).toBe('スプラシューター');
 
-  it('両モード（custom_slot / free_gears）の新規作成とディープコピー独立性が保たれること', () => {
-    const custom = createDefaultCustomSlotBuild();
-    const free = createDefaultFreeGears();
+    const twoWeapons = createDefaultMultiWeaponEntries();
+    expect(getDefaultSaveName(twoWeapons)).toBe('スプラシューター＋.52ガロン');
 
-    const savedCustom = createSavedBuildEntry({
-      mode: 'custom_slot',
-      name: '  ヤグラスシ構成  ',
-      customSlotBuild: custom,
-      now: 1000,
-    }) as SavedCustomSlotBuild;
-
-    const savedFree = createSavedBuildEntry({
-      mode: 'free_gears',
-      name: '',
-      freeGears: free,
-      existingIds: [savedCustom.id],
-      now: 2000,
-    }) as SavedFreeGearsBuild;
-
-    expect(savedCustom.name).toBe('ヤグラスシ構成');
-    expect(savedCustom.createdAt).toBe(1000);
-    expect(savedFree.name).toBe(getDefaultSaveName('free_gears', custom, free));
-    expect(savedFree.id).not.toBe(savedCustom.id);
-
-    // 元オブジェクトを変更しても保存済みエントリに漏れないこと（ディープコピー検証）
-    custom.label = '書き換え後';
-    custom.slots.head.subs[0].owned = true;
-    free[0].label = '別ラベル';
-    free[0].created = true;
-
-    expect(savedCustom.customSlotBuild.label).toBe('スプラシューター');
-    expect(savedCustom.customSlotBuild.slots.head.subs[0].owned).toBe(false);
-    expect(savedFree.freeGears[0].label).toBe('汎用ステジャ');
-    expect(savedFree.freeGears[0].created).toBe(false);
-  });
-
-  it('isSavedBuildDirty が未変更・サブ1枠・owned・created・ラベル変更を厳密に検出すること', () => {
-    const custom = createDefaultCustomSlotBuild();
-    const free = createDefaultFreeGears();
-
-    const savedCustom = createSavedBuildEntry({
-      mode: 'custom_slot',
-      name: 'スシ',
-      customSlotBuild: custom,
-      now: 1000,
-    });
-    const savedFree = createSavedBuildEntry({
-      mode: 'free_gears',
-      name: '自由セット',
-      freeGears: free,
-      now: 1000,
-    });
-
-    // 未変更は false
-    expect(isSavedBuildDirty(savedCustom, custom, free)).toBe(false);
-    expect(isSavedBuildDirty(savedFree, custom, free)).toBe(false);
-
-    // custom_slot: サブの owned 変更 → true
-    const customOwnedChanged = createDefaultCustomSlotBuild();
-    customOwnedChanged.slots.clothing.subs[2].owned = true;
-    expect(isSavedBuildDirty(savedCustom, customOwnedChanged, free)).toBe(true);
-
-    // custom_slot: ラベル変更 → true
-    const customLabelChanged = createDefaultCustomSlotBuild();
-    customLabelChanged.label = '別名スシ';
-    expect(isSavedBuildDirty(savedCustom, customLabelChanged, free)).toBe(true);
-
-    // free_gears: created フラグ変更 → true
-    const freeCreatedChanged = createDefaultFreeGears();
-    freeCreatedChanged[1].created = true;
-    expect(isSavedBuildDirty(savedFree, custom, freeCreatedChanged)).toBe(true);
-
-    // free_gears: サブ1枠変更 → true
-    const freeSubChanged = createDefaultFreeGears();
-    freeSubChanged[0].subs[0].abilityId = 'swim_speed_up';
-    expect(isSavedBuildDirty(savedFree, custom, freeSubChanged)).toBe(true);
-  });
-
-  it('上書き保存・複製（40文字制限含む）・サニタイズが正しく動作すること', () => {
-    const longName = 'あ'.repeat(45);
-    expect(sanitizeSavedBuildName(longName, 'fallback')).toHaveLength(
+    expect(sanitizeSavedBuildName('   ', 'フォールバック')).toBe('フォールバック');
+    expect(sanitizeSavedBuildName('あ'.repeat(60), 'x').length).toBe(
       MAX_SAVED_BUILD_NAME_LENGTH,
     );
-    expect(sanitizeSavedBuildName('   ', 'デフォルト名')).toBe('デフォルト名');
 
-    const custom = createDefaultCustomSlotBuild();
-    const entry = createSavedBuildEntry({
-      mode: 'custom_slot',
-      name: 'あ'.repeat(40),
-      customSlotBuild: custom,
+    const saved = createSavedBuildEntry({
+      name: '  ヤグラ用セット  ',
+      weapons: twoWeapons,
+      now: 1000,
+    });
+    expect(saved.name).toBe('ヤグラ用セット');
+    expect(saved.weapons).toHaveLength(2);
+
+    // 元の配列変更が保存済みに影響しないこと（ディープコピー）
+    twoWeapons[0].label = '変更後';
+    expect(saved.weapons[0].label).toBe('スプラシューター');
+  });
+
+  it('2. dirty判定・上書き更新・複製（40文字制限）', () => {
+    const weapons = createDefaultMultiWeaponEntries();
+    const saved = createSavedBuildEntry({
+      name: 'テスト構成',
+      weapons,
       now: 1000,
     });
 
-    const updatedCustom = createDefaultCustomSlotBuild();
-    updatedCustom.slots.head.mainOwned = false;
-    const overwritten = updateSavedBuildPayload(
-      entry,
-      { mode: 'custom_slot', customSlotBuild: updatedCustom },
-      5000,
-    ) as SavedCustomSlotBuild;
+    expect(isSavedBuildDirty(saved, weapons)).toBe(false);
 
-    expect(overwritten.id).toBe(entry.id);
-    expect(overwritten.createdAt).toBe(1000);
-    expect(overwritten.updatedAt).toBe(5000);
-    expect(overwritten.customSlotBuild.slots.head.mainOwned).toBe(false);
+    const edited = cloneWeaponEntries(weapons);
+    edited[0].slots.head.main = 'last_ditch_effort';
+    expect(isSavedBuildDirty(saved, edited)).toBe(true);
 
-    // 40文字の構成を複製しても 40文字以内に収まり「 のコピー」が付くこと
-    const copy = duplicateSavedBuildEntry(overwritten, [overwritten.id], 6000);
-    expect(copy.id).not.toBe(overwritten.id);
-    expect(copy.name.length).toBeLessThanOrEqual(MAX_SAVED_BUILD_NAME_LENGTH);
-    expect(copy.name.endsWith(' のコピー')).toBe(true);
+    const updated = updateSavedBuildPayload(saved, edited, 2000);
+    expect(updated.updatedAt).toBe(2000);
+    expect(isSavedBuildDirty(updated, edited)).toBe(false);
+
+    const duplicated = duplicateSavedBuildEntry(updated, [updated.id], 3000);
+    expect(duplicated.id).not.toBe(updated.id);
+    expect(duplicated.name).toBe('テスト構成 のコピー');
+    expect(duplicated.weapons).toHaveLength(2);
   });
 
-  it('破損JSON・不正エントリ混入時の個別スキップ復元、null枠途中構成の復元、上限30件・書込例外処理が安全に機能すること', () => {
-    // 破損JSON → 空配列
-    window.localStorage.setItem(SAVED_BUILDS_STORAGE_KEY, '{broken');
-    expect(loadSavedBuildsFromStorage()).toEqual([]);
-
-    // 正常（null枠含む途中構成）＋不正エントリ混在 → 有効分のみ復元
-    const wipCustom: CustomSlotBuildTarget = createDefaultCustomSlotBuild();
-    wipCustom.slots.head.main = null;
-    wipCustom.slots.head.mainOwned = false;
-    wipCustom.slots.head.subs[0] = { abilityId: null, owned: false };
-
-    const validEntry = createSavedBuildEntry({
-      mode: 'custom_slot',
-      name: '途中保存スシ',
-      customSlotBuild: wipCustom,
-      now: 2000,
-    });
-    const badEntry = {
-      id: 'bad-1',
-      name: '不正データ',
-      mode: 'custom_slot',
-      createdAt: 1000,
-      updatedAt: 1000,
-      customSlotBuild: {
-        label: '倍化混入',
-        slots: {
-          head: { main: 'ability_doubler', mainOwned: true, subs: [] },
+  it('3. 旧 v1 形式（mode: custom_slot）の1ブキ自動移行 ＆ 旧 free_gears の安全スキップ', () => {
+    const preset = createMultiWeaponEntryFromPreset('52_gal', 'mw-1');
+    const legacyPayload = {
+      version: 1,
+      entries: [
+        {
+          id: 'legacy-custom-1',
+          name: '旧スシ構成',
+          mode: 'custom_slot',
+          customSlotBuild: {
+            label: preset.label,
+            presetId: preset.presetId,
+            slots: preset.slots,
+          },
+          createdAt: 1000,
+          updatedAt: 2000,
         },
-      },
+        {
+          id: 'legacy-free-1',
+          name: '旧自由ギア',
+          mode: 'free_gears',
+          freeGears: [],
+          createdAt: 1000,
+          updatedAt: 3000,
+        },
+        {
+          id: 'broken-entry',
+          name: '',
+        },
+      ],
     };
 
     window.localStorage.setItem(
       SAVED_BUILDS_STORAGE_KEY,
-      JSON.stringify({ version: 1, entries: [badEntry, validEntry] }),
+      JSON.stringify(legacyPayload),
     );
+
     const loaded = loadSavedBuildsFromStorage();
     expect(loaded).toHaveLength(1);
-    expect(loaded[0].name).toBe('途中保存スシ');
-    expect(
-      (loaded[0] as SavedCustomSlotBuild).customSlotBuild.slots.head.main,
-    ).toBeNull();
+    expect(loaded[0].id).toBe('legacy-custom-1');
+    expect(loaded[0].name).toBe('旧スシ構成');
+    expect(loaded[0].weapons).toHaveLength(1);
+    expect(loaded[0].weapons[0].label).toBe(preset.label);
+  });
 
-    // 上限30件を超える配列を保存しても30件までに制限されること
+  it('4. 30件上限＆書き込み例外ハンドリング', () => {
+    const baseWeapons = [createMultiWeaponEntryFromPreset('splattershot', 'mw-1')];
     const many = Array.from({ length: MAX_SAVED_BUILDS + 5 }, (_, idx) =>
       createSavedBuildEntry({
-        mode: 'custom_slot',
         name: `構成${idx + 1}`,
-        customSlotBuild: createDefaultCustomSlotBuild(),
-        existingIds: [`saved-${idx}`],
-        now: 10000 + idx,
+        weapons: baseWeapons,
+        existingIds: [],
+        now: 1000 + idx,
       }),
     );
-    const saveRes = saveSavedBuildsToStorage(many);
-    expect(saveRes.ok).toBe(true);
+
+    const res = saveSavedBuildsToStorage(many);
+    expect(res.ok).toBe(true);
     expect(loadSavedBuildsFromStorage()).toHaveLength(MAX_SAVED_BUILDS);
 
-    // QuotaExceededError 等の書込例外時は握りつぶさず { ok: false, error } を返すこと
-    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
-      throw new DOMException('Quota exceeded', 'QuotaExceededError');
-    });
-    const failedRes = saveSavedBuildsToStorage([validEntry]);
-    expect(failedRes.ok).toBe(false);
-    expect(failedRes.error).toContain('保存容量');
+    const spy = vi
+      .spyOn(Storage.prototype, 'setItem')
+      .mockImplementation(() => {
+        throw new Error('QuotaExceededError');
+      });
+    const failed = saveSavedBuildsToStorage(many.slice(0, 1));
+    expect(failed.ok).toBe(false);
+    expect(failed.error).toBeTruthy();
+    spy.mockRestore();
   });
 });

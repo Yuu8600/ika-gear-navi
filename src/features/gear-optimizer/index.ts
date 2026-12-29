@@ -1,14 +1,12 @@
 /**
  * ギア最適化モジュール（純粋関数・React非依存）
- * - かけら最小コストの分散配置アルゴリズム
- * - 複数ブキ兼用ギア設計図の自動生成
+ * - 1〜4ブキの最安分散配置・複数ブキ使い回し最適化・持ってるギア逆算
  */
 export { optimizeGears } from './solver';
 export {
   calculateShortage,
   computeUniformBaselineChunks,
   createEmptyChunkMap,
-  createVer12Inventory,
   distributeSubsRoundRobin,
   getMainChunkBreakdown,
   getMainChunkCostSum,
@@ -22,29 +20,8 @@ export {
   getBestBrandScoreByIndices,
 } from './brand';
 export {
-  createCustomSlotBuildFromPreset,
-  createDefaultCustomSlotBuild,
-  customSlotToPhysicalPlans,
-  evaluateCustomSlotBuild,
-  evaluateSingleCustomSlot,
-  getMissingCustomSlotSummary,
-  isCustomSlotBuildComplete,
-  isCustomSlotComplete,
-  optimizeCustomSlotSubs,
-} from './customSlotCost';
-export {
-  createDefaultFreeGears,
-  evaluateFreeGears,
-  freeGearsToPhysicalPlans,
-  getFreeGearDisplayName,
-  getMissingFreeGearsSummary,
-  isFreeGearItemComplete,
-  isFreeGearsComplete,
-  MAX_FREE_GEARS,
-} from './freeGearCost';
-export {
-  cloneCustomSlotBuild,
-  cloneFreeGears,
+  cloneWeaponEntries,
+  cloneWeaponEntry,
   createSavedBuildEntry,
   duplicateSavedBuildEntry,
   formatSavedBuildTimestampJa,
@@ -63,23 +40,24 @@ export {
 export {
   applyOwnedGearMatchingToResult,
   createDefaultMultiWeaponEntries,
+  createEmptyMultiWeaponEntry,
   createMultiWeaponEntryFromPreset,
-  createMultiWeaponEntryFromSavedBuild,
   detectNearMissOverlaps,
   evaluateMultiWeaponPlanComparison,
   evaluateOwnedGearOverwriteCost,
   getMissingMultiWeaponSummary,
+  isCustomSlotComplete,
   isMultiWeaponEntriesComplete,
   isMultiWeaponEntryComplete,
   MAX_MULTI_WEAPONS,
   MIN_MULTI_WEAPONS,
-  multiWeaponToFreeGearItems,
   multiWeaponToPhysicalPlans,
   optimizeMultiWeaponBuild,
   rankPhysicalGearsForCrafting,
 } from './multiWeaponOptimizer';
 export {
-  buildEffectiveOwnedGearPool,
+  applyCraftedGearToOwnedBox,
+  buildOwnedGearDedupeSignature,
   createOwnedGearItem,
   duplicateOwnedGearItem,
   generateOwnedGearId,
@@ -87,6 +65,7 @@ export {
   MAX_OWNED_GEAR_LABEL_LENGTH,
   MAX_OWNED_GEARS,
   OWNED_GEARS_STORAGE_KEY,
+  ownedGearBoxToCandidates,
   sanitizeOwnedGearLabel,
   saveOwnedGearsToStorage,
   updateOwnedGearItem,
@@ -95,28 +74,16 @@ export { presetToWeaponTarget, validateOptimizeInput } from './validation';
 
 export type {
   BrandRecommendation,
-  BuildMode,
   ChunkInventory,
   ChunkMap,
   CompleteCustomGearSlotPlan,
   CompleteCustomSlotBuildTarget,
   CompleteCustomSlotSubEntry,
-  CompleteFreeGearItem,
   CompleteMultiWeaponEntry,
   CraftingRoadmapStep,
   CustomGearSlotPlan,
-  CustomSlotBuildEvaluation,
   CustomSlotBuildTarget,
-  CustomSlotEvaluation,
-  CustomSlotMissingSummary,
   CustomSlotSubEntry,
-  CustomSlotSubOptimizationResult,
-  CustomSubAbilityStepDetail,
-  FreeGearItem,
-  FreeGearItemEvaluation,
-  FreeGearMissingEntry,
-  FreeGearsEvaluation,
-  FreeGearsMissingSummary,
   MainCostMode,
   MultiWeaponAdjustment,
   MultiWeaponAdjustmentLevel,
@@ -135,14 +102,9 @@ export type {
   OwnedGearMatchInfo,
   OwnedGearMatchType,
   OwnedGearOperationResult,
-  OwnedGearSource,
   PhysicalGearPlan,
-  SavedBuildBase,
   SavedBuildEntry,
-  SavedBuildMode,
   SavedBuildOperationResult,
-  SavedCustomSlotBuild,
-  SavedFreeGearsBuild,
   SharedPhysicalGearPlan,
   WeaponGearAssignment,
   WeaponTarget,

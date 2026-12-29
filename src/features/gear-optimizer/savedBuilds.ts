@@ -3,60 +3,51 @@ import type {
   AbilityId,
   CustomGearSlotPlan,
   CustomSlotBuildTarget,
-  FreeGearItem,
   GearSlot,
+  MultiWeaponEntry,
   SavedBuildEntry,
-  SavedBuildMode,
-  SavedCustomSlotBuild,
-  SavedFreeGearsBuild,
 } from '../../types/gear';
-import { MAX_FREE_GEARS } from './freeGearCost';
 
 export const SAVED_BUILDS_STORAGE_KEY = 'ika-gear-navi:saved-builds:v1';
 export const MAX_SAVED_BUILDS = 30;
 export const MAX_SAVED_BUILD_NAME_LENGTH = 40;
+const MAX_WEAPONS_PER_SAVED_BUILD = 4;
 
 const SLOTS: readonly GearSlot[] = ['head', 'clothing', 'shoes'];
-const SLOT_SET = new Set<string>(SLOTS);
 const NORMAL_ID_SET = new Set<string>(NORMAL_ABILITY_IDS);
 
-export function cloneCustomSlotBuild(
-  build: CustomSlotBuildTarget,
-): CustomSlotBuildTarget {
-  const cloneOne = (slot: GearSlot): CustomGearSlotPlan => ({
-    main: build.slots[slot].main,
-    mainOwned: build.slots[slot].mainOwned,
-    subs: [
-      { ...build.slots[slot].subs[0] },
-      { ...build.slots[slot].subs[1] },
-      { ...build.slots[slot].subs[2] },
-    ],
-  });
+function cloneSlotPlan(plan: CustomGearSlotPlan): CustomGearSlotPlan {
   return {
-    label: build.label,
-    ...(build.presetId !== undefined ? { presetId: build.presetId } : {}),
+    main: plan.main,
+    mainOwned: plan.mainOwned,
+    subs: [
+      { ...plan.subs[0] },
+      { ...plan.subs[1] },
+      { ...plan.subs[2] },
+    ],
+  };
+}
+
+export function cloneWeaponEntry(entry: MultiWeaponEntry): MultiWeaponEntry {
+  return {
+    id: entry.id,
+    label: entry.label,
+    ...(entry.presetId !== undefined ? { presetId: entry.presetId } : {}),
+    ...(entry.sourceSavedBuildId !== undefined
+      ? { sourceSavedBuildId: entry.sourceSavedBuildId }
+      : {}),
     slots: {
-      head: cloneOne('head'),
-      clothing: cloneOne('clothing'),
-      shoes: cloneOne('shoes'),
+      head: cloneSlotPlan(entry.slots.head),
+      clothing: cloneSlotPlan(entry.slots.clothing),
+      shoes: cloneSlotPlan(entry.slots.shoes),
     },
   };
 }
 
-export function cloneFreeGears(items: readonly FreeGearItem[]): FreeGearItem[] {
-  return items.map((item) => ({
-    id: item.id,
-    slot: item.slot,
-    label: item.label,
-    main: item.main,
-    mainOwned: item.mainOwned,
-    subs: [
-      { ...item.subs[0] },
-      { ...item.subs[1] },
-      { ...item.subs[2] },
-    ],
-    created: item.created,
-  }));
+export function cloneWeaponEntries(
+  entries: readonly MultiWeaponEntry[],
+): MultiWeaponEntry[] {
+  return entries.map(cloneWeaponEntry);
 }
 
 /**
@@ -70,31 +61,18 @@ export function sanitizeSavedBuildName(raw: string, fallback: string): string {
 }
 
 /**
- * 保存モーダル初期表示用のデフォルト構成名を提案する
+ * 保存モーダル初期表示用のデフォルト構成名を提案する（1〜4ブキセット対応）
  */
-export function getDefaultSaveName(
-  mode: SavedBuildMode,
-  customSlotBuild: CustomSlotBuildTarget,
-  freeGears: readonly FreeGearItem[],
-): string {
-  if (mode === 'custom_slot') {
-    const label = customSlotBuild.label.trim().slice(0, MAX_SAVED_BUILD_NAME_LENGTH);
+export function getDefaultSaveName(weapons: readonly MultiWeaponEntry[]): string {
+  if (weapons.length === 0) return 'マイ構成';
+  if (weapons.length === 1) {
+    const label = weapons[0].label.trim().slice(0, MAX_SAVED_BUILD_NAME_LENGTH);
     return label.length > 0 ? label : 'マイブキ構成';
   }
-
-  if (freeGears.length === 0) {
-    return '自由ギアセット';
-  }
-  const firstLabel = freeGears[0].label.trim();
-  if (firstLabel.length > 0) {
-    if (freeGears.length === 1) {
-      return firstLabel.slice(0, MAX_SAVED_BUILD_NAME_LENGTH);
-    }
-    const suffix = ` ほか（${freeGears.length}件）`;
-    const maxHead = Math.max(1, MAX_SAVED_BUILD_NAME_LENGTH - suffix.length);
-    return `${firstLabel.slice(0, maxHead)}${suffix}`;
-  }
-  return `自由ギアセット（${freeGears.length}件）`;
+  const names = weapons
+    .map((w, idx) => w.label.trim() || `ブキ${idx + 1}`)
+    .join('＋');
+  return names.slice(0, MAX_SAVED_BUILD_NAME_LENGTH);
 }
 
 export function generateSavedBuildId(
@@ -109,111 +87,38 @@ export function generateSavedBuildId(
   return `saved-${now}-${seq}`;
 }
 
-export function createSavedBuildEntry(
-  params:
-    | {
-        mode: 'custom_slot';
-        name: string;
-        customSlotBuild: CustomSlotBuildTarget;
-        existingIds?: Iterable<string>;
-        now?: number;
-      }
-    | {
-        mode: 'free_gears';
-        name: string;
-        freeGears: readonly FreeGearItem[];
-        existingIds?: Iterable<string>;
-        now?: number;
-      },
-): SavedBuildEntry {
+export function createSavedBuildEntry(params: {
+  name: string;
+  weapons: readonly MultiWeaponEntry[];
+  existingIds?: Iterable<string>;
+  now?: number;
+}): SavedBuildEntry {
   const now = params.now ?? Date.now();
   const id = generateSavedBuildId(params.existingIds ?? [], now);
+  const fallback = getDefaultSaveName(params.weapons);
 
-  if (params.mode === 'custom_slot') {
-    const fallback = getDefaultSaveName('custom_slot', params.customSlotBuild, []);
-    const entry: SavedCustomSlotBuild = {
-      id,
-      name: sanitizeSavedBuildName(params.name, fallback),
-      mode: 'custom_slot',
-      customSlotBuild: cloneCustomSlotBuild(params.customSlotBuild),
-      createdAt: now,
-      updatedAt: now,
-    };
-    return entry;
-  }
-
-  const fallback = getDefaultSaveName(
-    'free_gears',
-    {
-      label: '',
-      slots: {
-        head: {
-          main: null,
-          mainOwned: false,
-          subs: [
-            { abilityId: null, owned: false },
-            { abilityId: null, owned: false },
-            { abilityId: null, owned: false },
-          ],
-        },
-        clothing: {
-          main: null,
-          mainOwned: false,
-          subs: [
-            { abilityId: null, owned: false },
-            { abilityId: null, owned: false },
-            { abilityId: null, owned: false },
-          ],
-        },
-        shoes: {
-          main: null,
-          mainOwned: false,
-          subs: [
-            { abilityId: null, owned: false },
-            { abilityId: null, owned: false },
-            { abilityId: null, owned: false },
-          ],
-        },
-      },
-    },
-    params.freeGears,
-  );
-  const entry: SavedFreeGearsBuild = {
+  return {
     id,
     name: sanitizeSavedBuildName(params.name, fallback),
-    mode: 'free_gears',
-    freeGears: cloneFreeGears(params.freeGears),
+    weapons: cloneWeaponEntries(params.weapons.slice(0, MAX_WEAPONS_PER_SAVED_BUILD)),
     createdAt: now,
     updatedAt: now,
   };
-  return entry;
 }
 
 /**
- * 上書き保存用にペイロードと updatedAt をディープコピー更新する
+ * 上書き保存用にブキセットと updatedAt をディープコピー更新する
  */
 export function updateSavedBuildPayload(
   entry: SavedBuildEntry,
-  payload:
-    | { mode: 'custom_slot'; customSlotBuild: CustomSlotBuildTarget }
-    | { mode: 'free_gears'; freeGears: readonly FreeGearItem[] },
+  weapons: readonly MultiWeaponEntry[],
   now: number = Date.now(),
 ): SavedBuildEntry {
-  if (entry.mode === 'custom_slot' && payload.mode === 'custom_slot') {
-    return {
-      ...entry,
-      customSlotBuild: cloneCustomSlotBuild(payload.customSlotBuild),
-      updatedAt: now,
-    };
-  }
-  if (entry.mode === 'free_gears' && payload.mode === 'free_gears') {
-    return {
-      ...entry,
-      freeGears: cloneFreeGears(payload.freeGears),
-      updatedAt: now,
-    };
-  }
-  return entry;
+  return {
+    ...entry,
+    weapons: cloneWeaponEntries(weapons.slice(0, MAX_WEAPONS_PER_SAVED_BUILD)),
+    updatedAt: now,
+  };
 }
 
 /**
@@ -229,22 +134,10 @@ export function duplicateSavedBuildEntry(
   const copyName = `${entry.name.slice(0, maxBase)}${suffix}`;
   const id = generateSavedBuildId(existingIds, now);
 
-  if (entry.mode === 'custom_slot') {
-    return {
-      id,
-      name: copyName,
-      mode: 'custom_slot',
-      customSlotBuild: cloneCustomSlotBuild(entry.customSlotBuild),
-      createdAt: now,
-      updatedAt: now,
-    };
-  }
-
   return {
     id,
     name: copyName,
-    mode: 'free_gears',
-    freeGears: cloneFreeGears(entry.freeGears),
+    weapons: cloneWeaponEntries(entry.weapons),
     createdAt: now,
     updatedAt: now,
   };
@@ -264,42 +157,26 @@ function isSlotPlanEqual(a: CustomGearSlotPlan, b: CustomGearSlotPlan): boolean 
 }
 
 /**
- * 現在編集中の構成と保存済みエントリに未保存の変更（差分）があるかを厳密判定する
+ * 現在編集中のブキセットと保存済みエントリに未保存の変更（差分）があるかを厳密判定する
  */
 export function isSavedBuildDirty(
   entry: SavedBuildEntry,
-  currentCustomSlotBuild: CustomSlotBuildTarget,
-  currentFreeGears: readonly FreeGearItem[],
+  currentWeapons: readonly MultiWeaponEntry[],
 ): boolean {
-  if (entry.mode === 'custom_slot') {
-    const saved = entry.customSlotBuild;
+  if (entry.weapons.length !== currentWeapons.length) return true;
+  for (let i = 0; i < entry.weapons.length; i++) {
+    const a = entry.weapons[i];
+    const b = currentWeapons[i];
     if (
-      saved.label !== currentCustomSlotBuild.label ||
-      (saved.presetId ?? undefined) !== (currentCustomSlotBuild.presetId ?? undefined)
+      a.label !== b.label ||
+      (a.presetId ?? undefined) !== (b.presetId ?? undefined)
     ) {
       return true;
     }
     for (const slot of SLOTS) {
-      if (!isSlotPlanEqual(saved.slots[slot], currentCustomSlotBuild.slots[slot])) {
+      if (!isSlotPlanEqual(a.slots[slot], b.slots[slot])) {
         return true;
       }
-    }
-    return false;
-  }
-
-  const savedList = entry.freeGears;
-  if (savedList.length !== currentFreeGears.length) return true;
-  for (let i = 0; i < savedList.length; i++) {
-    const a = savedList[i];
-    const b = currentFreeGears[i];
-    if (
-      a.id !== b.id ||
-      a.slot !== b.slot ||
-      a.label !== b.label ||
-      a.created !== b.created ||
-      !isSlotPlanEqual(a, b)
-    ) {
-      return true;
     }
   }
   return false;
@@ -367,21 +244,22 @@ function isValidCustomSlotBuild(value: unknown): value is CustomSlotBuildTarget 
   return true;
 }
 
-function isValidFreeGearsList(value: unknown): value is FreeGearItem[] {
-  if (!Array.isArray(value) || value.length < 1 || value.length > MAX_FREE_GEARS) {
+function isValidWeaponEntry(value: unknown): value is MultiWeaponEntry {
+  if (!value || typeof value !== 'object') return false;
+  const obj = value as Record<string, unknown>;
+  if (typeof obj.id !== 'string' || obj.id.trim() === '') return false;
+  if (typeof obj.label !== 'string') return false;
+  if (obj.presetId !== undefined && typeof obj.presetId !== 'string') return false;
+  if (
+    obj.sourceSavedBuildId !== undefined &&
+    typeof obj.sourceSavedBuildId !== 'string'
+  ) {
     return false;
   }
-  const seenIds = new Set<string>();
-  for (const raw of value) {
-    if (!raw || typeof raw !== 'object') return false;
-    const obj = raw as Record<string, unknown>;
-    if (typeof obj.id !== 'string' || obj.id.trim() === '') return false;
-    if (seenIds.has(obj.id)) return false;
-    if (typeof obj.slot !== 'string' || !SLOT_SET.has(obj.slot)) return false;
-    if (typeof obj.label !== 'string') return false;
-    if (typeof obj.created !== 'boolean') return false;
-    if (!isValidSlotPlan(obj.slot as GearSlot, obj)) return false;
-    seenIds.add(obj.id);
+  if (!obj.slots || typeof obj.slots !== 'object') return false;
+  const slotsObj = obj.slots as Record<string, unknown>;
+  for (const slot of SLOTS) {
+    if (!isValidSlotPlan(slot, slotsObj[slot])) return false;
   }
   return true;
 }
@@ -401,29 +279,50 @@ function parseSavedBuildEntry(raw: unknown): SavedBuildEntry | null {
     updatedAt: obj.updatedAt,
   };
 
-  if (obj.mode === 'custom_slot') {
-    if (!isValidCustomSlotBuild(obj.customSlotBuild)) return null;
+  // 新形式：weapons 配列（1〜4ブキ）
+  if (Array.isArray(obj.weapons)) {
+    if (
+      obj.weapons.length < 1 ||
+      obj.weapons.length > MAX_WEAPONS_PER_SAVED_BUILD
+    ) {
+      return null;
+    }
+    const weapons: MultiWeaponEntry[] = [];
+    const seenIds = new Set<string>();
+    for (const w of obj.weapons) {
+      if (!isValidWeaponEntry(w) || seenIds.has(w.id)) return null;
+      seenIds.add(w.id);
+      weapons.push(cloneWeaponEntry(w));
+    }
+    return { ...base, weapons };
+  }
+
+  // 旧形式互換：mode === 'custom_slot' は1ブキセットとして自動変換
+  if (obj.mode === 'custom_slot' && isValidCustomSlotBuild(obj.customSlotBuild)) {
+    const legacy = obj.customSlotBuild;
     return {
       ...base,
-      mode: 'custom_slot',
-      customSlotBuild: cloneCustomSlotBuild(obj.customSlotBuild),
+      weapons: [
+        {
+          id: 'mw-1',
+          label: legacy.label,
+          ...(legacy.presetId !== undefined ? { presetId: legacy.presetId } : {}),
+          slots: {
+            head: cloneSlotPlan(legacy.slots.head),
+            clothing: cloneSlotPlan(legacy.slots.clothing),
+            shoes: cloneSlotPlan(legacy.slots.shoes),
+          },
+        },
+      ],
     };
   }
 
-  if (obj.mode === 'free_gears') {
-    if (!isValidFreeGearsList(obj.freeGears)) return null;
-    return {
-      ...base,
-      mode: 'free_gears',
-      freeGears: cloneFreeGears(obj.freeGears),
-    };
-  }
-
+  // 旧 mode === 'free_gears' 等は安全にスキップ
   return null;
 }
 
 /**
- * LocalStorage からマイ構成一覧を安全に読み込む（不正エントリは個別スキップ）
+ * LocalStorage からマイ構成一覧を安全に読み込む（旧 custom_slot 自動変換・旧 free_gears 安全スキップ）
  */
 export function loadSavedBuildsFromStorage(): SavedBuildEntry[] {
   try {
@@ -440,7 +339,8 @@ export function loadSavedBuildsFromStorage(): SavedBuildEntry[] {
     } else if (
       parsed &&
       typeof parsed === 'object' &&
-      (parsed as Record<string, unknown>).version === 1 &&
+      ((parsed as Record<string, unknown>).version === 1 ||
+        (parsed as Record<string, unknown>).version === 2) &&
       Array.isArray((parsed as Record<string, unknown>).entries)
     ) {
       rawList = (parsed as { entries: unknown[] }).entries;
@@ -475,7 +375,7 @@ export function saveSavedBuildsToStorage(
       return { ok: true };
     }
     const payload = {
-      version: 1,
+      version: 2,
       entries: entries.slice(0, MAX_SAVED_BUILDS),
     };
     window.localStorage.setItem(SAVED_BUILDS_STORAGE_KEY, JSON.stringify(payload));

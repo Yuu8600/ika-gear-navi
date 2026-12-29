@@ -2,7 +2,6 @@ import { useState } from 'react';
 import { ABILITIES, ABILITY_MAP } from '../../../data';
 import {
   AbilityBadge,
-  CheckIcon,
   CopyIcon,
   EditPencilIcon,
   ModalSheet,
@@ -14,7 +13,6 @@ import type {
   AbilityId,
   GearSlot,
   NormalAbilityId,
-  OwnedGearCandidate,
   OwnedGearItem,
   OwnedGearOperationResult,
 } from '../../../types/gear';
@@ -30,7 +28,6 @@ const NORMAL_ABILITIES = ABILITIES.filter((a) => a.category === 'normal');
 interface OwnedGearBoxModalProps {
   open: boolean;
   ownedGearBox: readonly OwnedGearItem[];
-  effectiveOwnedGearPool: readonly OwnedGearCandidate[];
   onAddOwnedGear: (params: {
     slot: GearSlot;
     label: string;
@@ -62,7 +59,6 @@ interface OwnedGearBoxModalProps {
 export function OwnedGearBoxModal({
   open,
   ownedGearBox,
-  effectiveOwnedGearPool,
   onAddOwnedGear,
   onUpdateOwnedGear,
   onDuplicateOwnedGear,
@@ -81,9 +77,6 @@ export function OwnedGearBoxModal({
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
 
-  const autoLinkedItems = effectiveOwnedGearPool.filter(
-    (c) => c.source === 'free_gear_created',
-  );
   const isAtLimit = ownedGearBox.length >= MAX_OWNED_GEARS;
 
   const exclusiveOptionsForMain = ABILITIES.filter(
@@ -204,18 +197,14 @@ export function OwnedGearBoxModal({
   return (
     <ModalSheet
       open={open}
-      title="手持ちギアボックス"
-      subtitle={`手動登録 ${ownedGearBox.length} / ${MAX_OWNED_GEARS}着${
-        autoLinkedItems.length > 0
-          ? ` ＋ 自由ギア作成済から ${autoLinkedItems.length}着 自動連携中`
-          : ''
-      }`}
+      title="持ってるギア"
+      subtitle={`登録済み ${ownedGearBox.length} / ${MAX_OWNED_GEARS}着`}
       onClose={onClose}
     >
       <div className="space-y-4">
         {/* 1行ガイド */}
         <p className="rounded-xl bg-cyan-50/70 px-3 py-2 text-[11px] leading-relaxed font-semibold text-cyan-950 ring-1 ring-cyan-200/80">
-          すでに持っている・作りかけのギアを登録すると、「複数ブキ兼用」で優先的に使い回す最安プランを自動逆算します。
+          すでに持っている・作りかけのギアを登録すると、それを優先して使い回す最安プランを自動逆算します。設計図の「作った！」から追加されたギアもここで管理できます。
         </p>
 
         {/* 追加ボタン or インライン登録/編集フォーム */}
@@ -234,17 +223,17 @@ export function OwnedGearBoxModal({
             <span>
               {isAtLimit
                 ? `登録上限（${MAX_OWNED_GEARS}着）に達しています`
-                : '手持ちギアを追加'}
+                : '持ってるギアを追加'}
             </span>
           </button>
         ) : (
           <section
-            aria-label={editingId ? '手持ちギアを編集' : '手持ちギアを追加'}
+            aria-label={editingId ? '持ってるギアを編集' : '持ってるギアを追加'}
             className="rounded-2xl border border-cyan-300 bg-cyan-50/30 p-3"
           >
             <div className="flex items-center justify-between gap-2">
               <h3 className="text-xs font-extrabold text-slate-900">
-                {editingId ? '手持ちギアを編集' : '新しい手持ちギアを登録'}
+                {editingId ? '持ってるギアを編集' : '新しい持ってるギアを登録'}
               </h3>
               <button
                 type="button"
@@ -490,19 +479,19 @@ export function OwnedGearBoxModal({
                   : 'bg-cyan-600 text-white shadow-xs hover:bg-cyan-700'
               }`}
             >
-              {editingId ? 'この内容で更新する' : '手持ちギアを登録する'}
+              {editingId ? 'この内容で更新する' : '持ってるギアを登録する'}
             </button>
           </section>
         )}
 
-        {/* 手動登録済み一覧 */}
-        {ownedGearBox.length === 0 && autoLinkedItems.length === 0 ? (
+        {/* 登録済み一覧 */}
+        {ownedGearBox.length === 0 ? (
           <div className="rounded-xl border border-dashed border-slate-300 bg-slate-50 p-5 text-center">
             <p className="text-xs font-extrabold text-slate-800">
-              まだ手持ちギアが登録されていません
+              まだ持ってるギアが登録されていません
             </p>
             <p className="mt-1 text-[11px] leading-relaxed text-slate-500">
-              今持っている汎用ギア（ステジャクツ等）を1着入れるだけで、使い回しプランのかけらが一気に減ります。
+              今持っている汎用ギア（ステジャクツ等）を1着入れるだけで、設計図のかけらが一気に減ります。
             </p>
           </div>
         ) : null}
@@ -618,75 +607,6 @@ export function OwnedGearBoxModal({
                     </div>
                   </div>
                 ) : null}
-              </div>
-            ))}
-          </section>
-        ) : null}
-
-        {/* 自由ギアの作成済みから自動連携中 */}
-        {autoLinkedItems.length > 0 ? (
-          <section
-            aria-label="自由ギアの作成済みから自動連携中"
-            className="space-y-2 border-t border-slate-200 pt-3"
-          >
-            <div className="flex items-center justify-between gap-2">
-              <h3 className="text-xs font-extrabold text-emerald-800">
-                「自由ギア」の作成済みから自動連携中（{autoLinkedItems.length}着）
-              </h3>
-              <span className="inline-flex items-center gap-0.5 rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-extrabold text-emerald-800">
-                <CheckIcon className="h-3 w-3" />
-                自動連携
-              </span>
-            </div>
-            {autoLinkedItems.map((item) => (
-              <div
-                key={item.id}
-                className="rounded-xl border border-emerald-200 bg-emerald-50/30 p-2.5"
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <div className="flex min-w-0 items-center gap-1.5">
-                    <span className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-white text-emerald-700 ring-1 ring-emerald-200">
-                      <SlotIcon slot={item.slot} className="h-3.5 w-3.5" />
-                    </span>
-                    <span className="truncate text-xs font-extrabold text-slate-900">
-                      {item.label}
-                    </span>
-                  </div>
-                  <span className="shrink-0 rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-extrabold text-emerald-800">
-                    自由ギア作成済
-                  </span>
-                </div>
-
-                <div className="mt-2 flex items-center gap-1.5">
-                  <div className="w-[68px] shrink-0 rounded-lg border border-emerald-200 bg-white p-1">
-                    <AbilityBadge
-                      abilityId={item.main}
-                      variant="tile-sm"
-                      className="w-full"
-                    />
-                  </div>
-                  <span className="text-xs font-bold text-slate-300">＋</span>
-                  <div className="grid min-w-0 flex-1 grid-cols-3 gap-1">
-                    {item.subs.map((subId, idx) => (
-                      <div
-                        key={idx}
-                        className="flex items-center justify-center rounded-lg border border-emerald-200/80 bg-white p-1"
-                      >
-                        {subId ? (
-                          <AbilityBadge
-                            abilityId={subId}
-                            variant="tile-sm"
-                            className="w-full"
-                          />
-                        ) : (
-                          <span className="flex h-[46px] w-full items-center justify-center rounded border border-dashed border-slate-300 bg-slate-50 text-[10px] font-bold text-slate-400">
-                            空
-                          </span>
-                        )}
-                      </div>
-                    ))}
-                  </div>
-                </div>
               </div>
             ))}
           </section>

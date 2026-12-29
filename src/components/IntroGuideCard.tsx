@@ -62,9 +62,9 @@ export function IntroGuideCard({
     >
       {/* 1行キャッチコピー */}
       <p className="text-xs leading-relaxed font-bold text-slate-800">
-        <span className="text-cyan-700">複数ブキの使い回し</span>も
-        <span className="text-emerald-700">手持ちギアからの逆算</span>も自動計算。
-        <span className="text-fuchsia-700">着手順＆ゲソタウン買い時</span>まで一発ナビ
+        使いたいブキを<span className="text-cyan-700">1〜4本選ぶだけ</span>。
+        使い回しや<span className="text-emerald-700">持ってるギア流用</span>を自動計算して、
+        <span className="text-fuchsia-700">作る順番＆ゲソタウン買い時</span>まで案内します
       </p>
 
       {/* 3ステップの流れ（横3列ミニカード） */}
@@ -74,10 +74,10 @@ export function IntroGuideCard({
             <WrenchIcon className="h-3.5 w-3.5" />
           </span>
           <span className="mt-1 text-[11px] font-extrabold text-slate-900">
-            ① つくる
+            ① ブキを選ぶ
           </span>
           <span className="mt-0.5 text-[10px] leading-snug text-slate-500">
-            使いたい2〜4ブキを選ぶ（全160種）
+            1〜4本を選ぶ（全160種）
           </span>
         </li>
         <li className="flex flex-col items-center rounded-xl border border-slate-200/80 bg-white/90 px-1.5 py-2 text-center">
@@ -88,7 +88,7 @@ export function IntroGuideCard({
             ② 設計図
           </span>
           <span className="mt-0.5 text-[10px] leading-snug text-slate-500">
-            理想vs使い回し比較＆まず作る1着
+            安く作る順番を確認・作ったら「作った！」
           </span>
         </li>
         <li className="flex flex-col items-center rounded-xl border border-slate-200/80 bg-white/90 px-1.5 py-2 text-center">
@@ -99,7 +99,7 @@ export function IntroGuideCard({
             ③ ゲソタウン
           </span>
           <span className="mt-0.5 text-[10px] leading-snug text-slate-500">
-            設計図と一致する今だけの買い時を判定
+            欲しいギアの買い時をチェック
           </span>
         </li>
       </ol>
@@ -112,7 +112,7 @@ export function IntroGuideCard({
             className="rounded-xl border border-amber-300 bg-amber-50 p-2.5 text-xs text-amber-950"
           >
             <p className="font-bold">
-              現在の複数ブキ兼用リストがサンプル（スプラシューター＋.52ガロン）に置き換わります。試しますか？
+              現在のブキリストがサンプル（スプラシューター＋.52ガロン）に置き換わります。試しますか？
             </p>
             <div className="mt-2 grid grid-cols-2 gap-2">
               <button
@@ -137,7 +137,7 @@ export function IntroGuideCard({
             onClick={handleDemoClick}
             className="inline-flex min-h-[44px] w-full items-center justify-center rounded-xl bg-fuchsia-600 px-3 py-2 text-xs font-extrabold text-white shadow-xs transition hover:bg-fuchsia-700 active:scale-[0.98]"
           >
-            例を見る：複数ブキの使い回し設計図と節約プランを体験 →
+            例を見る：2ブキの使い回し設計図と節約プランを体験 →
           </button>
         )}
 

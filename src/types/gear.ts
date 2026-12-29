@@ -234,17 +234,6 @@ export interface OptimizationResult {
   savedVsNoSharing: number;
 }
 
-/**
- * 作成モード
- * - custom_slot: 1ブキ構成（1ブキの頭・服・足＋ワンタップ最安並び替え）
- * - multi_weapon: 複数ブキ兼用（2〜4ブキのギア被り可視化＆最小コスト最適化）
- * - free_gears: 自由ギア（単体ギアを好きなだけ追加・合算設計）
- */
-export type BuildMode = 'custom_slot' | 'multi_weapon' | 'free_gears';
-
-/** マイ構成（保存リスト）の対象モード */
-export type SavedBuildMode = 'custom_slot' | 'free_gears';
-
 export interface CustomSlotSubEntry {
   abilityId: NormalAbilityId | null;
   owned: boolean;
@@ -256,6 +245,7 @@ export interface CustomGearSlotPlan {
   subs: [CustomSlotSubEntry, CustomSlotSubEntry, CustomSlotSubEntry];
 }
 
+/** 旧 ?splan= 互換デコード・内部変換用 */
 export interface CustomSlotBuildTarget {
   label: string;
   presetId?: string;
@@ -279,130 +269,21 @@ export interface CompleteCustomGearSlotPlan {
   ];
 }
 
-/** 全12枠確定済みの部位ごと構成（評価・URLシェア用） */
+/** 全12枠確定済みの1ブキ構成（旧 ?splan= 互換デコード用） */
 export interface CompleteCustomSlotBuildTarget {
   label: string;
   presetId?: string;
   slots: Record<GearSlot, CompleteCustomGearSlotPlan>;
 }
 
-/** 未設定枠のサマリー（案B 完了ガード用） */
-export interface CustomSlotMissingSummary {
-  missingCount: number;
-  missingSlots: GearSlot[];
-}
-
-/** 「部位ごとに作る」モードの所持済固定・未所持サブ最安再配置結果 */
-export interface CustomSlotSubOptimizationResult {
-  optimizedTarget: CompleteCustomSlotBuildTarget;
-  currentSubCostSum: number;
-  optimizedSubCostSum: number;
-  savedChunks: number;
-  currentShortageSum: number;
-  optimizedShortageSum: number;
-  savedShortage: number;
-  canOptimize: boolean;
-}
-
-/** 「ギアを自由につくる」モードの単体ギア定義（未設定枠 null 許容） */
-export interface FreeGearItem {
-  id: string;
-  slot: GearSlot;
-  label: string;
-  main: AbilityId | null;
-  mainOwned: boolean;
-  subs: [CustomSlotSubEntry, CustomSlotSubEntry, CustomSlotSubEntry];
-  /** 設計図側で「作成済み」チェックしたか */
-  created: boolean;
-}
-
-/** 全4枠確定済みの単体ギア（評価・URLシェア用） */
-export interface CompleteFreeGearItem {
-  id: string;
-  slot: GearSlot;
-  label: string;
-  main: AbilityId;
-  mainOwned: boolean;
-  subs: [
-    CompleteCustomSlotSubEntry,
-    CompleteCustomSlotSubEntry,
-    CompleteCustomSlotSubEntry,
-  ];
-  created: boolean;
-}
-
-/** 未設定枠が残っている自由ギア1件のサマリー */
-export interface FreeGearMissingEntry {
-  id: string;
-  index: number;
-  slot: GearSlot;
-  displayName: string;
-  missingCount: number;
-}
-
-/** 自由ギアリスト全体の未設定枠サマリー（仕様A 保留ガード用） */
-export interface FreeGearsMissingSummary {
-  totalMissingSlots: number;
-  missingItems: FreeGearMissingEntry[];
-}
-
-/** 自由ギア1件の評価結果 */
-export interface FreeGearItemEvaluation {
-  id: string;
-  slot: GearSlot;
-  label: string;
-  displayName: string;
-  created: boolean;
-  slotEvaluation: CustomSlotEvaluation;
-  /** 未作成かつ未完了（合算必要かけら・ゲソタウン照合の対象）か */
-  isActiveTarget: boolean;
-  /** このギア単体で追加必要なかけら内訳（メイン＋サブ） */
-  gearChunksNeeded: Partial<Record<NormalAbilityId, number>>;
-  /** このギア単体だけなら現在在庫（inventory）だけで今すぐ作れるか */
-  canCraftNowWithInventory: boolean;
-}
-
-/** 自由ギアリスト全体の合算評価結果 */
-export interface FreeGearsEvaluation {
-  items: FreeGearItemEvaluation[];
-  totalGearCount: number;
-  activeGearCount: number;
-  doneGearCount: number;
-  /** 未作成・未完了ギアの必要かけら種別合計 */
-  totalChunksNeeded: ChunkMap;
-  /** 未作成・未完了ギアの必要かけら総数 */
-  totalChunksNeededSum: number;
-  remainingSubChunksSum: number;
-  remainingMainChunksSum: number;
-  savedByOwnedSubChunksSum: number;
-  savedByOwnedMainChunksSum: number;
-  shortageChunks: ChunkMap;
-  totalShortageSum: number;
-  allDone: boolean;
-}
-
-/** マイ構成（保存リスト）の共通ベース */
-export interface SavedBuildBase {
+/** マイ構成（1〜4ブキセットの保存エントリ） */
+export interface SavedBuildEntry {
   id: string;
   name: string;
+  weapons: MultiWeaponEntry[];
   createdAt: number;
   updatedAt: number;
 }
-
-/** ブキ構成（頭・服・足3部位）の保存エントリ */
-export interface SavedCustomSlotBuild extends SavedBuildBase {
-  mode: 'custom_slot';
-  customSlotBuild: CustomSlotBuildTarget;
-}
-
-/** 自由ギアリストの保存エントリ */
-export interface SavedFreeGearsBuild extends SavedBuildBase {
-  mode: 'free_gears';
-  freeGears: FreeGearItem[];
-}
-
-/** マイ構成の判別可能ユニオン型 */
-export type SavedBuildEntry = SavedCustomSlotBuild | SavedFreeGearsBuild;
 
 /** マイ構成の保存・更新・削除等の実行結果 */
 export interface SavedBuildOperationResult {
@@ -411,63 +292,7 @@ export interface SavedBuildOperationResult {
   entry?: SavedBuildEntry;
 }
 
-/** 1部位内の1通常ギアパワーに対する追加かけら内訳 */
-export interface CustomSubAbilityStepDetail {
-  abilityId: NormalAbilityId;
-  totalCount: number;
-  ownedCount: number;
-  remainingCount: number;
-  /** 追加が必要な順番（例: 2個目・3個目 → [2, 3]） */
-  stepOrdinals: number[];
-  /** 各ステップのかけら数（例: [20, 30]） */
-  stepCosts: number[];
-  remainingCost: number;
-  fromScratchCost: number;
-  savedCost: number;
-}
-
-export interface CustomSlotEvaluation {
-  slot: GearSlot;
-  main: AbilityId;
-  mainOwned: boolean;
-  completed: boolean;
-  remainingMainCost: number;
-  fromScratchMainCost: number;
-  savedMainCost: number;
-  remainingMainBreakdown: Partial<Record<NormalAbilityId, number>>;
-  remainingSubCost: number;
-  fromScratchSubCost: number;
-  savedSubCost: number;
-  remainingSubBreakdown: Partial<Record<NormalAbilityId, number>>;
-  subDetails: CustomSubAbilityStepDetail[];
-  remainingTotalCost: number;
-  recommendedBrands: BrandRecommendation[];
-  bestBrandScore: number;
-}
-
-export interface CustomSlotBuildEvaluation {
-  slots: Record<GearSlot, CustomSlotEvaluation>;
-  totalChunksNeeded: ChunkMap;
-  totalChunksNeededSum: number;
-  remainingSubChunksSum: number;
-  remainingMainChunksSum: number;
-  fromScratchSubChunksSum: number;
-  fromScratchMainChunksSum: number;
-  fromScratchTotalChunksSum: number;
-  savedByOwnedSubChunksSum: number;
-  savedByOwnedMainChunksSum: number;
-  shortageChunks: ChunkMap;
-  totalShortageSum: number;
-  completedSlotCount: number;
-  allCompleted: boolean;
-  optimalSubComparison: {
-    customRemainingSubSum: number;
-    customFromScratchSubSum: number;
-    distributedFromScratchSubSum: number;
-  };
-}
-
-/** 複数ブキ兼用モードの1ブキエントリ（未設定枠 null 許容） */
+/** ブキリストの1ブキエントリ（未設定枠 null 許容） */
 export interface MultiWeaponEntry {
   id: string;
   label: string;
@@ -476,7 +301,7 @@ export interface MultiWeaponEntry {
   slots: Record<GearSlot, CustomGearSlotPlan>;
 }
 
-/** 全12枠確定済みの複数ブキ兼用エントリ */
+/** 全12枠確定済みの1ブキエントリ */
 export interface CompleteMultiWeaponEntry {
   id: string;
   label: string;
@@ -485,7 +310,7 @@ export interface CompleteMultiWeaponEntry {
   slots: Record<GearSlot, CompleteCustomGearSlotPlan>;
 }
 
-/** 未設定枠が残っている複数ブキエントリ1件のサマリー */
+/** 未設定枠が残っているブキエントリ1件のサマリー */
 export interface MultiWeaponMissingEntry {
   id: string;
   index: number;
@@ -494,16 +319,13 @@ export interface MultiWeaponMissingEntry {
   missingSlots: GearSlot[];
 }
 
-/** 複数ブキ兼用リスト全体の未設定枠サマリー */
+/** ブキリスト全体の未設定枠サマリー */
 export interface MultiWeaponMissingSummary {
   totalMissingSlots: number;
   missingEntries: MultiWeaponMissingEntry[];
 }
 
-/** 手持ちギアの供給元 */
-export type OwnedGearSource = 'owned_box' | 'free_gear_created';
-
-/** 手持ちギアボックスに手動登録する1着（空サブ枠 null 許容） */
+/** 持ってるギアに登録する1着（空サブ枠 null 許容） */
 export interface OwnedGearItem {
   id: string;
   slot: GearSlot;
@@ -514,38 +336,37 @@ export interface OwnedGearItem {
   updatedAt: number;
 }
 
-/** 最適化エンジンへ渡す統合手持ちギア候補 */
+/** 最適化エンジンへ渡す持ってるギア候補 */
 export interface OwnedGearCandidate {
   id: string;
   slot: GearSlot;
   label: string;
   main: AbilityId;
   subs: [NormalAbilityId | null, NormalAbilityId | null, NormalAbilityId | null];
-  source: OwnedGearSource;
 }
 
-/** 手持ちギアの流用種別（exact_reuse=追加0個そのまま使用, partial_overwrite=一部上書き・追加） */
+/** 持ってるギアの流用種別（exact_reuse=追加0個そのまま使用, partial_overwrite=一部上書き・追加） */
 export type OwnedGearMatchType = 'exact_reuse' | 'partial_overwrite';
 
-/** 物理ギア1着に対する手持ちギア流用情報 */
+/** 物理ギア1着に対する持ってるギア流用情報 */
 export interface OwnedGearMatchInfo {
   ownedGearId: string;
   ownedGearLabel: string;
-  source: OwnedGearSource;
   matchType: OwnedGearMatchType;
   keptSubs: NormalAbilityId[];
   addedSubs: NormalAbilityId[];
   savedChunksByOwnedGear: number;
 }
 
-/** 手持ちギアボックスの追加・更新・削除等の実行結果 */
+/** 持ってるギアの追加・更新・削除等の実行結果 */
 export interface OwnedGearOperationResult {
   ok: boolean;
   error?: string;
   item?: OwnedGearItem;
+  action?: 'created' | 'updated';
 }
 
-/** 複数ブキ兼用最適化で算出された物理ギア1部位の設計図 */
+/** 最適化で算出された物理ギア1部位の設計図 */
 export interface SharedPhysicalGearPlan {
   id: string;
   slot: GearSlot;
@@ -562,7 +383,7 @@ export interface SharedPhysicalGearPlan {
   totalChunkCost: number;
   recommendedBrands: BrandRecommendation[];
   bestBrandScore: number;
-  /** 手持ちギアと1対1マッチした際の流用情報 */
+  /** 持ってるギアと1対1マッチした際の流用情報 */
   ownedGearMatch?: OwnedGearMatchInfo;
 }
 
@@ -577,10 +398,10 @@ export interface NearMissOverlapHint {
   estimatedSavedChunks: number;
 }
 
-/** 複数ブキ兼用プランの選択種別 */
+/** プランの選択種別（flexible=少し調整して安くする、strict=理想のまま作る） */
 export type MultiWeaponPlanVariant = 'flexible' | 'strict';
 
-/** 複数ブキ兼用アドバイザーの自動調整レベル */
+/** 自動調整レベル */
 export type MultiWeaponAdjustmentLevel =
   | 'lv1_slot_swap'
   | 'lv2_main_sub_swap'
@@ -602,7 +423,7 @@ export interface MultiWeaponAdjustment {
   toAbility: AbilityId;
   estimatedSavedChunks: number;
   estimatedSavedGears: number;
-  /** 個別却下可能か（Lv.2・Lv.3 は true、完全無劣化の Lv.1 は false） */
+  /** 個別却下可能か（Lv.2〜Lv.4 は true、完全無劣化の Lv.1 は false） */
   rejectable: boolean;
 }
 
@@ -612,12 +433,11 @@ export interface CraftingRoadmapStep {
   gearId: string;
   priorityBadge: string;
   priorityReason: string;
-  canCraftNowWithInventory: boolean;
   /** ブランド＋ドリンクによる実戦かけら節約ヒント（対象外は null） */
   practiceTip: string | null;
 }
 
-/** 複数ブキ兼用最適化の全体結果 */
+/** 1〜4ブキ最適化の全体結果 */
 export interface MultiWeaponOptimizationResult {
   weapons: CompleteMultiWeaponEntry[];
   physicalGears: SharedPhysicalGearPlan[];
@@ -631,20 +451,18 @@ export interface MultiWeaponOptimizationResult {
   individualOptimizedChunksSum: number;
   savedChunksVsRaw: number;
   savedChunksVsIndividualOptimal: number;
-  shortageChunks: ChunkMap;
-  totalShortageSum: number;
   nearMissHints: NearMissOverlapHint[];
   /** この解で適用された自動調整（Lv.1〜Lv.4）の一覧 */
   appliedAdjustments: MultiWeaponAdjustment[];
-  /** 手持ちギアとマッチした物理ギア総数 */
+  /** 持ってるギアとマッチした物理ギア総数 */
   ownedGearReusedCount: number;
-  /** 追加0個でそのまま流用できる手持ちギア数 */
+  /** 追加0個でそのまま流用できる持ってるギア数 */
   ownedGearExactReuseCount: number;
-  /** 手持ちギア流用によって削減されたかけら合計 */
+  /** 持ってるギア流用によって削減されたかけら合計 */
   ownedGearSavedChunks: number;
 }
 
-/** 「理想そのまま（strict）」vs「使い回し優先（flexible）」の2プラン比較結果 */
+/** 「理想のまま作る（strict）」vs「少し調整して安くする（flexible）」の2プラン比較結果 */
 export interface MultiWeaponPlanComparison {
   strictResult: MultiWeaponOptimizationResult;
   flexibleResult: MultiWeaponOptimizationResult;

@@ -1,13 +1,10 @@
 import { useState } from 'react';
 import { AbilityBadge, BookmarkIcon, ModalSheet } from '../../../components';
 import type {
-  CustomSlotBuildTarget,
-  FreeGearItem,
-  SavedBuildMode,
+  MultiWeaponEntry,
   SavedBuildOperationResult,
 } from '../../../types/gear';
-import { isCustomSlotBuildComplete } from '../customSlotCost';
-import { getFreeGearDisplayName, isFreeGearsComplete } from '../freeGearCost';
+import { isMultiWeaponEntriesComplete } from '../multiWeaponOptimizer';
 import {
   MAX_SAVED_BUILD_NAME_LENGTH,
   MAX_SAVED_BUILDS,
@@ -15,24 +12,20 @@ import {
 
 interface SaveBuildModalProps {
   open: boolean;
-  mode: SavedBuildMode;
   initialName: string;
   isSharedPreview?: boolean;
   savedBuildsCount: number;
-  customSlotBuild: CustomSlotBuildTarget;
-  freeGears: readonly FreeGearItem[];
+  weapons: readonly MultiWeaponEntry[];
   onSave: (name: string) => SavedBuildOperationResult;
   onClose: () => void;
 }
 
 export function SaveBuildModal({
   open,
-  mode,
   initialName,
   isSharedPreview = false,
   savedBuildsCount,
-  customSlotBuild,
-  freeGears,
+  weapons,
   onSave,
   onClose,
 }: SaveBuildModalProps) {
@@ -51,13 +44,11 @@ export function SaveBuildModal({
   }
 
   const isAtLimit = savedBuildsCount >= MAX_SAVED_BUILDS;
-  const isFreeGearsEmpty = mode === 'free_gears' && freeGears.length === 0;
+  const isEmpty = weapons.length === 0;
   const hasIncompleteSlots =
-    mode === 'custom_slot'
-      ? !isCustomSlotBuildComplete(customSlotBuild)
-      : freeGears.length > 0 && !isFreeGearsComplete(freeGears);
+    weapons.length > 0 && !isMultiWeaponEntriesComplete(weapons);
 
-  const canSubmit = !isAtLimit && !isFreeGearsEmpty;
+  const canSubmit = !isAtLimit && !isEmpty;
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -76,71 +67,41 @@ export function SaveBuildModal({
       title="マイ構成に保存"
       subtitle={
         isSharedPreview
-          ? '共有URLの構成をマイ構成リストへ新規ストックします（作業データは変更されません）'
-          : '名前を付けてブラウザ内に保存します（最大30件）'
+          ? '共有URLのブキセットをマイ構成リストへ保存します（作業データは変更されません）'
+          : '1〜4ブキのセットに名前を付けてブラウザ内に保存します（最大30件）'
       }
       onClose={onClose}
     >
       <form onSubmit={handleSubmit} className="space-y-4">
-        {/* モードバッジ＆概要プレビュー */}
+        {/* ブキセット概要プレビュー */}
         <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
           <div className="flex items-center justify-between gap-2">
-            <span
-              className={`rounded-md px-2 py-0.5 text-[11px] font-extrabold ${
-                mode === 'custom_slot'
-                  ? 'bg-cyan-100 text-cyan-800'
-                  : 'bg-fuchsia-100 text-fuchsia-800'
-              }`}
-            >
-              {mode === 'custom_slot' ? 'ブキ構成' : '自由ギア'}
+            <span className="rounded-md bg-cyan-100 px-2 py-0.5 text-[11px] font-extrabold text-cyan-800">
+              {weapons.length}ブキセット
             </span>
             <span className="text-[11px] font-bold text-slate-500">
               保存数 {savedBuildsCount} / {MAX_SAVED_BUILDS}
             </span>
           </div>
 
-          {mode === 'custom_slot' ? (
-            <div className="mt-2.5 grid grid-cols-3 gap-1.5">
-              {(['head', 'clothing', 'shoes'] as const).map((slot) => {
-                const mainId = customSlotBuild.slots[slot].main;
-                return (
-                  <div
-                    key={slot}
-                    className="flex items-center justify-center rounded-lg border border-slate-200 bg-white px-1 py-1.5"
-                  >
-                    {mainId ? (
-                      <AbilityBadge
-                        abilityId={mainId}
-                        variant="tile-sm"
-                        className="w-full"
-                      />
-                    ) : (
-                      <span className="flex h-[48px] w-full items-center justify-center rounded border border-dashed border-amber-300 bg-amber-50/40 text-[10px] font-bold text-amber-700">
-                        未
-                      </span>
-                    )}
-                  </div>
-                );
-              })}
-            </div>
-          ) : (
+          {weapons.length > 0 ? (
             <div className="mt-2.5 space-y-2">
               <p className="text-xs font-bold text-slate-700">
-                全{freeGears.length}ギア
-                {freeGears.length > 0
-                  ? `（先頭：${getFreeGearDisplayName(freeGears[0], 0)}）`
-                  : ''}
+                {weapons
+                  .map((w, idx) => w.label.trim() || `ブキ #${idx + 1}`)
+                  .join(' / ')}
               </p>
-              {freeGears.length > 0 ? (
-                <div className="grid grid-cols-3 gap-1.5">
-                  {freeGears.slice(0, 3).map((item) => (
+              <div className="grid grid-cols-3 gap-1.5">
+                {(['head', 'clothing', 'shoes'] as const).map((slot) => {
+                  const mainId = weapons[0].slots[slot].main;
+                  return (
                     <div
-                      key={item.id}
+                      key={slot}
                       className="flex items-center justify-center rounded-lg border border-slate-200 bg-white px-1 py-1.5"
                     >
-                      {item.main ? (
+                      {mainId ? (
                         <AbilityBadge
-                          abilityId={item.main}
+                          abilityId={mainId}
                           variant="tile-sm"
                           className="w-full"
                         />
@@ -150,11 +111,11 @@ export function SaveBuildModal({
                         </span>
                       )}
                     </div>
-                  ))}
-                </div>
-              ) : null}
+                  );
+                })}
+              </div>
             </div>
-          )}
+          ) : null}
         </div>
 
         {/* 構成名入力 */}
@@ -176,7 +137,7 @@ export function SaveBuildModal({
             maxLength={MAX_SAVED_BUILD_NAME_LENGTH}
             value={name}
             onChange={(e) => setName(e.target.value)}
-            placeholder="例：スシ ヤグラ用 / 汎用ステジャまとめ"
+            placeholder="例：スシ＋.52 ヤグラ用"
             className="mt-1 h-[44px] w-full rounded-xl border border-slate-300 bg-white px-3 text-sm font-bold text-slate-900 focus:border-cyan-500 focus:outline-none"
           />
         </div>

@@ -7,9 +7,9 @@ import type {
   OptimizationResult,
   WeaponTarget,
 } from '../../../types/gear';
+import { createVer12Inventory } from '../cost';
 import {
   createEmptyChunkMap,
-  createVer12Inventory,
   evaluateGearBrands,
   getMainChunkBreakdown,
   getSubChunkBreakdown,
