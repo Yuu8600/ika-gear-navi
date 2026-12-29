@@ -617,7 +617,7 @@ export function MultiWeaponBuildSection({
         <div className="min-w-0 flex-1">
           {ownedGearCount === 0 ? (
             <p className="text-[11px] leading-snug font-bold text-slate-700">
-              すでに持っているギアを登録すると、それを活かす最安プランを逆算します
+              事前登録は不要です。② 設計図でもう付いているサブをタップするだけで自動保存されます
             </p>
           ) : (
             <p className="text-[11px] leading-snug font-extrabold text-emerald-950">
@@ -641,7 +641,7 @@ export function MultiWeaponBuildSection({
               : 'border-cyan-300 bg-cyan-50 text-cyan-800 hover:bg-cyan-100'
           }`}
         >
-          {ownedGearCount > 0 ? '確認・編集' : '登録する'}
+          {ownedGearCount > 0 ? '確認・編集' : 'まとめて登録'}
         </button>
       </section>
 

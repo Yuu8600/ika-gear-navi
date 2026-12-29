@@ -37,7 +37,9 @@ import {
   MAX_OWNED_GEARS,
   ownedGearBoxToCandidates,
   saveOwnedGearsToStorage,
+  toggleBlueprintSubOwnedInBox,
   updateOwnedGearItem,
+  type ToggleBlueprintSubResult,
 } from './ownedGearBox';
 import {
   cloneWeaponEntries,
@@ -529,6 +531,10 @@ export interface UseGearPlanStateReturn {
   markPhysicalGearAsCrafted: (
     physicalGear: SharedPhysicalGearPlan,
   ) => OwnedGearOperationResult;
+  togglePhysicalGearSubOwned: (
+    physicalGear: SharedPhysicalGearPlan,
+    subIndex: 0 | 1 | 2,
+  ) => ToggleBlueprintSubResult;
   // マイ構成操作
   saveCurrentAsNewBuild: (name: string) => SavedBuildOperationResult;
   saveSharedPlanToSavedBuilds: (name: string) => SavedBuildOperationResult;
@@ -1028,6 +1034,29 @@ export function useGearPlanState(): UseGearPlanStateReturn {
     [ownedGearBox],
   );
 
+  const togglePhysicalGearSubOwned = useCallback(
+    (
+      physicalGear: SharedPhysicalGearPlan,
+      subIndex: 0 | 1 | 2,
+    ): ToggleBlueprintSubResult => {
+      const res = toggleBlueprintSubOwnedInBox(
+        ownedGearBox,
+        physicalGear,
+        subIndex,
+      );
+      if (!res.ok) {
+        return res;
+      }
+      const saved = saveOwnedGearsToStorage(res.items);
+      if (!saved.ok) {
+        return { ok: false, items: ownedGearBox, error: saved.error };
+      }
+      setOwnedGearBox(res.items);
+      return res;
+    },
+    [ownedGearBox],
+  );
+
   // マイ構成 CRUD（1〜4ブキセット）
   const saveCurrentAsNewBuild = useCallback(
     (name: string): SavedBuildOperationResult => {
@@ -1238,6 +1267,7 @@ export function useGearPlanState(): UseGearPlanStateReturn {
     duplicateOwnedGear,
     removeOwnedGear,
     markPhysicalGearAsCrafted,
+    togglePhysicalGearSubOwned,
     saveCurrentAsNewBuild,
     saveSharedPlanToSavedBuilds,
     overwriteActiveSavedBuild,

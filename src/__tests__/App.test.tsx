@@ -615,4 +615,104 @@ describe('イカギア最安ナビ 完全無劣化（カケラ最小 vs その�
     expect(screen.queryByText('おすすめ')).not.toBeInTheDocument();
     expect(screen.getByText('すでにカケラ最小の構成です')).toBeInTheDocument();
   });
+
+  it('13. 設計図のサブ3枠直接タップで所持済ON/OFF・かけら即再計算・準備OK自動移動・再マウント永続化・そのまま作成連動が機能すること', () => {
+    const { unmount } = render(<App />);
+
+    // タブ2「② 設計図」へ遷移
+    fireEvent.click(screen.getAllByRole('button', { name: /② 設計図/ })[0]);
+
+    const roadmap = screen.getByRole('region', {
+      name: 'まずこの1着から作る優先ロードマップ',
+    });
+    const firstCard = roadmap.querySelector('article')!;
+    const getSubButtons = (card: HTMLElement) =>
+      within(card)
+        .getAllByRole('button')
+        .filter((btn) => btn.hasAttribute('aria-pressed'));
+
+    const initialHeaderOwned = screen.getByRole('button', { name: '持ってるギア' });
+    expect(initialHeaderOwned).toHaveTextContent('0');
+
+    const initialChunksText = screen.getByText(/^合計 \d+個$/).textContent!;
+    const initialChunks = Number(initialChunksText.match(/\d+/)![0]);
+
+    // ① 1枠目をタップ → aria-pressed="true"・所持済・かけら減少・持ってるギア 0→1
+    const subButtons = getSubButtons(firstCard);
+    expect(subButtons).toHaveLength(3);
+    expect(subButtons[0]).toHaveAttribute('aria-pressed', 'false');
+
+    fireEvent.click(subButtons[0]);
+    expect(initialHeaderOwned).toHaveTextContent('1');
+    const afterOneChunks = Number(
+      screen.getByText(/^合計 \d+個$/).textContent!.match(/\d+/)![0],
+    );
+    expect(afterOneChunks).toBeLessThan(initialChunks);
+
+    const cardAfterOne = roadmap.querySelector('article')!;
+    const subButtonsAfterOne = getSubButtons(cardAfterOne);
+    expect(
+      subButtonsAfterOne.some((b) => b.getAttribute('aria-pressed') === 'true'),
+    ).toBe(true);
+    expect(within(cardAfterOne).getByText('所持済')).toBeInTheDocument();
+
+    // ② 同じ所持済サブをもう1回タップ → 解除・かけら元通り・持ってるギア 1→0（自動削除）
+    const ownedBtn = subButtonsAfterOne.find(
+      (b) => b.getAttribute('aria-pressed') === 'true',
+    )!;
+    fireEvent.click(ownedBtn);
+    expect(initialHeaderOwned).toHaveTextContent('0');
+    const restoredChunks = Number(
+      screen.getByText(/^合計 \d+個$/).textContent!.match(/\d+/)![0],
+    );
+    expect(restoredChunks).toBe(initialChunks);
+
+    // ③ 1着のサブ3枠をすべてタップ → 自動的に「準備OK・そのまま使用」へ移動
+    for (let step = 0; step < 3; step++) {
+      const currentCard = roadmap.querySelector('article')!;
+      const unownedBtn = getSubButtons(currentCard).find(
+        (b) => b.getAttribute('aria-pressed') === 'false',
+      )!;
+      fireEvent.click(unownedBtn);
+    }
+    expect(screen.getByText('ギアが完成しました！（準備OKに移動）')).toBeInTheDocument();
+    expect(screen.getByText('準備OK・そのまま使用')).toBeInTheDocument();
+    expect(initialHeaderOwned).toHaveTextContent('1');
+
+    // ④ 準備OKカードのサブを1枠タップ解除 → 再び作業カードへ戻る
+    const readyCard = screen
+      .getByText('準備OK・そのまま使用')
+      .closest('article')!;
+    const readySubs = getSubButtons(readyCard);
+    expect(readySubs).toHaveLength(3);
+    fireEvent.click(readySubs[2]);
+    expect(screen.queryByText('準備OK・そのまま使用')).not.toBeInTheDocument();
+    expect(initialHeaderOwned).toHaveTextContent('1');
+
+    // ⑤ リロード（再マウント）後も所持済状態と持ってるギア件数が維持されること
+    unmount();
+    render(<App />);
+    expect(
+      screen.getByRole('button', { name: '持ってるギア' }),
+    ).toHaveTextContent('1');
+    fireEvent.click(screen.getAllByRole('button', { name: /② 設計図/ })[0]);
+    const roadmapReloaded = screen.getByRole('region', {
+      name: 'まずこの1着から作る優先ロードマップ',
+    });
+    expect(
+      within(roadmapReloaded)
+        .getAllByRole('button')
+        .filter((b) => b.getAttribute('aria-pressed') === 'true').length,
+    ).toBeGreaterThanOrEqual(2);
+
+    // ⑥ 「そのまま作成」プランでもサブ枠タップが正常に動作すること
+    fireEvent.click(screen.getByRole('radio', { name: /^そのまま作成/ }));
+    const rawUnownedBtn = within(roadmapReloaded)
+      .getAllByRole('button')
+      .find((b) => b.getAttribute('aria-pressed') === 'false')!;
+    fireEvent.click(rawUnownedBtn);
+    expect(
+      screen.getByText(/を「所持済」にしました|ギアが完成しました/),
+    ).toBeInTheDocument();
+  });
 });

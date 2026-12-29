@@ -57,7 +57,9 @@ export {
 } from './multiWeaponOptimizer';
 export {
   applyCraftedGearToOwnedBox,
+  buildBlueprintSubSlotStates,
   buildOwnedGearDedupeSignature,
+  buildPhysicalGearKey,
   createOwnedGearItem,
   duplicateOwnedGearItem,
   generateOwnedGearId,
@@ -68,11 +70,14 @@ export {
   ownedGearBoxToCandidates,
   sanitizeOwnedGearLabel,
   saveOwnedGearsToStorage,
+  toggleBlueprintSubOwnedInBox,
   updateOwnedGearItem,
+  type ToggleBlueprintSubResult,
 } from './ownedGearBox';
 export { presetToWeaponTarget, validateOptimizeInput } from './validation';
 
 export type {
+  BlueprintSubSlotState,
   BrandRecommendation,
   ChunkInventory,
   ChunkMap,
