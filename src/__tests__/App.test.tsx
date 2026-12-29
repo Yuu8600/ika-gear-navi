@@ -1,11 +1,16 @@
 // @vitest-environment jsdom
 import '@testing-library/jest-dom/vitest';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import App from '../App';
 import { INTRO_DISMISSED_STORAGE_KEY } from '../components';
+import { ABILITY_MAP } from '../data';
 import { createDefaultCustomSlotBuild } from '../features/gear-optimizer/customSlotCost';
 import { createDefaultFreeGears } from '../features/gear-optimizer/freeGearCost';
+import {
+  createDefaultMultiWeaponEntries,
+  evaluateMultiWeaponPlanComparison,
+} from '../features/gear-optimizer/multiWeaponOptimizer';
 import {
   encodeCustomSlotPlanToQuery,
   encodeFreeGearsPlanToQuery,
@@ -834,5 +839,147 @@ describe('イカギア最安ナビ UI統合テスト', () => {
     );
     fireEvent.click(screen.getByRole('button', { name: '置き換えて開始' }));
     expect(screen.getByText('登録済みギア一覧（4件）')).toBeInTheDocument();
+  });
+
+  it('19. 手持ちギアボックス：空サブ付き手持ち登録・自由ギア作成済み自動連携・Lv.4手持ち1枠寄せの個別却下＆再マウント永続化', () => {
+    // 初期2ブキの flexible 結果から、非コアサブを持つギアを1つ選んで Lv.4 1枠寄せ対象を作る
+    const baseCmp = evaluateMultiWeaponPlanComparison(
+      createDefaultMultiWeaponEntries(),
+    )!;
+    const slotLabelMap = { head: 'アタマ', clothing: 'フク', shoes: 'クツ' } as const;
+    const slots = ['head', 'clothing', 'shoes'] as const;
+    let targetGear = baseCmp.flexibleResult.physicalGears[0];
+    let nonCoreSubIdx = -1;
+    for (const g of baseCmp.flexibleResult.physicalGears) {
+      for (let i = 0; i < 3; i++) {
+        const subId = g.subs[i];
+        const isCore = g.usedByWeaponIds.some((wid) => {
+          const w = baseCmp.flexibleResult.weapons.find((x) => x.id === wid)!;
+          let cnt = 0;
+          for (const s of slots) {
+            for (const sub of w.slots[s].subs) {
+              if (sub.abilityId === subId) cnt++;
+            }
+          }
+          return cnt >= 2 || slots.some((s) => w.slots[s].main === subId);
+        });
+        if (!isCore) {
+          targetGear = g;
+          nonCoreSubIdx = i;
+          break;
+        }
+      }
+      if (nonCoreSubIdx >= 0) break;
+    }
+    const ownedSubs = [...targetGear.subs];
+    ownedSubs[nonCoreSubIdx] = 'ink_recovery_up';
+
+    const { unmount } = render(<App />);
+
+    // ヘッダーの「手持ちギアボックス」ボタンからモーダルを開く
+    fireEvent.click(screen.getByRole('button', { name: '手持ちギアボックス' }));
+    const modal = screen.getByRole('dialog', { name: '手持ちギアボックス' });
+    expect(modal).toBeInTheDocument();
+
+    // 「手持ちギアを追加」フォームを開いて、Lv.4 1枠寄せ対象ギアを登録
+    fireEvent.click(within(modal).getByRole('button', { name: '手持ちギアを追加' }));
+    fireEvent.click(
+      within(modal).getByRole('radio', { name: slotLabelMap[targetGear.slot] }),
+    );
+    const labelInput = within(modal).getByPlaceholderText(
+      '例：汎用ステジャクツ / イカ速フク',
+    );
+    fireEvent.change(labelInput, { target: { value: 'マイ流用ギア' } });
+
+    // メイン枠を選択（初期状態で activePos === 'main'）
+    fireEvent.click(
+      within(modal).getByRole('button', {
+        name: `${ABILITY_MAP[targetGear.main].nameJa}を手持ちメインに設定`,
+      }),
+    );
+    // サブ1〜3を連続入力
+    ownedSubs.forEach((subId, idx) => {
+      fireEvent.click(
+        within(modal).getByRole('button', {
+          name: `${ABILITY_MAP[subId].nameJa}を手持ちサブ${idx + 1}に設定`,
+        }),
+      );
+    });
+    fireEvent.click(
+      within(modal).getByRole('button', { name: '手持ちギアを登録する' }),
+    );
+    expect(
+      screen.getByText('手持ちギア「マイ流用ギア」を登録しました'),
+    ).toBeInTheDocument();
+
+    // さらに空サブ(null)を含む育成中ギア（アタマ・カムバ＋サブ1=イカ速、サブ2/3=空）を登録
+    fireEvent.click(within(modal).getByRole('button', { name: '手持ちギアを追加' }));
+    fireEvent.click(within(modal).getByRole('radio', { name: 'アタマ' }));
+    fireEvent.click(
+      within(modal).getByRole('button', {
+        name: 'カムバックを手持ちメインに設定',
+      }),
+    );
+    fireEvent.click(
+      within(modal).getByRole('button', {
+        name: 'イカダッシュ速度アップを手持ちサブ1に設定',
+      }),
+    );
+    fireEvent.click(
+      within(modal).getByRole('button', { name: '手持ちギアを登録する' }),
+    );
+
+    // モーダルを閉じてヘッダーバッジが「手持ち 2」になっていること
+    fireEvent.click(within(modal).getByRole('button', { name: '閉じる' }));
+    expect(
+      screen.getByRole('button', { name: '手持ちギアボックス' }),
+    ).toHaveTextContent('2');
+
+    // タブ2「設計図」へ遷移すると、手持ち流用ハイライトと「✨ 手持ち無料流用」Lv.4差分バッジが表示されること
+    fireEvent.click(screen.getAllByRole('button', { name: /② 設計図/ })[0]);
+    expect(screen.getByText(/手持ちギア \d着を流用/)).toBeInTheDocument();
+    expect(screen.getByText('✨ 手持ち無料流用')).toBeInTheDocument();
+    expect(screen.getByText('準備OK・そのまま使用')).toBeInTheDocument();
+    expect(screen.getByText('追加 0個')).toBeInTheDocument();
+
+    // Lv.4 変更を「この変更をやめる」で却下 → 「元に戻す」で復帰できること
+    const rejectButtons = screen.getAllByRole('button', {
+      name: 'この変更をやめる',
+    });
+    fireEvent.click(rejectButtons[rejectButtons.length - 1]);
+    expect(
+      screen.getByText('この変更を却下して再計算しました'),
+    ).toBeInTheDocument();
+    expect(screen.getAllByText('手持ち上書き').length).toBeGreaterThanOrEqual(1);
+
+    fireEvent.click(screen.getByRole('button', { name: '元に戻す' }));
+    expect(
+      screen.getByText('変更を元に戻して再計算しました'),
+    ).toBeInTheDocument();
+
+    // 自由ギアで1件「作成済み」にすると、手持ちギアボックスの自動連携セクションに表示されること
+    fireEvent.click(screen.getAllByRole('button', { name: /① つくる/ })[0]);
+    fireEvent.click(screen.getByRole('tab', { name: /自由ギア/ }));
+    fireEvent.click(screen.getAllByRole('button', { name: /② 設計図/ })[0]);
+    fireEvent.click(
+      screen.getAllByRole('button', { name: /を作成済みにする$/ })[0],
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: '手持ちギアボックス' }));
+    const modalAfterFree = screen.getByRole('dialog', {
+      name: '手持ちギアボックス',
+    });
+    expect(
+      within(modalAfterFree).getByText(
+        /「自由ギア」の作成済みから自動連携中/,
+      ),
+    ).toBeInTheDocument();
+
+    // 再マウント後も手持ちギアボックス＋自動連携が LocalStorage から復元されること
+    unmount();
+    render(<App />);
+    expect(
+      screen.getByRole('button', { name: '手持ちギアボックス' }),
+    ).toHaveTextContent('3');
   });
 });

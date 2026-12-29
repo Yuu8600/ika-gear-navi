@@ -33,6 +33,7 @@ interface BuildTabProps {
   multiWeaponComparison: MultiWeaponPlanComparison | null;
   multiWeaponPlanVariant: MultiWeaponPlanVariant;
   multiWeaponResult: MultiWeaponOptimizationResult | null;
+  ownedGearPoolCount: number;
   savedCustomBuildsCount: number;
   freeGears: readonly FreeGearItem[];
   selectedFreeGearId: string | null;
@@ -68,6 +69,7 @@ interface BuildTabProps {
   onRevertOptimizedCustomSlotSubs: () => void;
   // 複数ブキ兼用（multi_weapon）モード用
   onSelectMultiWeaponPlanVariant: (variant: MultiWeaponPlanVariant) => void;
+  onOpenOwnedGearBox: () => void;
   onOpenMultiWeaponPresetPicker: () => void;
   onOpenMultiWeaponSavedImportPicker: () => void;
   onRemoveMultiWeapon: (id: string) => void;
@@ -119,6 +121,7 @@ export function BuildTab({
   multiWeaponComparison,
   multiWeaponPlanVariant,
   multiWeaponResult,
+  ownedGearPoolCount,
   savedCustomBuildsCount,
   freeGears,
   selectedFreeGearId,
@@ -148,6 +151,7 @@ export function BuildTab({
   onApplyOptimizedCustomSlotSubs,
   onRevertOptimizedCustomSlotSubs,
   onSelectMultiWeaponPlanVariant,
+  onOpenOwnedGearBox,
   onOpenMultiWeaponPresetPicker,
   onOpenMultiWeaponSavedImportPicker,
   onRemoveMultiWeapon,
@@ -382,8 +386,10 @@ export function BuildTab({
           comparison={multiWeaponComparison}
           planVariant={multiWeaponPlanVariant}
           result={multiWeaponResult}
+          ownedGearPoolCount={ownedGearPoolCount}
           savedCustomBuildsCount={savedCustomBuildsCount}
           onSelectPlanVariant={onSelectMultiWeaponPlanVariant}
+          onOpenOwnedGearBox={onOpenOwnedGearBox}
           onOpenPresetPicker={onOpenMultiWeaponPresetPicker}
           onOpenSavedImportPicker={onOpenMultiWeaponSavedImportPicker}
           onRemoveWeapon={onRemoveMultiWeapon}
