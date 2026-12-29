@@ -409,12 +409,12 @@ export function App() {
               type="button"
               onClick={() => setOwnedGearBoxModalOpen(true)}
               aria-label="持ってるギア"
-              className="inline-flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-2.5 text-xs font-bold text-slate-800 transition hover:border-emerald-400 hover:bg-emerald-50 active:scale-[0.98]"
+              className="inline-flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-2.5 text-xs font-bold whitespace-nowrap text-slate-800 transition hover:border-emerald-400 hover:bg-emerald-50 active:scale-[0.98]"
             >
-              <SlotIcon slot="clothing" className="h-3.5 w-3.5 text-emerald-600" />
+              <SlotIcon slot="clothing" className="h-3.5 w-3.5 shrink-0 text-emerald-600" />
               <span>持ってるギア</span>
               <span
-                className={`rounded-full px-1.5 py-0.5 text-[10px] font-extrabold ${
+                className={`min-w-[22px] rounded-full px-1.5 py-0.5 text-center text-[10px] font-extrabold tabular-nums ${
                   ownedGearBox.length > 0
                     ? 'bg-emerald-600 text-white'
                     : 'bg-slate-200 text-slate-600'
@@ -585,7 +585,7 @@ export function App() {
               </div>
             ) : (
               <div className="min-w-0 flex-1">
-                <p className="truncate text-xs font-extrabold text-slate-900">
+                <p className="truncate text-xs font-extrabold tabular-nums text-slate-900">
                   作るギア{' '}
                   <span className="text-cyan-700">{workGearCount}個</span> ・
                   必要かけら{' '}
@@ -593,21 +593,25 @@ export function App() {
                     {activeResult.totalChunksNeededSum}個
                   </span>
                 </p>
-                {comparison?.hasOptimizationGain && planVariant === 'as_entered' ? (
-                  <p className="truncate text-[10px] font-bold text-slate-500">
-                    {activeResult.ownedGearSavedChunks > 0
+                <p
+                  className={`min-h-[16px] truncate text-[10px] leading-[16px] font-bold tabular-nums ${
+                    comparison?.hasOptimizationGain &&
+                    planVariant === 'as_entered'
+                      ? 'text-slate-500'
+                      : 'text-emerald-700'
+                  }`}
+                >
+                  {comparison?.hasOptimizationGain &&
+                  planVariant === 'as_entered'
+                    ? activeResult.ownedGearSavedChunks > 0
                       ? `入力した配置のまま（手持ち流用 -${activeResult.ownedGearSavedChunks}個）`
-                      : '入力した配置のまま'}
-                  </p>
-                ) : comparison && comparison.savedChunksVsAsEntered > 0 ? (
-                  <p className="truncate text-[10px] font-bold text-emerald-700">
-                    そのまま作成より -{comparison.savedChunksVsAsEntered}個お得
-                  </p>
-                ) : activeResult.ownedGearSavedChunks > 0 ? (
-                  <p className="truncate text-[10px] font-bold text-emerald-700">
-                    持ってるギア流用で -{activeResult.ownedGearSavedChunks}個お得
-                  </p>
-                ) : null}
+                      : '入力した配置のまま'
+                    : comparison && comparison.savedChunksVsAsEntered > 0
+                      ? `そのまま作成より -${comparison.savedChunksVsAsEntered}個お得`
+                      : activeResult.ownedGearSavedChunks > 0
+                        ? `持ってるギア流用で -${activeResult.ownedGearSavedChunks}個お得`
+                        : '性能そのまま（0GP差）'}
+                </p>
               </div>
             )}
 
@@ -615,7 +619,7 @@ export function App() {
               type="button"
               disabled={!activeResult}
               onClick={() => switchTab('blueprint')}
-              className={`inline-flex min-h-[44px] shrink-0 items-center justify-center rounded-xl px-4 text-xs font-extrabold shadow-xs transition active:scale-[0.98] ${
+              className={`inline-flex min-h-[44px] shrink-0 items-center justify-center rounded-xl px-4 text-xs font-extrabold whitespace-nowrap shadow-xs transition active:scale-[0.98] ${
                 activeResult
                   ? 'bg-cyan-600 text-white hover:bg-cyan-700'
                   : 'cursor-not-allowed bg-slate-200 text-slate-400 active:scale-100'
@@ -660,7 +664,7 @@ export function App() {
             <div className="relative">
               <BlueprintIcon className="h-5 w-5" />
               {activeResult && activeResult.savedChunksVsRaw > 0 ? (
-                <span className="absolute -top-1 -right-4 rounded-full bg-fuchsia-600 px-1 py-0.2 text-[9px] font-extrabold text-white">
+                <span className="absolute -top-1 -right-4 rounded-full bg-fuchsia-600 px-1 py-0.2 text-[9px] font-extrabold tabular-nums text-white">
                   -{activeResult.savedChunksVsRaw}
                 </span>
               ) : null}
@@ -682,7 +686,7 @@ export function App() {
               <StoreIcon className="h-5 w-5" />
               {gesotown.status === 'ready' &&
               gesotownEvaluation.highPriorityCount > 0 ? (
-                <span className="absolute -top-1 -right-3 rounded-full bg-fuchsia-600 px-1.5 py-0.2 text-[9px] font-extrabold text-white">
+                <span className="absolute -top-1 -right-3 rounded-full bg-fuchsia-600 px-1.5 py-0.2 text-[9px] font-extrabold tabular-nums text-white">
                   {gesotownEvaluation.highPriorityCount}
                 </span>
               ) : null}

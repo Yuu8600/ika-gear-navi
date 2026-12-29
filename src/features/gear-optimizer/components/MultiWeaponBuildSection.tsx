@@ -305,7 +305,7 @@ export function MultiWeaponBuildSection({
                           onClick={() => handleToggleEdit(entry)}
                           aria-expanded={isEditing}
                           aria-label={`${displayLabel}を編集`}
-                          className={`inline-flex min-h-[44px] items-center gap-1 rounded-xl border px-2.5 text-xs font-bold transition active:scale-[0.98] ${
+                          className={`inline-flex min-h-[44px] min-w-[78px] items-center justify-center gap-1 rounded-xl border px-2.5 text-xs font-bold whitespace-nowrap transition active:scale-[0.98] ${
                             isEditing
                               ? 'border-cyan-500 bg-cyan-600 text-white'
                               : 'border-slate-200 bg-white text-slate-700 hover:border-cyan-400'
@@ -594,10 +594,10 @@ export function MultiWeaponBuildSection({
         </div>
       </section>
 
-      {/* 持ってるギア連携ストリップ（コンパクト1行） */}
+      {/* 持ってるギア連携ストリップ（固定最小高さで0着⇔1着以上の高さブレを防止） */}
       <section
         aria-label="持ってるギア連携"
-        className={`flex items-center justify-between gap-2 rounded-2xl border px-3.5 py-2.5 shadow-xs ${
+        className={`flex min-h-[64px] items-center justify-between gap-2 rounded-2xl border px-3.5 py-2.5 shadow-xs ${
           ownedGearCount > 0
             ? 'border-emerald-200 bg-emerald-50/70'
             : 'border-slate-200 bg-white'
@@ -605,11 +605,11 @@ export function MultiWeaponBuildSection({
       >
         <div className="min-w-0 flex-1">
           {ownedGearCount === 0 ? (
-            <p className="text-[11px] leading-snug font-bold text-slate-700">
+            <p className="line-clamp-2 text-[11px] leading-snug font-bold text-slate-700">
               事前登録は不要です。② 設計図でもう付いているサブをタップするだけで自動保存されます
             </p>
           ) : (
-            <p className="text-[11px] leading-snug font-extrabold text-emerald-950">
+            <p className="line-clamp-2 text-[11px] leading-snug font-extrabold tabular-nums text-emerald-950">
               持ってるギア{' '}
               <span className="text-emerald-700">{ownedGearCount}着</span> を参照中
               {result && result.ownedGearReusedCount > 0 ? (
@@ -624,7 +624,7 @@ export function MultiWeaponBuildSection({
         <button
           type="button"
           onClick={onOpenOwnedGearBox}
-          className={`inline-flex min-h-[44px] shrink-0 items-center justify-center rounded-xl border px-3 text-xs font-extrabold transition active:scale-[0.98] ${
+          className={`inline-flex min-h-[44px] min-w-[96px] shrink-0 items-center justify-center rounded-xl border px-3 text-xs font-extrabold whitespace-nowrap transition active:scale-[0.98] ${
             ownedGearCount > 0
               ? 'border-emerald-300 bg-white text-emerald-800 hover:bg-emerald-50'
               : 'border-cyan-300 bg-cyan-50 text-cyan-800 hover:bg-cyan-100'
@@ -672,21 +672,21 @@ export function MultiWeaponBuildSection({
                 role="radio"
                 aria-checked={planVariant === 'optimized'}
                 onClick={() => onSelectPlanVariant('optimized')}
-                className={`min-h-[72px] rounded-xl border p-2 text-left transition active:scale-[0.98] ${
+                className={`min-h-[72px] rounded-xl border-2 p-2 text-left transition active:scale-[0.98] ${
                   planVariant === 'optimized'
-                    ? 'border-2 border-cyan-500 bg-cyan-50/80 ring-1 ring-cyan-200'
+                    ? 'border-cyan-500 bg-cyan-50/80 ring-1 ring-cyan-200'
                     : 'border-slate-200 bg-slate-50/70 hover:border-cyan-300'
                 }`}
               >
                 <div className="flex items-center justify-between gap-1">
-                  <span className="text-[11px] font-extrabold text-cyan-900">
+                  <span className="text-[11px] font-extrabold whitespace-nowrap text-cyan-900">
                     カケラ最小
                   </span>
-                  <span className="shrink-0 rounded bg-fuchsia-600 px-1 py-0.5 text-[8px] font-extrabold text-white">
+                  <span className="shrink-0 rounded bg-fuchsia-600 px-1 py-0.5 text-[8px] font-extrabold whitespace-nowrap text-white">
                     おすすめ
                   </span>
                 </div>
-                <p className="mt-1 text-xs font-extrabold text-slate-900">
+                <p className="mt-1 text-xs font-extrabold tabular-nums text-slate-900">
                   {Math.max(
                     0,
                     comparison.optimizedResult.totalPhysicalGearCount -
@@ -694,7 +694,7 @@ export function MultiWeaponBuildSection({
                   )}
                   ギア・{comparison.optimizedResult.totalChunksNeededSum}個
                 </p>
-                <p className="mt-0.5 text-[10px] font-extrabold text-emerald-700">
+                <p className="mt-0.5 truncate text-[10px] font-extrabold tabular-nums text-emerald-700">
                   {comparison.savedGearsVsAsEntered > 0 &&
                   comparison.savedChunksVsAsEntered > 0
                     ? `-${comparison.savedGearsVsAsEntered}ギア・-${comparison.savedChunksVsAsEntered}個お得`
@@ -711,16 +711,16 @@ export function MultiWeaponBuildSection({
                 role="radio"
                 aria-checked={planVariant === 'as_entered'}
                 onClick={() => onSelectPlanVariant('as_entered')}
-                className={`min-h-[72px] rounded-xl border p-2 text-left transition active:scale-[0.98] ${
+                className={`min-h-[72px] rounded-xl border-2 p-2 text-left transition active:scale-[0.98] ${
                   planVariant === 'as_entered'
-                    ? 'border-2 border-cyan-500 bg-cyan-50/80 ring-1 ring-cyan-200'
+                    ? 'border-cyan-500 bg-cyan-50/80 ring-1 ring-cyan-200'
                     : 'border-slate-200 bg-slate-50/70 hover:border-cyan-300'
                 }`}
               >
-                <span className="text-[11px] font-extrabold text-slate-700">
+                <span className="text-[11px] font-extrabold whitespace-nowrap text-slate-700">
                   そのまま作成
                 </span>
-                <p className="mt-1 text-xs font-extrabold text-slate-900">
+                <p className="mt-1 text-xs font-extrabold tabular-nums text-slate-900">
                   {Math.max(
                     0,
                     comparison.asEnteredResult.totalPhysicalGearCount -
@@ -728,15 +728,15 @@ export function MultiWeaponBuildSection({
                   )}
                   ギア・{comparison.asEnteredResult.totalChunksNeededSum}個
                 </p>
-                <p className="mt-0.5 text-[10px] font-semibold text-slate-500">
+                <p className="mt-0.5 truncate text-[10px] font-semibold text-slate-500">
                   入力した配置のまま
                 </p>
               </button>
             </div>
 
-            {/* 選択中プランのサマリーハイライト */}
-            <div className="flex flex-wrap items-center justify-between gap-1 rounded-xl bg-emerald-50/80 px-2.5 py-2 text-[11px] font-extrabold text-emerald-900 ring-1 ring-emerald-200/80">
-              <span>
+            {/* 選択中プランのサマリーハイライト（固定1行・高さ不変） */}
+            <div className="flex min-h-[36px] items-center justify-between gap-2 rounded-xl bg-emerald-50/80 px-2.5 py-2 text-[11px] font-extrabold tabular-nums text-emerald-900 ring-1 ring-emerald-200/80">
+              <span className="truncate">
                 作るギア：{workGearCount}個
                 {planVariant === 'optimized' && result.savedGearCount > 0
                   ? `（${result.savedGearCount}ギア削減！）`
@@ -744,12 +744,12 @@ export function MultiWeaponBuildSection({
                     ? `（持ってるギア ${result.ownedGearExactReuseCount}着はそのまま）`
                     : ''}
               </span>
-              {planVariant === 'optimized' &&
-              comparison.savedChunksVsAsEntered > 0 ? (
-                <span className="text-emerald-700">
-                  -{comparison.savedChunksVsAsEntered}個お得
-                </span>
-              ) : null}
+              <span className="shrink-0 whitespace-nowrap text-emerald-700">
+                {planVariant === 'optimized' &&
+                comparison.savedChunksVsAsEntered > 0
+                  ? `-${comparison.savedChunksVsAsEntered}個お得`
+                  : '入力どおり'}
+              </span>
             </div>
 
             {/* メイン被りサマリー（2ブキ以上） */}

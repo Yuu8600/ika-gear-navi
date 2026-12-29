@@ -719,4 +719,69 @@ describe('イカギア最安ナビ 完全無劣化（カケラ最小 vs その�
       screen.getByText(/を「所持済」にしました|ギアが完成しました/),
     ).toBeInTheDocument();
   });
+
+  it('14. レイアウトシフト防止検証：0個化しても上部かけらチップが消えず、3枠完了してもカード位置がワープせず、モーダル削除確認が同行内で差し替わること', () => {
+    render(<App />);
+
+    // タブ2「② 設計図」へ遷移
+    fireEvent.click(screen.getAllByRole('button', { name: /② 設計図/ })[0]);
+
+    const summaryBox = screen.getByLabelText('この設計図で必要なかけら');
+    const initialChipCount = summaryBox.querySelectorAll('[title]').length;
+    expect(initialChipCount).toBeGreaterThan(0);
+
+    const roadmap = screen.getByRole('region', {
+      name: 'まずこの1着から作る優先ロードマップ',
+    });
+    const getSubButtons = (card: HTMLElement) =>
+      within(card)
+        .getAllByRole('button')
+        .filter((btn) => btn.hasAttribute('aria-pressed'));
+
+    // 2番目のカードのサブ3枠をすべてタップしても、カードが1番目へワープせず2番目のまま「準備OK・そのまま使用」になること
+    const initialCards = Array.from(roadmap.querySelectorAll('article'));
+    expect(initialCards.length).toBeGreaterThanOrEqual(2);
+    const secondCardSlotTitle = initialCards[1].querySelector('h3')!.textContent;
+
+    for (let i = 0; i < 3; i++) {
+      const cardsNow = Array.from(roadmap.querySelectorAll('article'));
+      const targetCard = cardsNow[1];
+      const unownedBtn = getSubButtons(targetCard).find(
+        (b) => b.getAttribute('aria-pressed') === 'false',
+      )!;
+      fireEvent.click(unownedBtn);
+    }
+
+    const cardsAfterComplete = Array.from(roadmap.querySelectorAll('article'));
+    expect(cardsAfterComplete[1].querySelector('h3')!.textContent).toBe(
+      secondCardSlotTitle,
+    );
+    expect(
+      within(cardsAfterComplete[1]).getByText('準備OK・そのまま使用'),
+    ).toBeInTheDocument();
+    // 1番目のカードはそのまま作業カードのまま
+    expect(within(cardsAfterComplete[0]).getByText('STEP 1')).toBeInTheDocument();
+
+    // 上部「この設計図で必要なかけら」のチップ数は0個化しても1個も減らず、✓0 表示で維持されること
+    const afterChipCount = summaryBox.querySelectorAll('[title]').length;
+    expect(afterChipCount).toBe(initialChipCount);
+    expect(within(summaryBox).getAllByText('✓0').length).toBeGreaterThanOrEqual(
+      1,
+    );
+
+    // 持ってるギアモーダルの2段階削除が別行を増やさずヘッダー同行内で「削除する」「やめる」へ差し替わること
+    fireEvent.click(screen.getByRole('button', { name: '持ってるギア' }));
+    const modal = screen.getByRole('dialog', { name: '持ってるギア' });
+    const deleteIconBtn = within(modal).getByRole('button', { name: /を削除$/ });
+    fireEvent.click(deleteIconBtn);
+    expect(
+      within(modal).getByRole('button', { name: '削除する' }),
+    ).toBeInTheDocument();
+    expect(
+      within(modal).getByRole('button', { name: 'やめる' }),
+    ).toBeInTheDocument();
+    expect(
+      within(modal).queryByText('本当に削除しますか？'),
+    ).not.toBeInTheDocument();
+  });
 });
