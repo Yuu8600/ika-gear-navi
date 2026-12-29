@@ -18,6 +18,9 @@ import type {
   MultiWeaponPlanComparison,
   MultiWeaponPlanVariant,
   NormalAbilityId,
+  OwnedGearCandidate,
+  OwnedGearItem,
+  OwnedGearOperationResult,
   PhysicalGearPlan,
   SavedBuildEntry,
   SavedBuildMode,
@@ -51,6 +54,15 @@ import {
   multiWeaponToFreeGearItems,
   multiWeaponToPhysicalPlans,
 } from './multiWeaponOptimizer';
+import {
+  buildEffectiveOwnedGearPool,
+  createOwnedGearItem,
+  duplicateOwnedGearItem,
+  loadOwnedGearsFromStorage,
+  MAX_OWNED_GEARS,
+  saveOwnedGearsToStorage,
+  updateOwnedGearItem,
+} from './ownedGearBox';
 import {
   cloneCustomSlotBuild,
   cloneFreeGears,
@@ -510,6 +522,9 @@ export function useGearPlanState() {
   const [savedBuilds, setSavedBuilds] = useState<SavedBuildEntry[]>(() =>
     loadSavedBuildsFromStorage(),
   );
+  const [ownedGearBox, setOwnedGearBox] = useState<OwnedGearItem[]>(() =>
+    loadOwnedGearsFromStorage(),
+  );
   const [activeSavedIdByMode, setActiveSavedIdByMode] = useState<
     Record<SavedBuildMode, string | null>
   >({
@@ -547,6 +562,12 @@ export function useGearPlanState() {
     [state.customSlotBuild, customSlotEvaluation],
   );
 
+  // ===== 手持ちギア統合プール（手動登録 ＋ 自由ギアの作成済み自動連携） =====
+  const effectiveOwnedGearPool: OwnedGearCandidate[] = useMemo(
+    () => buildEffectiveOwnedGearPool(ownedGearBox, state.freeGears),
+    [ownedGearBox, state.freeGears],
+  );
+
   // ===== 複数ブキ兼用（multi_weapon）評価・2プラン比較 =====
   const multiWeaponComparison: MultiWeaponPlanComparison | null = useMemo(
     () =>
@@ -554,8 +575,14 @@ export function useGearPlanState() {
         state.multiWeaponEntries,
         state.inventory,
         rejectedMultiWeaponAdjustmentIds,
+        effectiveOwnedGearPool,
       ),
-    [state.multiWeaponEntries, state.inventory, rejectedMultiWeaponAdjustmentIds],
+    [
+      state.multiWeaponEntries,
+      state.inventory,
+      rejectedMultiWeaponAdjustmentIds,
+      effectiveOwnedGearPool,
+    ],
   );
 
   const multiWeaponResult: MultiWeaponOptimizationResult | null = useMemo(() => {
@@ -1151,6 +1178,12 @@ export function useGearPlanState() {
         };
       }
       const exported = multiWeaponToFreeGearItems(multiWeaponResult);
+      if (exported.length === 0) {
+        return {
+          ok: false,
+          error: 'すべて手持ちギアで揃っています（追加作成は不要です）',
+        };
+      }
       if (mode === 'append') {
         if (state.freeGears.length + exported.length > MAX_FREE_GEARS) {
           return {
@@ -1724,6 +1757,141 @@ export function useGearPlanState() {
     }));
   }, [state.buildMode]);
 
+  // ===== 手持ちギアボックスアクション =====
+  const addOwnedGear = useCallback(
+    (params: {
+      slot: GearSlot;
+      label: string;
+      main: AbilityId;
+      subs: readonly [
+        NormalAbilityId | null,
+        NormalAbilityId | null,
+        NormalAbilityId | null,
+      ];
+    }): OwnedGearOperationResult => {
+      if (ownedGearBox.length >= MAX_OWNED_GEARS) {
+        return {
+          ok: false,
+          error: `手持ちギアの上限（${MAX_OWNED_GEARS}着）に達しています。不要なギアを削除してから追加してください。`,
+        };
+      }
+      try {
+        const item = createOwnedGearItem({
+          ...params,
+          existingIds: ownedGearBox.map((g) => g.id),
+        });
+        const nextList = [item, ...ownedGearBox];
+        const writeRes = saveOwnedGearsToStorage(nextList);
+        if (!writeRes.ok) {
+          return { ok: false, error: writeRes.error };
+        }
+        setOwnedGearBox(nextList);
+        setRejectedMultiWeaponAdjustmentIds((prev) =>
+          prev.filter((id) => !id.startsWith('lv4:')),
+        );
+        return { ok: true, item };
+      } catch (err) {
+        return {
+          ok: false,
+          error:
+            err instanceof Error ? err.message : '手持ちギアの登録に失敗しました。',
+        };
+      }
+    },
+    [ownedGearBox],
+  );
+
+  const updateOwnedGear = useCallback(
+    (
+      id: string,
+      patch: {
+        slot?: GearSlot;
+        label?: string;
+        main?: AbilityId;
+        subs?: readonly [
+          NormalAbilityId | null,
+          NormalAbilityId | null,
+          NormalAbilityId | null,
+        ];
+      },
+    ): OwnedGearOperationResult => {
+      const target = ownedGearBox.find((g) => g.id === id);
+      if (!target) {
+        return { ok: false, error: '対象の手持ちギアが見つかりませんでした。' };
+      }
+      try {
+        const updated = updateOwnedGearItem(target, patch);
+        const nextList = ownedGearBox.map((g) => (g.id === id ? updated : g));
+        const writeRes = saveOwnedGearsToStorage(nextList);
+        if (!writeRes.ok) {
+          return { ok: false, error: writeRes.error };
+        }
+        setOwnedGearBox(nextList);
+        setRejectedMultiWeaponAdjustmentIds((prev) =>
+          prev.filter((rid) => !rid.startsWith('lv4:')),
+        );
+        return { ok: true, item: updated };
+      } catch (err) {
+        return {
+          ok: false,
+          error:
+            err instanceof Error ? err.message : '手持ちギアの更新に失敗しました。',
+        };
+      }
+    },
+    [ownedGearBox],
+  );
+
+  const duplicateOwnedGear = useCallback(
+    (id: string): OwnedGearOperationResult => {
+      if (ownedGearBox.length >= MAX_OWNED_GEARS) {
+        return {
+          ok: false,
+          error: `手持ちギアの上限（${MAX_OWNED_GEARS}着）に達しています。不要なギアを削除してから複製してください。`,
+        };
+      }
+      const target = ownedGearBox.find((g) => g.id === id);
+      if (!target) {
+        return { ok: false, error: '複製対象の手持ちギアが見つかりませんでした。' };
+      }
+      const copy = duplicateOwnedGearItem(
+        target,
+        ownedGearBox.map((g) => g.id),
+      );
+      const nextList = [copy, ...ownedGearBox];
+      const writeRes = saveOwnedGearsToStorage(nextList);
+      if (!writeRes.ok) {
+        return { ok: false, error: writeRes.error };
+      }
+      setOwnedGearBox(nextList);
+      setRejectedMultiWeaponAdjustmentIds((prev) =>
+        prev.filter((rid) => !rid.startsWith('lv4:')),
+      );
+      return { ok: true, item: copy };
+    },
+    [ownedGearBox],
+  );
+
+  const removeOwnedGear = useCallback(
+    (id: string): OwnedGearOperationResult => {
+      const target = ownedGearBox.find((g) => g.id === id);
+      if (!target) {
+        return { ok: false, error: '削除対象の手持ちギアが見つかりませんでした。' };
+      }
+      const nextList = ownedGearBox.filter((g) => g.id !== id);
+      const writeRes = saveOwnedGearsToStorage(nextList);
+      if (!writeRes.ok) {
+        return { ok: false, error: writeRes.error };
+      }
+      setOwnedGearBox(nextList);
+      setRejectedMultiWeaponAdjustmentIds((prev) =>
+        prev.filter((rid) => !rid.startsWith('lv4:')),
+      );
+      return { ok: true };
+    },
+    [ownedGearBox],
+  );
+
   return {
     state,
     isViewingSharedPlan,
@@ -1733,6 +1901,8 @@ export function useGearPlanState() {
     customSlotSubOptimization,
     subOptimizationSnapshot,
     customSlotPhysicalPlans,
+    ownedGearBox,
+    effectiveOwnedGearPool,
     multiWeaponComparison,
     multiWeaponPlanVariant,
     multiWeaponResult,
@@ -1801,5 +1971,9 @@ export function useGearPlanState() {
     duplicateSavedBuild,
     deleteSavedBuild,
     detachActiveSavedBuild,
+    addOwnedGear,
+    updateOwnedGear,
+    duplicateOwnedGear,
+    removeOwnedGear,
   };
 }

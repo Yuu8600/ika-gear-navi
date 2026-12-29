@@ -166,6 +166,9 @@ export function MultiWeaponBlueprintView({
   );
 
   const gearById = new Map(activeResult.physicalGears.map((g) => [g.id, g]));
+  const exactRoadmapSteps = roadmap.filter((s) => s.stepNumber === 0);
+  const workRoadmapSteps = roadmap.filter((s) => s.stepNumber > 0);
+  const workableGearCount = workRoadmapSteps.length;
 
   const handleCopyUrl = async () => {
     const url = buildMultiWeaponShareUrl(entries);
@@ -306,6 +309,21 @@ export function MultiWeaponBlueprintView({
           </button>
         </div>
 
+        {/* 手持ちギア流用ハイライト */}
+        {activeResult.ownedGearReusedCount > 0 ? (
+          <div className="mt-2.5 flex items-center gap-1.5 rounded-xl border border-emerald-300 bg-emerald-50 px-3 py-2 text-xs font-extrabold text-emerald-900">
+            <CheckIcon className="h-4 w-4 shrink-0 text-emerald-600" />
+            <span>
+              手持ちギア {activeResult.ownedGearReusedCount}着を流用（-
+              {activeResult.ownedGearSavedChunks}個お得
+              {activeResult.ownedGearExactReuseCount > 0
+                ? `・うち${activeResult.ownedGearExactReuseCount}着は追加0個`
+                : ''}
+              ）
+            </span>
+          </div>
+        ) : null}
+
         {/* すでに妥協ゼロ最安の案内 */}
         {!comparison.hasMeaningfulFlexibleGain && rejectedAdjustments.length === 0 ? (
           <div className="mt-2.5 flex items-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50/80 px-3 py-2 text-[11px] font-bold text-emerald-800">
@@ -341,14 +359,18 @@ export function MultiWeaponBlueprintView({
                             ? 'bg-emerald-100 text-emerald-800'
                             : adj.level === 'lv2_main_sub_swap'
                               ? 'bg-cyan-100 text-cyan-800'
-                              : 'bg-fuchsia-100 text-fuchsia-800'
+                              : adj.level === 'lv4_owned_gear_align'
+                                ? 'bg-emerald-600 text-white'
+                                : 'bg-fuchsia-100 text-fuchsia-800'
                         }`}
                       >
                         {adj.level === 'lv1_slot_swap'
                           ? '✨ 性能そのまま（0GP差）'
                           : adj.level === 'lv2_main_sub_swap'
                             ? '等価入替（1GP差）'
-                            : 'サブ1枠寄せ'}
+                            : adj.level === 'lv4_owned_gear_align'
+                              ? '✨ 手持ち無料流用'
+                              : 'サブ1枠寄せ'}
                       </span>
                       {(adj.estimatedSavedGears > 0 || adj.estimatedSavedChunks > 0) ? (
                         <span className="text-[10px] font-extrabold text-emerald-700">
@@ -529,11 +551,25 @@ export function MultiWeaponBlueprintView({
         <div className="mt-3 space-y-2 border-t border-slate-100 pt-3">
           <button
             type="button"
+            disabled={workableGearCount === 0}
             onClick={handleClickExport}
-            className="inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-cyan-600 to-fuchsia-600 px-3 text-xs font-extrabold text-white shadow-xs transition hover:from-cyan-700 hover:to-fuchsia-700 active:scale-[0.98]"
+            className={`inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-xl px-3 text-xs font-extrabold shadow-xs transition active:scale-[0.98] ${
+              workableGearCount === 0
+                ? 'cursor-not-allowed bg-emerald-100 text-emerald-800 active:scale-100'
+                : 'bg-gradient-to-r from-cyan-600 to-fuchsia-600 text-white hover:from-cyan-700 hover:to-fuchsia-700'
+            }`}
           >
-            <SwapIcon className="h-4 w-4 shrink-0" />
-            <span>この最小ギア群を「自由ギア」へ送る</span>
+            {workableGearCount === 0 ? (
+              <>
+                <CheckIcon className="h-4 w-4 shrink-0" />
+                <span>すべて手持ちギアで揃っています</span>
+              </>
+            ) : (
+              <>
+                <SwapIcon className="h-4 w-4 shrink-0" />
+                <span>この最小ギア群を「自由ギア」へ送る</span>
+              </>
+            )}
           </button>
 
           {exportConfirmOpen ? (
@@ -638,7 +674,15 @@ export function MultiWeaponBlueprintView({
                     <span className="truncate text-[11px] font-extrabold text-slate-900">
                       {ABILITY_MAP[gear.main].shortNameJa}
                     </span>
-                    {gear.isShared ? (
+                    {gear.ownedGearMatch?.matchType === 'exact_reuse' ? (
+                      <span className="shrink-0 rounded bg-emerald-600 px-1 py-0.5 text-[9px] font-extrabold text-white">
+                        手持ちOK
+                      </span>
+                    ) : gear.ownedGearMatch?.matchType === 'partial_overwrite' ? (
+                      <span className="shrink-0 rounded bg-sky-100 px-1 py-0.5 text-[9px] font-extrabold text-sky-800">
+                        手持ち上書き
+                      </span>
+                    ) : gear.isShared ? (
                       <span className="shrink-0 rounded bg-emerald-100 px-1 py-0.5 text-[9px] font-extrabold text-emerald-800">
                         兼用
                       </span>
@@ -748,15 +792,99 @@ export function MultiWeaponBlueprintView({
             まずこの1着から作る（優先順位ロードマップ）
           </h2>
           <span className="text-[10px] font-bold text-slate-500">
-            全 {roadmap.length}着
+            作業 {workRoadmapSteps.length}着
+            {exactRoadmapSteps.length > 0
+              ? ` ／ 準備OK ${exactRoadmapSteps.length}着`
+              : ''}
           </span>
         </div>
 
-        {roadmap.map((step) => {
+        {/* 手持ちそのまま流用（準備OK・追加0個）カード */}
+        {exactRoadmapSteps.map((step) => {
+          const gear = gearById.get(step.gearId);
+          if (!gear) return null;
+          return (
+            <article
+              key={gear.id}
+              className="rounded-2xl border-2 border-emerald-400 bg-emerald-50/40 p-3.5 shadow-xs"
+            >
+              <div className="mb-2 flex flex-wrap items-center justify-between gap-1.5 border-b border-emerald-200/80 pb-2">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span className="inline-flex items-center gap-0.5 rounded-md bg-emerald-600 px-2 py-0.5 text-[10px] font-extrabold text-white">
+                    <CheckIcon className="h-3 w-3" />
+                    準備OK・そのまま使用
+                  </span>
+                  {gear.isShared ? (
+                    <span className="inline-flex items-center gap-0.5 rounded-full bg-white px-2 py-0.5 text-[10px] font-extrabold text-emerald-800 ring-1 ring-emerald-300">
+                      <ShareStarIcon className="h-3 w-3" />
+                      {gear.usedByWeaponIds.length}ブキ兼用
+                    </span>
+                  ) : null}
+                </div>
+                <span className="rounded-full bg-emerald-600 px-2.5 py-0.5 text-xs font-extrabold text-white">
+                  追加 0個
+                </span>
+              </div>
+              <p className="mb-2 text-[11px] font-bold text-emerald-900">
+                {step.priorityReason}
+              </p>
+              <p className="text-[11px] font-semibold text-slate-600">
+                使用：{gear.usedByWeaponLabels.join(' / ')}
+              </p>
+              <div className="mt-2.5 flex items-center gap-2.5 rounded-xl border border-emerald-200 bg-white/90 p-2.5">
+                <div className="flex shrink-0 flex-col items-center rounded-xl border border-emerald-200 bg-emerald-50/40 px-2.5 py-2">
+                  <span className="mb-1 text-[9px] font-extrabold text-emerald-700">
+                    手持ち MAIN
+                  </span>
+                  <AbilityBadge abilityId={gear.main} variant="tile" />
+                </div>
+                <span className="shrink-0 text-sm font-extrabold text-slate-300" aria-hidden="true">
+                  ＋
+                </span>
+                <div className="grid min-w-0 flex-1 grid-cols-3 gap-1.5">
+                  {gear.subs.map((subId, sIdx) => (
+                    <div
+                      key={sIdx}
+                      className="flex flex-col items-center justify-center rounded-xl border border-emerald-200 bg-emerald-50/40 px-1 py-1.5"
+                    >
+                      <AbilityBadge
+                        abilityId={subId}
+                        variant="tile-sm"
+                        countBadge="所持"
+                        className="w-full"
+                      />
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </article>
+          );
+        })}
+
+        {/* 作業が必要なギア（STEP 1〜：手持ち一部上書き ＋ 新規作成） */}
+        {workRoadmapSteps.map((step) => {
           const gear = gearById.get(step.gearId);
           if (!gear) return null;
           const mainMaster = ABILITY_MAP[gear.main];
           const topBrands = gear.recommendedBrands.slice(0, 3);
+          const ownedMatch = gear.ownedGearMatch;
+
+          // partial_overwrite 用に各サブ枠が所持済か上書きかを判定
+          const keptCounter = new Map<NormalAbilityId, number>();
+          if (ownedMatch) {
+            for (const k of ownedMatch.keptSubs) {
+              keptCounter.set(k, (keptCounter.get(k) ?? 0) + 1);
+            }
+          }
+          const subKeptFlags = gear.subs.map((subId) => {
+            if (!ownedMatch) return false;
+            const rem = keptCounter.get(subId) ?? 0;
+            if (rem > 0) {
+              keptCounter.set(subId, rem - 1);
+              return true;
+            }
+            return false;
+          });
 
           return (
             <article
@@ -764,9 +892,11 @@ export function MultiWeaponBlueprintView({
               className={`rounded-2xl border bg-white p-3.5 shadow-xs ${
                 step.stepNumber === 1
                   ? 'border-cyan-400 ring-1 ring-cyan-200/70'
-                  : gear.isShared
-                    ? 'border-emerald-300'
-                    : 'border-slate-200'
+                  : ownedMatch
+                    ? 'border-sky-300'
+                    : gear.isShared
+                      ? 'border-emerald-300'
+                      : 'border-slate-200'
               }`}
             >
               {/* STEP 優先順位ヘッダー */}
@@ -798,6 +928,13 @@ export function MultiWeaponBlueprintView({
                 {step.priorityReason}
               </p>
 
+              {ownedMatch ? (
+                <div className="mb-2 rounded-lg border border-sky-200 bg-sky-50/80 px-2.5 py-1.5 text-[11px] font-extrabold text-sky-900">
+                  ベースにする手持ち：「{ownedMatch.ownedGearLabel}」（-
+                  {ownedMatch.savedChunksByOwnedGear}個節約）
+                </div>
+              ) : null}
+
               <div className="flex items-start justify-between gap-2">
                 <div className="min-w-0">
                   <div className="flex flex-wrap items-center gap-1.5">
@@ -828,7 +965,11 @@ export function MultiWeaponBlueprintView({
               <div className="mt-2.5 flex items-center gap-2.5 rounded-xl border border-slate-200/80 bg-slate-50/80 p-2.5">
                 <div className="flex shrink-0 flex-col items-center rounded-xl border border-slate-200 bg-white px-2.5 py-2">
                   <span className="mb-1 text-[9px] font-extrabold text-slate-400">
-                    {gear.mainOwned ? 'MAIN 所持' : 'MAIN 要書換'}
+                    {ownedMatch
+                      ? '手持ち MAIN'
+                      : gear.mainOwned
+                        ? 'MAIN 所持'
+                        : 'MAIN 要書換'}
                   </span>
                   <AbilityBadge abilityId={gear.main} variant="tile" />
                 </div>
@@ -841,18 +982,30 @@ export function MultiWeaponBlueprintView({
                 </span>
 
                 <div className="grid min-w-0 flex-1 grid-cols-3 gap-1.5">
-                  {gear.subs.map((subId, sIdx) => (
-                    <div
-                      key={sIdx}
-                      className="flex flex-col items-center justify-center rounded-xl border border-slate-200 bg-white px-1 py-1.5"
-                    >
-                      <AbilityBadge
-                        abilityId={subId}
-                        variant="tile-sm"
-                        className="w-full"
-                      />
-                    </div>
-                  ))}
+                  {gear.subs.map((subId, sIdx) => {
+                    const isKept = subKeptFlags[sIdx];
+                    return (
+                      <div
+                        key={sIdx}
+                        className={`flex flex-col items-center justify-center rounded-xl border px-1 py-1.5 ${
+                          isKept
+                            ? 'border-emerald-300 bg-emerald-50/60'
+                            : ownedMatch
+                              ? 'border-amber-300 bg-amber-50/40'
+                              : 'border-slate-200 bg-white'
+                        }`}
+                      >
+                        <AbilityBadge
+                          abilityId={subId}
+                          variant="tile-sm"
+                          countBadge={
+                            ownedMatch ? (isKept ? '所持済' : '上書き') : undefined
+                          }
+                          className="w-full"
+                        />
+                      </div>
+                    );
+                  })}
                 </div>
               </div>
 

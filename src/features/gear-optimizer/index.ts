@@ -61,11 +61,13 @@ export {
   updateSavedBuildPayload,
 } from './savedBuilds';
 export {
+  applyOwnedGearMatchingToResult,
   createDefaultMultiWeaponEntries,
   createMultiWeaponEntryFromPreset,
   createMultiWeaponEntryFromSavedBuild,
   detectNearMissOverlaps,
   evaluateMultiWeaponPlanComparison,
+  evaluateOwnedGearOverwriteCost,
   getMissingMultiWeaponSummary,
   isMultiWeaponEntriesComplete,
   isMultiWeaponEntryComplete,
@@ -76,6 +78,19 @@ export {
   optimizeMultiWeaponBuild,
   rankPhysicalGearsForCrafting,
 } from './multiWeaponOptimizer';
+export {
+  buildEffectiveOwnedGearPool,
+  createOwnedGearItem,
+  duplicateOwnedGearItem,
+  generateOwnedGearId,
+  loadOwnedGearsFromStorage,
+  MAX_OWNED_GEAR_LABEL_LENGTH,
+  MAX_OWNED_GEARS,
+  OWNED_GEARS_STORAGE_KEY,
+  sanitizeOwnedGearLabel,
+  saveOwnedGearsToStorage,
+  updateOwnedGearItem,
+} from './ownedGearBox';
 export { presetToWeaponTarget, validateOptimizeInput } from './validation';
 
 export type {
@@ -115,6 +130,12 @@ export type {
   OptimizationResult,
   OptimizeInput,
   OptimizeOptions,
+  OwnedGearCandidate,
+  OwnedGearItem,
+  OwnedGearMatchInfo,
+  OwnedGearMatchType,
+  OwnedGearOperationResult,
+  OwnedGearSource,
   PhysicalGearPlan,
   SavedBuildBase,
   SavedBuildEntry,

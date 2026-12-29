@@ -500,6 +500,51 @@ export interface MultiWeaponMissingSummary {
   missingEntries: MultiWeaponMissingEntry[];
 }
 
+/** 手持ちギアの供給元 */
+export type OwnedGearSource = 'owned_box' | 'free_gear_created';
+
+/** 手持ちギアボックスに手動登録する1着（空サブ枠 null 許容） */
+export interface OwnedGearItem {
+  id: string;
+  slot: GearSlot;
+  label: string;
+  main: AbilityId;
+  subs: [NormalAbilityId | null, NormalAbilityId | null, NormalAbilityId | null];
+  createdAt: number;
+  updatedAt: number;
+}
+
+/** 最適化エンジンへ渡す統合手持ちギア候補 */
+export interface OwnedGearCandidate {
+  id: string;
+  slot: GearSlot;
+  label: string;
+  main: AbilityId;
+  subs: [NormalAbilityId | null, NormalAbilityId | null, NormalAbilityId | null];
+  source: OwnedGearSource;
+}
+
+/** 手持ちギアの流用種別（exact_reuse=追加0個そのまま使用, partial_overwrite=一部上書き・追加） */
+export type OwnedGearMatchType = 'exact_reuse' | 'partial_overwrite';
+
+/** 物理ギア1着に対する手持ちギア流用情報 */
+export interface OwnedGearMatchInfo {
+  ownedGearId: string;
+  ownedGearLabel: string;
+  source: OwnedGearSource;
+  matchType: OwnedGearMatchType;
+  keptSubs: NormalAbilityId[];
+  addedSubs: NormalAbilityId[];
+  savedChunksByOwnedGear: number;
+}
+
+/** 手持ちギアボックスの追加・更新・削除等の実行結果 */
+export interface OwnedGearOperationResult {
+  ok: boolean;
+  error?: string;
+  item?: OwnedGearItem;
+}
+
 /** 複数ブキ兼用最適化で算出された物理ギア1部位の設計図 */
 export interface SharedPhysicalGearPlan {
   id: string;
@@ -517,6 +562,8 @@ export interface SharedPhysicalGearPlan {
   totalChunkCost: number;
   recommendedBrands: BrandRecommendation[];
   bestBrandScore: number;
+  /** 手持ちギアと1対1マッチした際の流用情報 */
+  ownedGearMatch?: OwnedGearMatchInfo;
 }
 
 /** 同部位・同メインなのに別ギアになったペアの「あと1〜2枠で統合可能」提案 */
@@ -537,7 +584,8 @@ export type MultiWeaponPlanVariant = 'flexible' | 'strict';
 export type MultiWeaponAdjustmentLevel =
   | 'lv1_slot_swap'
   | 'lv2_main_sub_swap'
-  | 'lv3_sub_align';
+  | 'lv3_sub_align'
+  | 'lv4_owned_gear_align';
 
 /** アドバイザーが適用・提案した1件の調整内容 */
 export interface MultiWeaponAdjustment {
@@ -586,8 +634,14 @@ export interface MultiWeaponOptimizationResult {
   shortageChunks: ChunkMap;
   totalShortageSum: number;
   nearMissHints: NearMissOverlapHint[];
-  /** この解で適用された自動調整（Lv.1〜Lv.3）の一覧 */
+  /** この解で適用された自動調整（Lv.1〜Lv.4）の一覧 */
   appliedAdjustments: MultiWeaponAdjustment[];
+  /** 手持ちギアとマッチした物理ギア総数 */
+  ownedGearReusedCount: number;
+  /** 追加0個でそのまま流用できる手持ちギア数 */
+  ownedGearExactReuseCount: number;
+  /** 手持ちギア流用によって削減されたかけら合計 */
+  ownedGearSavedChunks: number;
 }
 
 /** 「理想そのまま（strict）」vs「使い回し優先（flexible）」の2プラン比較結果 */

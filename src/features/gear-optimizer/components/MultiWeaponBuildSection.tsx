@@ -41,8 +41,10 @@ interface MultiWeaponBuildSectionProps {
   comparison: MultiWeaponPlanComparison | null;
   planVariant: MultiWeaponPlanVariant;
   result: MultiWeaponOptimizationResult | null;
+  ownedGearPoolCount: number;
   savedCustomBuildsCount: number;
   onSelectPlanVariant: (variant: MultiWeaponPlanVariant) => void;
+  onOpenOwnedGearBox: () => void;
   onOpenPresetPicker: () => void;
   onOpenSavedImportPicker: () => void;
   onRemoveWeapon: (id: string) => void;
@@ -65,8 +67,10 @@ export function MultiWeaponBuildSection({
   comparison,
   planVariant,
   result,
+  ownedGearPoolCount,
   savedCustomBuildsCount,
   onSelectPlanVariant,
+  onOpenOwnedGearBox,
   onOpenPresetPicker,
   onOpenSavedImportPicker,
   onRemoveWeapon,
@@ -491,6 +495,46 @@ export function MultiWeaponBuildSection({
             })}
           </div>
         )}
+      </section>
+
+      {/* 手持ちギアボックス連携ストリップ */}
+      <section
+        aria-label="手持ちギア連携"
+        className={`flex items-center justify-between gap-2 rounded-2xl border px-3.5 py-2.5 shadow-xs ${
+          ownedGearPoolCount > 0
+            ? 'border-emerald-200 bg-emerald-50/70'
+            : 'border-slate-200 bg-white'
+        }`}
+      >
+        <div className="min-w-0 flex-1">
+          {ownedGearPoolCount === 0 ? (
+            <p className="text-[11px] leading-snug font-bold text-slate-700">
+              手持ちギアを登録すると、今あるギアを活かす最安プランを逆算できます
+            </p>
+          ) : (
+            <p className="text-[11px] leading-snug font-extrabold text-emerald-950">
+              手持ちギア{' '}
+              <span className="text-emerald-700">{ownedGearPoolCount}着</span> を参照中
+              {result && result.ownedGearReusedCount > 0 ? (
+                <span className="ml-1 font-extrabold text-emerald-700">
+                  （うち {result.ownedGearReusedCount}着 を流用・-
+                  {result.ownedGearSavedChunks}個お得）
+                </span>
+              ) : null}
+            </p>
+          )}
+        </div>
+        <button
+          type="button"
+          onClick={onOpenOwnedGearBox}
+          className={`inline-flex min-h-[44px] shrink-0 items-center justify-center rounded-xl border px-3 text-xs font-extrabold transition active:scale-[0.98] ${
+            ownedGearPoolCount > 0
+              ? 'border-emerald-300 bg-white text-emerald-800 hover:bg-emerald-50'
+              : 'border-cyan-300 bg-cyan-50 text-cyan-800 hover:bg-cyan-100'
+          }`}
+        >
+          {ownedGearPoolCount > 0 ? '手持ちを編集' : '手持ちギアを登録'}
+        </button>
       </section>
 
       {/* 枠外下：リアルタイム「被り＆節約プレビュー」カード */}

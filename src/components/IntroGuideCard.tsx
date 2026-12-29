@@ -62,8 +62,8 @@ export function IntroGuideCard({
     >
       {/* 1行キャッチコピー */}
       <p className="text-xs leading-relaxed font-bold text-slate-800">
-        <span className="text-cyan-700">複数ブキの使い回しパズル</span>と
-        <span className="text-emerald-700">妥協の損得勘定</span>を自動計算。
+        <span className="text-cyan-700">複数ブキの使い回し</span>も
+        <span className="text-emerald-700">手持ちギアからの逆算</span>も自動計算。
         <span className="text-fuchsia-700">着手順＆ゲソタウン買い時</span>まで一発ナビ
       </p>
 

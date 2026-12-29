@@ -9,6 +9,7 @@ import {
   loadIntroDismissed,
   ModalSheet,
   saveIntroDismissed,
+  SlotIcon,
   StoreIcon,
   ToastBanner,
   WrenchIcon,
@@ -18,6 +19,7 @@ import { CustomSlotBlueprintView } from './features/gear-optimizer/components/Cu
 import { FreeGearBlueprintView } from './features/gear-optimizer/components/FreeGearBlueprintView';
 import { InventoryModal } from './features/gear-optimizer/components/InventoryModal';
 import { MultiWeaponBlueprintView } from './features/gear-optimizer/components/MultiWeaponBlueprintView';
+import { OwnedGearBoxModal } from './features/gear-optimizer/components/OwnedGearBoxModal';
 import { PresetPickerModal } from './features/gear-optimizer/components/PresetPickerModal';
 import { SaveBuildModal } from './features/gear-optimizer/components/SaveBuildModal';
 import { SavedBuildsModal } from './features/gear-optimizer/components/SavedBuildsModal';
@@ -57,6 +59,8 @@ export default function App() {
     customSlotSubOptimization,
     subOptimizationSnapshot,
     customSlotPhysicalPlans,
+    ownedGearBox,
+    effectiveOwnedGearPool,
     multiWeaponComparison,
     multiWeaponPlanVariant,
     multiWeaponResult,
@@ -124,6 +128,10 @@ export default function App() {
     duplicateSavedBuild,
     deleteSavedBuild,
     detachActiveSavedBuild,
+    addOwnedGear,
+    updateOwnedGear,
+    duplicateOwnedGear,
+    removeOwnedGear,
   } = useGearPlanState();
 
   const gesotown = useGesotownData();
@@ -172,6 +180,7 @@ export default function App() {
   );
   const [helpModalOpen, setHelpModalOpen] = useState(false);
   const [inventoryModalOpen, setInventoryModalOpen] = useState(false);
+  const [ownedGearBoxModalOpen, setOwnedGearBoxModalOpen] = useState(false);
   const [presetPickerTarget, setPresetPickerTarget] = useState<
     'custom_slot' | 'multi_weapon' | null
   >(null);
@@ -399,6 +408,38 @@ export default function App() {
     showToast('Ver.12配布かけら（各100個）を反映しました');
   };
 
+  const handleAddOwnedGear: typeof addOwnedGear = (params) => {
+    const res = addOwnedGear(params);
+    if (res.ok && res.item) {
+      showToast(`手持ちギア「${res.item.label}」を登録しました`);
+    }
+    return res;
+  };
+
+  const handleUpdateOwnedGear: typeof updateOwnedGear = (id, patch) => {
+    const res = updateOwnedGear(id, patch);
+    if (res.ok && res.item) {
+      showToast(`手持ちギア「${res.item.label}」を更新しました`);
+    }
+    return res;
+  };
+
+  const handleDuplicateOwnedGear: typeof duplicateOwnedGear = (id) => {
+    const res = duplicateOwnedGear(id);
+    if (res.ok && res.item) {
+      showToast(`手持ちギア「${res.item.label}」を複製しました`);
+    }
+    return res;
+  };
+
+  const handleRemoveOwnedGear: typeof removeOwnedGear = (id) => {
+    const res = removeOwnedGear(id);
+    if (res.ok) {
+      showToast('手持ちギアを削除しました');
+    }
+    return res;
+  };
+
   const handleRejectMultiWeaponAdjustment = (adjustmentId: string) => {
     rejectMultiWeaponAdjustment(adjustmentId);
     showToast('この変更を却下して再計算しました');
@@ -458,7 +499,7 @@ export default function App() {
                 strokeLinecap="round"
               />
             </svg>
-            <h1 className="truncate text-[15px] font-extrabold tracking-tight text-slate-900">
+            <h1 className="truncate text-[14px] font-extrabold tracking-tight text-slate-900">
               イカギア最安ナビ
             </h1>
           </div>
@@ -466,18 +507,37 @@ export default function App() {
           <div className="flex shrink-0 items-center gap-1">
             <button
               type="button"
+              onClick={() => setOwnedGearBoxModalOpen(true)}
+              aria-label="手持ちギアボックス"
+              className="inline-flex min-h-[44px] shrink-0 items-center gap-1 rounded-xl border border-slate-200 bg-slate-50 px-2 text-[11px] font-bold text-slate-800 transition hover:border-emerald-400 hover:bg-emerald-50 active:scale-[0.98]"
+            >
+              <SlotIcon slot="clothing" className="h-3.5 w-3.5 text-emerald-600" />
+              <span>手持ち</span>
+              <span
+                className={`rounded-full px-1.5 py-0.5 text-[10px] font-extrabold ${
+                  effectiveOwnedGearPool.length > 0
+                    ? 'bg-emerald-600 text-white'
+                    : 'bg-slate-200 text-slate-600'
+                }`}
+              >
+                {effectiveOwnedGearPool.length}
+              </span>
+            </button>
+
+            <button
+              type="button"
               onClick={() => setInventoryModalOpen(true)}
               aria-label="手持ちかけら設定"
-              className="inline-flex min-h-[44px] shrink-0 items-center gap-1 rounded-xl border border-slate-200 bg-slate-50 px-2.5 text-xs font-bold text-slate-800 transition hover:border-cyan-400 hover:bg-cyan-50"
+              className="inline-flex min-h-[44px] shrink-0 items-center gap-1 rounded-xl border border-slate-200 bg-slate-50 px-2 text-[11px] font-bold text-slate-800 transition hover:border-cyan-400 hover:bg-cyan-50 active:scale-[0.98]"
             >
-              <ChunkHexIcon className="h-4 w-4 text-cyan-600" />
+              <ChunkHexIcon className="h-3.5 w-3.5 text-cyan-600" />
               <span>かけら</span>
               {state.ver12PresetApplied ? (
-                <span className="rounded-full bg-fuchsia-600 px-1.5 py-0.5 text-[10px] font-bold text-white">
+                <span className="rounded-full bg-fuchsia-600 px-1.5 py-0.5 text-[9px] font-bold text-white">
                   Ver.12
                 </span>
               ) : !hasAnyInventory ? (
-                <span className="rounded-full bg-cyan-50 px-1.5 py-0.5 text-[9px] font-bold text-cyan-700 ring-1 ring-cyan-200">
+                <span className="rounded-full bg-cyan-50 px-1 py-0.5 text-[9px] font-bold text-cyan-700 ring-1 ring-cyan-200">
                   未設定
                 </span>
               ) : null}
@@ -583,6 +643,7 @@ export default function App() {
             multiWeaponComparison={multiWeaponComparison}
             multiWeaponPlanVariant={multiWeaponPlanVariant}
             multiWeaponResult={multiWeaponResult}
+            ownedGearPoolCount={effectiveOwnedGearPool.length}
             savedCustomBuildsCount={savedCustomBuildsCount}
             freeGears={state.freeGears}
             selectedFreeGearId={selectedFreeGearId}
@@ -612,6 +673,7 @@ export default function App() {
             onApplyOptimizedCustomSlotSubs={handleApplyOptimizedSubs}
             onRevertOptimizedCustomSlotSubs={handleRevertOptimizedSubs}
             onSelectMultiWeaponPlanVariant={setMultiWeaponPlanVariant}
+            onOpenOwnedGearBox={() => setOwnedGearBoxModalOpen(true)}
             onOpenMultiWeaponPresetPicker={() => setPresetPickerTarget('multi_weapon')}
             onOpenMultiWeaponSavedImportPicker={() => setSavedImportModalOpen(true)}
             onRemoveMultiWeapon={(id) => {
@@ -1024,6 +1086,18 @@ export default function App() {
         onReset={resetInventory}
         onChangeCount={setInventoryCount}
         onClose={() => setInventoryModalOpen(false)}
+      />
+
+      {/* 手持ちギアボックスモーダル */}
+      <OwnedGearBoxModal
+        open={ownedGearBoxModalOpen}
+        ownedGearBox={ownedGearBox}
+        effectiveOwnedGearPool={effectiveOwnedGearPool}
+        onAddOwnedGear={handleAddOwnedGear}
+        onUpdateOwnedGear={handleUpdateOwnedGear}
+        onDuplicateOwnedGear={handleDuplicateOwnedGear}
+        onRemoveOwnedGear={handleRemoveOwnedGear}
+        onClose={() => setOwnedGearBoxModalOpen(false)}
       />
 
       {/* プリセット選択モーダル（1ブキ構成 / 複数ブキ兼用 共用） */}
