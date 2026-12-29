@@ -26,7 +26,10 @@ import {
   evaluateGesotownMatches,
   useGesotownData,
 } from './features/gesotown';
-import type { SharedPhysicalGearPlan } from './types/gear';
+import type {
+  ActionableNearMissCandidate,
+  SharedPhysicalGearPlan,
+} from './types/gear';
 
 type MainTab = 'build' | 'blueprint' | 'gesotown';
 
@@ -60,6 +63,8 @@ export function App() {
     rejectAdjustment,
     restoreAdjustment,
     resetRejectedAdjustments,
+    applyNearMissCandidate,
+    revertNearMissOverride,
     addOwnedGear,
     updateOwnedGear,
     duplicateOwnedGear,
@@ -351,6 +356,22 @@ export function App() {
     showToast('却下した変更をすべて元に戻しました');
   };
 
+  const handleApplyNearMissCandidate = (
+    candidate: ActionableNearMissCandidate,
+  ) => {
+    applyNearMissCandidate(candidate);
+    showToast(
+      candidate.savedChunks > 0
+        ? `入れ替えを適用しました（-${candidate.savedGears}ギア・-${candidate.savedChunks}個）`
+        : `入れ替えを適用しました（-${candidate.savedGears}ギア）`,
+    );
+  };
+
+  const handleRevertNearMissOverride = (overrideId: string) => {
+    revertNearMissOverride(overrideId);
+    showToast('入れ替えを元に戻しました');
+  };
+
   const workGearCount = activeResult
     ? Math.max(
         0,
@@ -540,6 +561,8 @@ export function App() {
             onRejectAdjustment={handleRejectAdjustment}
             onRestoreAdjustment={handleRestoreAdjustment}
             onResetRejectedAdjustments={handleResetRejectedAdjustments}
+            onApplyNearMissCandidate={handleApplyNearMissCandidate}
+            onRevertNearMissOverride={handleRevertNearMissOverride}
             onMarkGearCrafted={handleMarkGearCrafted}
             onOpenSaveBuild={
               isViewingSharedPlan

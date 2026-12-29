@@ -157,9 +157,24 @@ export function MultiWeaponBuildSection({
 
   const showTwoPlanMiniComparison =
     comparison !== null &&
-    (entries.length >= 2 ||
-      comparison.hasMeaningfulFlexibleGain ||
+    (comparison.hasMeaningfulFlexibleGain ||
+      comparison.appliedManualOverrides.length > 0 ||
       comparison.rejectedAdjustments.length > 0);
+
+  const actionableNearMissCount =
+    comparison?.actionableNearMissCandidates.length ?? 0;
+  const maxActionableSavedGears =
+    comparison && comparison.actionableNearMissCandidates.length > 0
+      ? Math.max(
+          ...comparison.actionableNearMissCandidates.map((c) => c.savedGears),
+        )
+      : 0;
+  const maxActionableSavedChunks =
+    comparison && comparison.actionableNearMissCandidates.length > 0
+      ? Math.max(
+          ...comparison.actionableNearMissCandidates.map((c) => c.savedChunks),
+        )
+      : 0;
 
   const workGearCount = result
     ? Math.max(0, result.totalPhysicalGearCount - result.ownedGearExactReuseCount)
@@ -796,7 +811,7 @@ export function MultiWeaponBuildSection({
             ) : null}
           </div>
         ) : (
-          /* 1ブキかつLv.4調整なし：すっきりサマリー表示 */
+          /* 同値時または1ブキ調整なし：すっきり単一サマリー表示（おすすめバッジなし） */
           <div className="mt-2.5 space-y-2">
             <div className="grid grid-cols-2 gap-2">
               <div className="rounded-xl bg-slate-50 px-3 py-2 ring-1 ring-slate-200/80">
@@ -818,7 +833,12 @@ export function MultiWeaponBuildSection({
                 </p>
               </div>
             </div>
-            {result.savedChunksVsRaw > 0 || result.ownedGearReusedCount > 0 ? (
+            {entries.length >= 2 ? (
+              <div className="flex items-center gap-1.5 rounded-xl bg-emerald-50/80 px-2.5 py-2 text-[11px] font-bold text-emerald-900 ring-1 ring-emerald-200/80">
+                <CheckIcon className="h-3.5 w-3.5 shrink-0 text-emerald-600" />
+                <span>すでに理想のまま最安の使い回しです</span>
+              </div>
+            ) : result.savedChunksVsRaw > 0 || result.ownedGearReusedCount > 0 ? (
               <div className="flex flex-wrap items-center justify-between gap-1 rounded-xl bg-emerald-50/80 px-2.5 py-2 text-[11px] font-extrabold text-emerald-900 ring-1 ring-emerald-200/80">
                 <span>
                   最安分散
@@ -831,6 +851,18 @@ export function MultiWeaponBuildSection({
                   -{result.savedChunksVsRaw}個お得
                 </span>
               </div>
+            ) : null}
+            {actionableNearMissCount > 0 ? (
+              <p className="rounded-xl border border-amber-200 bg-amber-50/80 px-2.5 py-2 text-[11px] leading-snug font-bold text-amber-950">
+                💡 サブを1〜2枠入れ替えると
+                <span className="mx-0.5 font-extrabold text-emerald-700">
+                  さらに最大 -{maxActionableSavedGears}ギア
+                  {maxActionableSavedChunks > 0
+                    ? `・-${maxActionableSavedChunks}個`
+                    : ''}
+                </span>
+                節約できる候補が {actionableNearMissCount}件あります（② 設計図で試せます）
+              </p>
             ) : null}
           </div>
         )}

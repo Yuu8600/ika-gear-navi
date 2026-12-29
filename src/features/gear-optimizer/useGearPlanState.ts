@@ -2,6 +2,8 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ABILITY_MAP, NORMAL_ABILITY_IDS } from '../../data';
 import type {
   AbilityId,
+  AcceptedNearMissOverride,
+  ActionableNearMissCandidate,
   CustomGearSlotPlan,
   CustomSlotBuildTarget,
   GearSlot,
@@ -27,6 +29,7 @@ import {
   getMissingMultiWeaponSummary,
   MAX_MULTI_WEAPONS,
   multiWeaponToPhysicalPlans,
+  overrideFromNearMissCandidate,
 } from './multiWeaponOptimizer';
 import {
   applyCraftedGearToOwnedBox,
@@ -498,11 +501,15 @@ export interface UseGearPlanStateReturn {
   applyWeaponSlotMain13: (id: string, slot: GearSlot) => void;
   clearWeaponSlot: (id: string, slot: GearSlot) => void;
   loadDemoSample: () => void;
-  // プラン・個別却下操作
+  // プラン・個別却下・手動ニアミス操作
+  acceptedNearMissOverrides: AcceptedNearMissOverride[];
   setPlanVariant: (variant: MultiWeaponPlanVariant) => void;
   rejectAdjustment: (adjustmentId: string) => void;
   restoreAdjustment: (adjustmentId: string) => void;
   resetRejectedAdjustments: () => void;
+  applyNearMissCandidate: (candidate: ActionableNearMissCandidate) => void;
+  revertNearMissOverride: (overrideId: string) => void;
+  clearAcceptedNearMissOverrides: () => void;
   // 持ってるギア操作
   addOwnedGear: (params: {
     slot: GearSlot;
@@ -593,6 +600,9 @@ export function useGearPlanState(): UseGearPlanStateReturn {
   const [rejectedAdjustmentIds, setRejectedAdjustmentIds] = useState<string[]>(
     [],
   );
+  const [acceptedNearMissOverrides, setAcceptedNearMissOverrides] = useState<
+    AcceptedNearMissOverride[]
+  >([]);
 
   // LocalStorage 永続化
   useEffect(() => {
@@ -621,8 +631,14 @@ export function useGearPlanState(): UseGearPlanStateReturn {
         effectiveWeaponEntries,
         ownedGearCandidates,
         rejectedAdjustmentIds,
+        acceptedNearMissOverrides,
       ),
-    [effectiveWeaponEntries, ownedGearCandidates, rejectedAdjustmentIds],
+    [
+      effectiveWeaponEntries,
+      ownedGearCandidates,
+      rejectedAdjustmentIds,
+      acceptedNearMissOverrides,
+    ],
   );
 
   const activeResult = useMemo(() => {
@@ -663,11 +679,12 @@ export function useGearPlanState(): UseGearPlanStateReturn {
     return false;
   }, [state.weaponEntries]);
 
-  // 共有プレビュー中にユーザーが編集したら自動で共有解除
+  // 共有プレビュー中にユーザーが編集したら自動で共有解除＋オーバーレイ＆却下リセット
   const updateWeaponEntries = useCallback(
     (updater: (prev: MultiWeaponEntry[]) => MultiWeaponEntry[]) => {
       setSharedWeapons(null);
       setRejectedAdjustmentIds([]);
+      setAcceptedNearMissOverrides([]);
       setState((prev) => ({
         version: 5,
         weaponEntries: updater(prev.weaponEntries),
@@ -897,6 +914,7 @@ export function useGearPlanState(): UseGearPlanStateReturn {
     setActiveSavedBuildId(null);
     setPlanVariantState('flexible');
     setRejectedAdjustmentIds([]);
+    setAcceptedNearMissOverrides([]);
     setState({
       version: 5,
       weaponEntries: createDefaultMultiWeaponEntries(),
@@ -919,6 +937,28 @@ export function useGearPlanState(): UseGearPlanStateReturn {
 
   const resetRejectedAdjustments = useCallback(() => {
     setRejectedAdjustmentIds([]);
+  }, []);
+
+  const applyNearMissCandidate = useCallback(
+    (candidate: ActionableNearMissCandidate) => {
+      const override = overrideFromNearMissCandidate(candidate);
+      setAcceptedNearMissOverrides((prev) =>
+        prev.some((o) => o.id === override.id) ? prev : [...prev, override],
+      );
+      // 理想のまま作る を見ていた場合でも即座に適用結果へ切り替える
+      setPlanVariantState('flexible');
+    },
+    [],
+  );
+
+  const revertNearMissOverride = useCallback((overrideId: string) => {
+    setAcceptedNearMissOverrides((prev) =>
+      prev.filter((o) => o.id !== overrideId),
+    );
+  }, []);
+
+  const clearAcceptedNearMissOverrides = useCallback(() => {
+    setAcceptedNearMissOverrides([]);
   }, []);
 
   // 持ってるギア CRUD
@@ -1141,6 +1181,7 @@ export function useGearPlanState(): UseGearPlanStateReturn {
       if (!target) return null;
       setSharedWeapons(null);
       setRejectedAdjustmentIds([]);
+      setAcceptedNearMissOverrides([]);
       setActiveSavedBuildId(target.id);
       setState({
         version: 5,
@@ -1227,12 +1268,14 @@ export function useGearPlanState(): UseGearPlanStateReturn {
     setSharedWeapons(null);
     setActiveSavedBuildId(null);
     setRejectedAdjustmentIds([]);
+    setAcceptedNearMissOverrides([]);
     clearPlanQueryFromUrl();
   }, [sharedWeapons]);
 
   const exitSharedPlanView = useCallback(() => {
     setSharedWeapons(null);
     setRejectedAdjustmentIds([]);
+    setAcceptedNearMissOverrides([]);
     clearPlanQueryFromUrl();
   }, []);
 
@@ -1267,10 +1310,14 @@ export function useGearPlanState(): UseGearPlanStateReturn {
     applyWeaponSlotMain13,
     clearWeaponSlot,
     loadDemoSample,
+    acceptedNearMissOverrides,
     setPlanVariant,
     rejectAdjustment,
     restoreAdjustment,
     resetRejectedAdjustments,
+    applyNearMissCandidate,
+    revertNearMissOverride,
+    clearAcceptedNearMissOverrides,
     addOwnedGear,
     updateOwnedGear,
     duplicateOwnedGear,
