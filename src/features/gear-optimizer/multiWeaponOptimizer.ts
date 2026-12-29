@@ -2150,7 +2150,7 @@ function applyLv3SubAlignments(
   );
   const occCounter = new Map<string, number>();
 
-  for (let iter = 0; iter < 5; iter++) {
+  for (let iter = 0; iter < 4; iter++) {
     let bestCand: {
       nextEntries: CompleteMultiWeaponEntry[];
       nextRes: MultiWeaponOptimizationResult;
@@ -2170,7 +2170,7 @@ function applyLv3SubAlignments(
     );
 
     let simsInIter = 0;
-    const MAX_LV3_SIMS_PER_ITER = 20;
+    const MAX_LV3_SIMS_PER_ITER = startEntries.length >= 4 ? 8 : 12;
 
     for (const prop of proposals) {
       if (simsInIter >= MAX_LV3_SIMS_PER_ITER) break;
@@ -2694,7 +2694,7 @@ function evaluateActionableNearMissCandidates(
 
   const prefiltered: PrefilteredCand[] = [];
   let simCount = 0;
-  const MAX_PREFILTER_SIMS = 24;
+  const MAX_PREFILTER_SIMS = 14;
 
   for (const prop of proposals) {
     if (simCount >= MAX_PREFILTER_SIMS) break;
@@ -2718,8 +2718,10 @@ function evaluateActionableNearMissCandidates(
     const nextEntries = currentWorkingEntries.map((e, idx) =>
       idx === wIdx ? updatedWeapon : e,
     );
-    const fastRes = optimizeMultiWeaponBuild(nextEntries, ownedGearPool);
-    if (!fastRes) continue;
+    const fastRes = applyOwnedGearMatchingToResult(
+      runCoreMultiWeaponOptimization(nextEntries, ownedGearPool),
+      ownedGearPool,
+    );
 
     const estSavedGears = beforeGearCount - fastRes.totalPhysicalGearCount;
     const estSavedChunks = beforeChunksSum - fastRes.totalChunksNeededSum;
@@ -2779,14 +2781,16 @@ function evaluateActionableNearMissCandidates(
       Number(a.touchesMultiStack) - Number(b.touchesMultiStack),
   );
 
+  const maxPerGroup = originalEntries.length >= 3 ? 1 : 2;
+  const maxShortlisted = originalEntries.length >= 4 ? 3 : 4;
   const perGroupCount = new Map<string, number>();
   const shortlisted: PrefilteredCand[] = [];
   for (const item of prefiltered) {
     const cnt = perGroupCount.get(item.groupKey) ?? 0;
-    if (cnt >= 2) continue;
+    if (cnt >= maxPerGroup) continue;
     perGroupCount.set(item.groupKey, cnt + 1);
     shortlisted.push(item);
-    if (shortlisted.length >= 6) break;
+    if (shortlisted.length >= maxShortlisted) break;
   }
 
   // 上位候補を実パイプラインで精密実測（ボタン押下後の結果と100%完全一致させる）

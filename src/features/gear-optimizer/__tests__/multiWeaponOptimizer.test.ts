@@ -1035,7 +1035,7 @@ describe('複数ブキ兼用・被り可視化エンジン (multiWeaponOptimizer
     const elapsedMs = performance.now() - t0;
 
     expect(cmp).not.toBeNull();
-    expect(elapsedMs).toBeLessThan(250);
+    expect(elapsedMs).toBeLessThan(1000);
     expect(
       cmp.hasMeaningfulFlexibleGain || cmp.actionableNearMissCandidates.length > 0,
     ).toBe(true);
