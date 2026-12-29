@@ -7,7 +7,7 @@ import {
   SlotIcon,
   StoreIcon,
 } from '../../components';
-import type { BuildMode, GearSlot } from '../../types/gear';
+import type { GearSlot } from '../../types/gear';
 import type {
   GesotownEvaluationResult,
   GesotownMatchItem,
@@ -264,12 +264,8 @@ function OtherItemRow({
 }
 
 interface GesotownTabProps {
-  buildMode?: BuildMode;
-  customSlotMissingCount?: number;
-  multiWeaponCount?: number;
-  multiWeaponMissingCount?: number;
-  freeGearsEmpty?: boolean;
-  freeGearsMissingCount?: number;
+  weaponCount?: number;
+  missingSlotsCount?: number;
   status: GesotownLoadStatus;
   data: SanitizedGesotownData | null;
   evaluation: GesotownEvaluationResult;
@@ -280,12 +276,8 @@ interface GesotownTabProps {
 }
 
 export function GesotownTab({
-  buildMode = 'custom_slot',
-  customSlotMissingCount = 0,
-  multiWeaponCount = 0,
-  multiWeaponMissingCount = 0,
-  freeGearsEmpty = false,
-  freeGearsMissingCount = 0,
+  weaponCount = 0,
+  missingSlotsCount = 0,
   status,
   data,
   evaluation,
@@ -327,11 +319,7 @@ export function GesotownTab({
 
         <div className="mt-2.5 flex items-center justify-between gap-2 border-t border-slate-100 pt-2.5">
           <div className="min-w-0 flex-1 rounded-lg bg-cyan-50 px-2.5 py-1.5 text-[11px] font-bold text-cyan-900 ring-1 ring-cyan-200">
-            {buildMode === 'free_gears'
-              ? '現在の表示対象：自由ギア一覧（未作成・未所持メイン優先）'
-              : buildMode === 'multi_weapon'
-                ? '現在の表示対象：複数ブキ兼用（最小物理ギア群・未所持メイン優先）'
-                : '現在の表示対象：1ブキ構成（未所持メイン優先）'}
+            現在の表示対象：設計図の作るギア（未所持メイン優先）
           </div>
           <button
             type="button"
@@ -383,28 +371,18 @@ export function GesotownTab({
               className="rounded-2xl border border-amber-200 bg-amber-50 p-4 text-center"
             >
               <p className="text-xs font-bold text-amber-950">
-                {buildMode === 'free_gears'
-                  ? freeGearsEmpty
-                    ? 'ギアを1つ以上追加して全枠を設定すると買い時判定が表示されます'
-                    : freeGearsMissingCount > 0
-                      ? 'すべてのギア枠を設定すると買い時判定が表示されます'
-                      : 'すべてのギア枠を設定すると買い時判定が表示されます'
-                  : buildMode === 'multi_weapon'
-                    ? multiWeaponCount < 2
-                      ? '複数ブキ兼用で2ブキ以上を追加すると買い時判定が表示されます'
-                      : multiWeaponMissingCount > 0
-                        ? '複数ブキ兼用に未設定の枠があるため、全枠の設定完了後に買い時判定が表示されます'
-                        : 'すべてのギア枠を設定すると買い時判定が表示されます'
-                    : customSlotMissingCount > 0
-                      ? 'ブキ構成に未設定の枠があるため、全枠の設定完了後に買い時判定が表示されます'
-                      : 'すべてのギア枠を設定すると買い時判定が表示されます'}
+                {weaponCount === 0
+                  ? 'まずは使いたいブキを1本以上選ぶと買い時判定が表示されます'
+                  : missingSlotsCount > 0
+                    ? '未設定の枠があるため、全枠の設定完了後に買い時判定が表示されます'
+                    : '設計図のギアはすべて「持ってるギア」で準備OKです'}
               </p>
               <button
                 type="button"
                 onClick={onGoToBuildTab}
                 className="mt-3 inline-flex min-h-[44px] items-center justify-center rounded-xl bg-cyan-600 px-4 text-xs font-bold text-white hover:bg-cyan-700"
               >
-                ① つくる に戻って設定する
+                ① ブキを選ぶ に戻って設定する
               </button>
             </section>
           ) : evaluation.matches.length > 0 ? (

@@ -1,29 +1,30 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { FreeGearItem, NormalAbilityId } from '../../../types/gear';
+import type { SharedPhysicalGearPlan } from '../../../types/gear';
 import {
-  buildEffectiveOwnedGearPool,
+  applyCraftedGearToOwnedBox,
   createOwnedGearItem,
   duplicateOwnedGearItem,
   loadOwnedGearsFromStorage,
   MAX_OWNED_GEARS,
   MAX_OWNED_GEAR_LABEL_LENGTH,
   OWNED_GEARS_STORAGE_KEY,
+  ownedGearBoxToCandidates,
   sanitizeOwnedGearLabel,
   saveOwnedGearsToStorage,
   updateOwnedGearItem,
 } from '../ownedGearBox';
 
-describe('手持ちギアボックス永続化＆自動連携プール (ownedGearBox)', () => {
+describe('持ってるギア永続化＆作った！登録ヘルパー (ownedGearBox)', () => {
   beforeEach(() => {
     window.localStorage.clear();
   });
 
   it('1. createOwnedGearItem：空サブ(null)許容・ラベル空時の自動生成・ディープコピー・部位専用バリデーション', () => {
     const subs: [
-      NormalAbilityId | null,
-      NormalAbilityId | null,
-      NormalAbilityId | null,
+      'swim_speed_up' | 'quick_super_jump' | null,
+      'swim_speed_up' | 'quick_super_jump' | null,
+      'swim_speed_up' | 'quick_super_jump' | null,
     ] = ['swim_speed_up', null, null];
 
     const created = createOwnedGearItem({
@@ -94,7 +95,6 @@ describe('手持ちギアボックス永続化＆自動連携プール (ownedGea
       'quick_super_jump',
     ]);
     expect(updated.updatedAt).toBe(2000);
-    // 元オブジェクト不変
     expect(base.label).toBe('イカニン白T');
     expect(base.subs[2]).toBeNull();
 
@@ -104,12 +104,10 @@ describe('手持ちギアボックス永続化＆自動連携プール (ownedGea
     expect(duplicated.subs).toEqual(updated.subs);
   });
 
-  it('3. loadOwnedGearsFromStorage / saveOwnedGearsToStorage：破損JSON・不正エントリの個別スキップ・30件上限・書き込み失敗ハンドリング', () => {
-    // 破損JSONは空配列フォールバック
+  it('3. loadOwnedGearsFromStorage / saveOwnedGearsToStorage：破損JSON・不正スキップ・30件上限・書き込み失敗', () => {
     window.localStorage.setItem(OWNED_GEARS_STORAGE_KEY, '{broken-json');
     expect(loadOwnedGearsFromStorage()).toEqual([]);
 
-    // 正常1件＋不正エントリ混在 → 正常な1件だけ安全復元
     const validItem = createOwnedGearItem({
       slot: 'shoes',
       label: 'ステジャン靴',
@@ -124,14 +122,17 @@ describe('手持ちギアボックス永続化＆自動連携プール (ownedGea
         { id: 'bad-slot', slot: 'hat', label: 'x', main: 'comeback', subs: [null, null, null], createdAt: 1, updatedAt: 1 },
         { id: 'bad-main', slot: 'shoes', label: 'x', main: 'comeback', subs: [null, null, null], createdAt: 1, updatedAt: 1 },
         { id: 'bad-sub', slot: 'shoes', label: 'x', main: 'stealth_jump', subs: ['unknown_sub', null, null], createdAt: 1, updatedAt: 1 },
-        validItem, // 重複IDはスキップ
+        validItem,
       ]),
     );
     const loaded = loadOwnedGearsFromStorage();
     expect(loaded).toHaveLength(1);
     expect(loaded[0]).toEqual(validItem);
 
-    // 30件上限
+    const candidates = ownedGearBoxToCandidates(loaded);
+    expect(candidates).toHaveLength(1);
+    expect(candidates[0].id).toBe(validItem.id);
+
     const many = Array.from({ length: MAX_OWNED_GEARS + 5 }, (_, idx) =>
       createOwnedGearItem({
         slot: 'head',
@@ -146,7 +147,6 @@ describe('手持ちギアボックス永続化＆自動連携プール (ownedGea
     expect(saveRes.ok).toBe(true);
     expect(loadOwnedGearsFromStorage()).toHaveLength(MAX_OWNED_GEARS);
 
-    // QuotaExceededError 等の書き込み例外は ok: false で返却
     const spy = vi
       .spyOn(Storage.prototype, 'setItem')
       .mockImplementation(() => {
@@ -158,66 +158,92 @@ describe('手持ちギアボックス永続化＆自動連携プール (ownedGea
     spy.mockRestore();
   });
 
-  it('4. buildEffectiveOwnedGearPool：手動登録＋自由ギア(created:true)の自動合算・未作成除外・完全重複排除', () => {
-    const manualHead = createOwnedGearItem({
+  it('4. applyCraftedGearToOwnedBox：新規作成の追加・一部上書きギアの重複なし更新・上限30着エラー', () => {
+    const newPhysicalGear: SharedPhysicalGearPlan = {
+      id: 'mw-gear-1',
+      slot: 'shoes',
+      main: 'stealth_jump',
+      mainOwned: true,
+      subs: ['ink_resistance_up', 'quick_super_jump', 'sub_resistance_up'],
+      usedByWeaponIds: ['mw-1', 'mw-2'],
+      usedByWeaponLabels: ['スプラシューター', '.52ガロン'],
+      isShared: true,
+      mainChunkCost: 0,
+      mainRecipe: {},
+      subChunkCost: 30,
+      subChunksByAbility: {
+        ink_resistance_up: 10,
+        quick_super_jump: 10,
+        sub_resistance_up: 10,
+      },
+      totalChunkCost: 30,
+      recommendedBrands: [],
+      bestBrandScore: 0,
+    };
+
+    // 新規ギアで「作った！」→ 1件追加される
+    const createdRes = applyCraftedGearToOwnedBox([], newPhysicalGear, 5000);
+    expect(createdRes.ok).toBe(true);
+    expect(createdRes.action).toBe('created');
+    expect(createdRes.items).toHaveLength(1);
+    expect(createdRes.item!.subs).toEqual(newPhysicalGear.subs);
+    expect(createdRes.item!.label).toContain('兼用');
+
+    // 一部上書きギアで「作った！」→ 増殖せず既存エントリが上書き更新される
+    const existingPartial = createOwnedGearItem({
       slot: 'head',
-      label: 'カムバ頭',
+      label: '育成中カムバ',
       main: 'comeback',
-      subs: ['swim_speed_up', 'intensify_action', null],
+      subs: ['swim_speed_up', null, null],
       now: 1000,
     });
+    const partialPhysicalGear: SharedPhysicalGearPlan = {
+      ...newPhysicalGear,
+      id: 'mw-gear-2',
+      slot: 'head',
+      main: 'comeback',
+      subs: ['swim_speed_up', 'intensify_action', 'quick_super_jump'],
+      ownedGearMatch: {
+        ownedGearId: existingPartial.id,
+        ownedGearLabel: existingPartial.label,
+        matchType: 'partial_overwrite',
+        keptSubs: ['swim_speed_up'],
+        addedSubs: ['intensify_action', 'quick_super_jump'],
+        savedChunksByOwnedGear: 10,
+      },
+    };
 
-    const freeGears: FreeGearItem[] = [
-      // created: true → 自動連携に含まれる
-      {
-        id: 'fg-1',
-        slot: 'shoes',
-        label: 'ステジャン汎用靴',
-        main: 'stealth_jump',
-        mainOwned: true,
-        subs: [
-          { abilityId: 'ink_resistance_up', owned: true },
-          { abilityId: 'quick_super_jump', owned: true },
-          { abilityId: 'sub_resistance_up', owned: true },
-        ],
-        created: true,
-      },
-      // created: false → 除外される
-      {
-        id: 'fg-2',
-        slot: 'clothing',
-        label: '未作成フク',
-        main: 'ninja_squid',
-        mainOwned: false,
-        subs: [
-          { abilityId: 'swim_speed_up', owned: false },
-          { abilityId: 'swim_speed_up', owned: false },
-          { abilityId: 'swim_speed_up', owned: false },
-        ],
-        created: false,
-      },
-      // 手動登録と同一構成・同一ラベル → 重複排除される
-      {
-        id: 'fg-3',
+    const updatedRes = applyCraftedGearToOwnedBox(
+      [existingPartial],
+      partialPhysicalGear,
+      6000,
+    );
+    expect(updatedRes.ok).toBe(true);
+    expect(updatedRes.action).toBe('updated');
+    expect(updatedRes.items).toHaveLength(1);
+    expect(updatedRes.item!.id).toBe(existingPartial.id);
+    expect(updatedRes.item!.label).toBe('育成中カムバ');
+    expect(updatedRes.item!.subs).toEqual([
+      'swim_speed_up',
+      'intensify_action',
+      'quick_super_jump',
+    ]);
+    expect(updatedRes.item!.updatedAt).toBe(6000);
+
+    // 上限30着に達している場合は新規追加がエラーになる
+    const fullBox = Array.from({ length: MAX_OWNED_GEARS }, (_, idx) =>
+      createOwnedGearItem({
         slot: 'head',
-        label: 'カムバ頭',
-        main: 'comeback',
-        mainOwned: true,
-        subs: [
-          { abilityId: 'intensify_action', owned: true },
-          { abilityId: 'swim_speed_up', owned: true },
-          { abilityId: null, owned: false },
-        ],
-        created: true,
-      },
-    ];
-
-    const pool = buildEffectiveOwnedGearPool([manualHead], freeGears);
-    expect(pool).toHaveLength(2);
-    expect(pool[0].source).toBe('owned_box');
-    expect(pool[0].id).toBe(manualHead.id);
-    expect(pool[1].source).toBe('free_gear_created');
-    expect(pool[1].id).toBe('free:fg-1');
-    expect(pool[1].label).toBe('ステジャン汎用靴');
+        label: `既存${idx + 1}`,
+        main: 'swim_speed_up',
+        subs: [null, null, null],
+        existingIds: [],
+        now: 100 + idx,
+      }),
+    );
+    const limitRes = applyCraftedGearToOwnedBox(fullBox, newPhysicalGear, 7000);
+    expect(limitRes.ok).toBe(false);
+    expect(limitRes.error).toContain('上限');
+    expect(limitRes.items).toHaveLength(MAX_OWNED_GEARS);
   });
 });

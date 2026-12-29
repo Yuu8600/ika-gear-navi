@@ -1,13 +1,12 @@
 import { ABILITY_MAP, NORMAL_ABILITY_IDS } from '../../data';
 import type {
   AbilityId,
-  FreeGearItem,
   GearSlot,
   NormalAbilityId,
   OwnedGearCandidate,
   OwnedGearItem,
+  SharedPhysicalGearPlan,
 } from '../../types/gear';
-import { getFreeGearDisplayName } from './freeGearCost';
 
 export const OWNED_GEARS_STORAGE_KEY = 'ika-gear-navi:owned-gears:v1';
 export const MAX_OWNED_GEARS = 30;
@@ -34,7 +33,7 @@ function isValidMainForSlot(slot: GearSlot, main: unknown): main is AbilityId {
 }
 
 /**
- * 手持ちギアのラベルをトリム＆30文字制限し、空なら「部位（メイン略称）」を自動付与する
+ * 持ってるギアのラベルをトリム＆30文字制限し、空なら「部位（メイン略称）」を自動付与する
  */
 export function sanitizeOwnedGearLabel(
   raw: string,
@@ -63,7 +62,7 @@ export function generateOwnedGearId(
 }
 
 /**
- * 新規手持ちギアをディープコピー生成する
+ * 新規持ってるギアをディープコピー生成する
  */
 export function createOwnedGearItem(params: {
   slot: GearSlot;
@@ -95,7 +94,7 @@ export function createOwnedGearItem(params: {
 }
 
 /**
- * 既存手持ちギアをディープコピー更新する
+ * 既存持ってるギアをディープコピー更新する
  */
 export function updateOwnedGearItem(
   item: OwnedGearItem,
@@ -137,7 +136,7 @@ export function updateOwnedGearItem(
 }
 
 /**
- * 既存手持ちギアを複製する
+ * 既存持ってるギアを複製する
  */
 export function duplicateOwnedGearItem(
   item: OwnedGearItem,
@@ -181,7 +180,7 @@ function isValidOwnedGearItem(raw: unknown): raw is OwnedGearItem {
 }
 
 /**
- * LocalStorage から手持ちギアボックスを安全に読み込む（破損・不正エントリは個別スキップ）
+ * LocalStorage から持ってるギア一覧を安全に読み込む（破損・不正エントリは個別スキップ）
  */
 export function loadOwnedGearsFromStorage(): OwnedGearItem[] {
   try {
@@ -211,7 +210,7 @@ export function loadOwnedGearsFromStorage(): OwnedGearItem[] {
 }
 
 /**
- * 手持ちギアボックスを LocalStorage へ保存する（容量超過等の例外も安全に返却）
+ * 持ってるギア一覧を LocalStorage へ保存する（容量超過等の例外も安全に返却）
  */
 export function saveOwnedGearsToStorage(
   items: readonly OwnedGearItem[],
@@ -234,7 +233,25 @@ export function saveOwnedGearsToStorage(
   }
 }
 
-function buildDedupeSignature(
+/**
+ * 持ってるギア一覧を最適化エンジン用の候補配列へ変換する（単一ソース）
+ */
+export function ownedGearBoxToCandidates(
+  ownedGearBox: readonly OwnedGearItem[],
+): OwnedGearCandidate[] {
+  return ownedGearBox.map((item) => ({
+    id: item.id,
+    slot: item.slot,
+    label: item.label,
+    main: item.main,
+    subs: [item.subs[0], item.subs[1], item.subs[2]],
+  }));
+}
+
+/**
+ * 重複判定用の決定論的署名を生成（マイグレーション時の重複排除にも使用）
+ */
+export function buildOwnedGearDedupeSignature(
   slot: GearSlot,
   main: AbilityId,
   label: string,
@@ -252,54 +269,88 @@ function buildDedupeSignature(
   return `${slot}|${main}|${label.trim()}|${nonNullSorted.join(',')}`;
 }
 
+function shortenWeaponLabelForOwnedGear(label: string): string {
+  const trimmed = label.trim();
+  if (trimmed.length <= 6) return trimmed;
+  return trimmed.slice(0, 6);
+}
+
 /**
- * 手動登録の「手持ちギアボックス」と、「自由ギア」で作成済み（created: true）チェック済みのギアを
- * 重複排除して自動合算し、最適化エンジンへ渡す統合手持ち候補プールを生成する
+ * 設計図の「作った！」ボタン用純粋ヘルパー
+ * - 一部上書きギア（ownedGearMatch が存在し ownedGearBox 内に該当IDあり）：既存エントリの subs を完成状態へ更新（重複登録しない）
+ * - 新規ギア：上限30着未満であれば自動ラベルを付けて先頭へ新規追加
  */
-export function buildEffectiveOwnedGearPool(
+export function applyCraftedGearToOwnedBox(
   ownedGearBox: readonly OwnedGearItem[],
-  freeGears: readonly FreeGearItem[],
-): OwnedGearCandidate[] {
-  const pool: OwnedGearCandidate[] = [];
-  const seenSignatures = new Set<string>();
-
-  for (const item of ownedGearBox) {
-    const sig = buildDedupeSignature(item.slot, item.main, item.label, item.subs);
-    seenSignatures.add(sig);
-    pool.push({
-      id: item.id,
-      slot: item.slot,
-      label: item.label,
-      main: item.main,
-      subs: [item.subs[0], item.subs[1], item.subs[2]],
-      source: 'owned_box',
-    });
+  physicalGear: SharedPhysicalGearPlan,
+  now: number = Date.now(),
+): {
+  ok: boolean;
+  items: OwnedGearItem[];
+  item?: OwnedGearItem;
+  action?: 'created' | 'updated';
+  error?: string;
+} {
+  const matchedId = physicalGear.ownedGearMatch?.ownedGearId;
+  if (matchedId) {
+    const existingIdx = ownedGearBox.findIndex((item) => item.id === matchedId);
+    if (existingIdx !== -1) {
+      const updated = updateOwnedGearItem(
+        ownedGearBox[existingIdx],
+        {
+          subs: [
+            physicalGear.subs[0],
+            physicalGear.subs[1],
+            physicalGear.subs[2],
+          ],
+        },
+        now,
+      );
+      const nextItems = ownedGearBox.map((item, idx) =>
+        idx === existingIdx ? updated : item,
+      );
+      return {
+        ok: true,
+        items: nextItems,
+        item: updated,
+        action: 'updated',
+      };
+    }
   }
 
-  for (let i = 0; i < freeGears.length; i++) {
-    const fg = freeGears[i];
-    if (!fg.created || fg.main === null) continue;
-    if (!isValidMainForSlot(fg.slot, fg.main)) continue;
-
-    const label = getFreeGearDisplayName(fg, i);
-    const subs: OwnedGearCandidate['subs'] = [
-      fg.subs[0].abilityId,
-      fg.subs[1].abilityId,
-      fg.subs[2].abilityId,
-    ];
-    const sig = buildDedupeSignature(fg.slot, fg.main, label, subs);
-    if (seenSignatures.has(sig)) continue;
-    seenSignatures.add(sig);
-
-    pool.push({
-      id: `free:${fg.id}`,
-      slot: fg.slot,
-      label,
-      main: fg.main,
-      subs,
-      source: 'free_gear_created',
-    });
+  if (ownedGearBox.length >= MAX_OWNED_GEARS) {
+    return {
+      ok: false,
+      items: [...ownedGearBox],
+      error: `持ってるギアの登録上限（${MAX_OWNED_GEARS}着）に達しています。不要なギアを削除してから登録してください。`,
+    };
   }
 
-  return pool;
+  const mainShort = ABILITY_MAP[physicalGear.main]?.shortNameJa ?? '';
+  const shortWeapons = physicalGear.usedByWeaponLabels
+    .slice(0, 2)
+    .map(shortenWeaponLabelForOwnedGear)
+    .filter((s) => s.length > 0);
+
+  const autoLabel = physicalGear.isShared
+    ? `兼用(${shortWeapons.join('・')}) ${mainShort}`
+    : shortWeapons.length > 0
+      ? `${shortWeapons[0]} ${mainShort}`
+      : `${SLOT_LABELS_JA[physicalGear.slot]}（${mainShort}）`;
+
+  const created = createOwnedGearItem({
+    slot: physicalGear.slot,
+    label: autoLabel,
+    main: physicalGear.main,
+    subs: [physicalGear.subs[0], physicalGear.subs[1], physicalGear.subs[2]],
+    existingIds: ownedGearBox.map((item) => item.id),
+    now,
+  });
+
+  return {
+    ok: true,
+    items: [created, ...ownedGearBox],
+    item: created,
+    action: 'created',
+  };
 }

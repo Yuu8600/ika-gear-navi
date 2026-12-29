@@ -14,7 +14,6 @@ import {
   evaluateMultiWeaponPlanComparison,
   evaluateOwnedGearOverwriteCost,
   getMissingMultiWeaponSummary,
-  multiWeaponToFreeGearItems,
   multiWeaponToPhysicalPlans,
   optimizeMultiWeaponBuild,
   rankPhysicalGearsForCrafting,
@@ -205,10 +204,11 @@ describe('複数ブキ兼用・被り可視化エンジン (multiWeaponOptimizer
     expect(headHint!.diffPairs.length).toBe(headHint!.diffNeededCount);
   });
 
-  it('4. 1ブキのみ、または未設定枠（null）がある場合は null を返し、未設定サマリーが正確であること', () => {
+  it('4. 0ブキ、または未設定枠（null）がある場合は null を返し、未設定サマリーが正確であること', () => {
     const [first, second] = createDefaultMultiWeaponEntries();
-    expect(optimizeMultiWeaponBuild([first])).toBeNull();
     expect(optimizeMultiWeaponBuild([])).toBeNull();
+    // 1ブキは正常に最適化される
+    expect(optimizeMultiWeaponBuild([first])).not.toBeNull();
 
     const incomplete: MultiWeaponEntry = {
       ...second,
@@ -234,7 +234,7 @@ describe('複数ブキ兼用・被り可視化エンジン (multiWeaponOptimizer
     expect(summary.missingEntries[0].missingSlots).toEqual(['head']);
   });
 
-  it('5. multiWeaponToPhysicalPlans と multiWeaponToFreeGearItems の変換が正確であること', () => {
+  it('5. multiWeaponToPhysicalPlans のゲソタウン照合用変換が正確であること', () => {
     const entries = createDefaultMultiWeaponEntries();
     entries[0].slots.shoes.mainOwned = false;
     entries[1].slots.shoes.mainOwned = false;
@@ -247,11 +247,6 @@ describe('複数ブキ兼用・被り可視化エンジン (multiWeaponOptimizer
     expect(shoesPlan).toBeDefined();
     expect(shoesPlan!.needsMain).toBe(true);
     expect(shoesPlan!.mainChunkCost).toBe(45);
-
-    const freeItems = multiWeaponToFreeGearItems(result);
-    expect(freeItems).toHaveLength(result.physicalGears.length);
-    expect(freeItems.every((f) => f.created === false)).toBe(true);
-    expect(freeItems.some((f) => f.label.startsWith('兼用('))).toBe(true);
   });
 
   it('6. Lv.1（通常メインの部位スワップ）：クロス配置の通常メインが0GP無劣化で兼用化され、専用メインや所持済メインは動かないこと', () => {
@@ -430,7 +425,7 @@ describe('複数ブキ兼用・被り可視化エンジン (multiWeaponOptimizer
     expect(lv3Adjs[0].toAbility).toBe('intensify_action');
 
     // 個別却下：その変更IDを却下すると strict と同等の4ギアに戻り、rejectedAdjustments に保持される
-    const rejectedCmp = evaluateMultiWeaponPlanComparison(defaults, undefined, [
+    const rejectedCmp = evaluateMultiWeaponPlanComparison(defaults, [], [
       lv3Adjs[0].id,
     ])!;
     expect(rejectedCmp.flexibleResult.totalPhysicalGearCount).toBe(4);
@@ -512,7 +507,7 @@ describe('複数ブキ兼用・被り可視化エンジン (multiWeaponOptimizer
     ).toHaveLength(0);
   });
 
-  it('9. 着手順ロードマップ（rankPhysicalGearsForCrafting）：兼用ブキ数・今すぐ作れる・コスト順で並び、practiceTip が生成されること', () => {
+  it('9. 着手順ロードマップ（rankPhysicalGearsForCrafting）：兼用ブキ数・ゲソタウン一致・コスト順で並び、practiceTip が生成されること', () => {
     const entries = [
       createMultiWeaponEntryFromPreset('splattershot', 'mw-1'),
       createMultiWeaponEntryFromPreset('52_gal', 'mw-2'),
@@ -521,7 +516,6 @@ describe('複数ブキ兼用・被り可視化エンジン (multiWeaponOptimizer
     const cmp = evaluateMultiWeaponPlanComparison(entries)!;
     const roadmap = rankPhysicalGearsForCrafting(
       cmp.flexibleResult.physicalGears,
-      { swim_speed_up: 100, intensify_action: 100, ink_resistance_up: 100, quick_super_jump: 100, sub_resistance_up: 100, ink_saver_sub: 100, ink_recovery_up: 100, special_charge_up: 100 },
     );
 
     expect(roadmap).toHaveLength(cmp.flexibleResult.physicalGears.length);
@@ -531,13 +525,12 @@ describe('複数ブキ兼用・被り可視化エンジン (multiWeaponOptimizer
     )!;
     expect(firstGear.isShared).toBe(true);
     expect(roadmap[0].priorityBadge).toContain('最優先');
-    expect(roadmap[0].canCraftNowWithInventory).toBe(true);
     expect(roadmap.some((s) => s.practiceTip !== null && s.practiceTip.includes('ドリンク'))).toBe(
       true,
     );
   });
 
-  it('10. 手持ちギア完全流用（exact_reuse）：追加0個・ゲソタウン＆自由ギア書き出しから除外・ロードマップ stepNumber=0', () => {
+  it('10. 持ってるギア完全流用（exact_reuse）：追加0個・ゲソタウン照合から除外・ロードマップ stepNumber=0', () => {
     const entries = createDefaultMultiWeaponEntries();
     const baseCmp = evaluateMultiWeaponPlanComparison(entries)!;
     const targetGear = baseCmp.flexibleResult.physicalGears[0];
@@ -545,17 +538,15 @@ describe('複数ブキ兼用・被り可視化エンジン (multiWeaponOptimizer
     const ownedExact: OwnedGearCandidate = {
       id: 'owned-exact-1',
       slot: targetGear.slot,
-      label: '手持ち完成ギア',
+      label: '持ってる完成ギア',
       main: targetGear.main,
       subs: [targetGear.subs[0], targetGear.subs[1], targetGear.subs[2]],
-      source: 'owned_box',
     };
 
     const cmpWithOwned = evaluateMultiWeaponPlanComparison(
       entries,
-      undefined,
-      [],
       [ownedExact],
+      [],
     )!;
 
     const matched = cmpWithOwned.flexibleResult.physicalGears.find(
@@ -570,13 +561,9 @@ describe('複数ブキ兼用・被り可視化エンジン (multiWeaponOptimizer
     expect(cmpWithOwned.flexibleResult.ownedGearExactReuseCount).toBe(1);
     expect(cmpWithOwned.flexibleResult.ownedGearSavedChunks).toBeGreaterThan(0);
 
-    // ゲソタウン照合・自由ギア書き出しから exact_reuse が除外されること
+    // ゲソタウン照合から exact_reuse が除外されること
     const gesoPlans = multiWeaponToPhysicalPlans(cmpWithOwned.flexibleResult);
     expect(gesoPlans.some((p) => p.id === matched!.id)).toBe(false);
-    const exportedFree = multiWeaponToFreeGearItems(cmpWithOwned.flexibleResult);
-    expect(exportedFree).toHaveLength(
-      cmpWithOwned.flexibleResult.totalPhysicalGearCount - 1,
-    );
 
     // ロードマップで exact_reuse は stepNumber: 0、残りギアが STEP 1 から連番
     const roadmap = rankPhysicalGearsForCrafting(
@@ -584,16 +571,14 @@ describe('複数ブキ兼用・被り可視化エンジン (multiWeaponOptimizer
     );
     const readyStep = roadmap.find((r) => r.gearId === matched!.id)!;
     expect(readyStep.stepNumber).toBe(0);
-    expect(readyStep.priorityBadge).toContain('手持ち流用');
+    expect(readyStep.priorityBadge).toContain('持ってるギア流用');
     const workSteps = roadmap.filter((r) => r.stepNumber > 0);
     expect(workSteps.map((s) => s.stepNumber)).toEqual(
       workSteps.map((_, idx) => idx + 1),
     );
   });
 
-  it('11. 手持ちギア部分上書き（partial_overwrite）：スプラ3正確な差分コスト＆自由ギア書き出し時の owned 引き継ぎ', () => {
-    // ターゲット：swim_speed_up x2, quick_super_jump x1（ゼロからサブ 30 + 10 = 40個）
-    // 手持ち：swim_speed_up x1, null, null → 残りは swim_speed_up 2個目(20個) + quick_super_jump 1個目(10個) = 30個
+  it('11. 持ってるギア部分上書き（partial_overwrite）：スプラ3正確な差分コスト', () => {
     const dummyGear = {
       id: 'g-1',
       slot: 'shoes' as const,
@@ -620,7 +605,6 @@ describe('複数ブキ兼用・被り可視化エンジン (multiWeaponOptimizer
       label: '育成中ステジャン',
       main: 'stealth_jump',
       subs: ['swim_speed_up', null, null],
-      source: 'owned_box',
     };
 
     const evalCost = evaluateOwnedGearOverwriteCost(dummyGear, ownedPartial)!;
@@ -630,7 +614,6 @@ describe('複数ブキ兼用・被り可視化エンジン (multiWeaponOptimizer
     expect(evalCost.keptSubs).toEqual(['swim_speed_up']);
     expect(evalCost.addedSubs).toEqual(['swim_speed_up', 'quick_super_jump']);
 
-    // 実最適化フロー＋自由ギア書き出しで mainOwned: true / keptSubs は owned: true / addedSubs は owned: false
     const entries = createDefaultMultiWeaponEntries();
     const baseCmp = evaluateMultiWeaponPlanComparison(entries)!;
     const baseShoes = baseCmp.flexibleResult.physicalGears.find(
@@ -642,29 +625,20 @@ describe('複数ブキ兼用・被り可視化エンジン (multiWeaponOptimizer
       label: '育成中ステジャン',
       main: baseShoes.main,
       subs: [baseShoes.subs[0], null, null],
-      source: 'owned_box',
     };
     const cmp = evaluateMultiWeaponPlanComparison(
       entries,
-      undefined,
-      [],
       [ownedPartialForDefault],
+      [],
     )!;
     const matched = cmp.flexibleResult.physicalGears.find(
       (g) => g.ownedGearMatch?.ownedGearId === ownedPartialForDefault.id,
     );
     expect(matched).toBeDefined();
     expect(matched!.ownedGearMatch!.matchType).toBe('partial_overwrite');
-
-    const exported = multiWeaponToFreeGearItems(cmp.flexibleResult);
-    const exportedShoes = exported.find((f) => f.slot === 'shoes')!;
-    expect(exportedShoes.mainOwned).toBe(true);
-    expect(exportedShoes.subs.filter((s) => s.owned).length).toBe(
-      matched!.ownedGearMatch!.keptSubs.length,
-    );
   });
 
-  it('12. 1対1マッチング（二重割り当て禁止）：同(slot,main)の2ギアに対して手持ち1着は片方のみに割り当てられる', () => {
+  it('12. 1対1マッチング（二重割り当て禁止）：同(slot,main)の2ギアに対して持ってるギア1着は片方のみに割り当てられる', () => {
     const w1: CompleteMultiWeaponEntry = {
       id: 'dup-1',
       label: 'ブキ1',
@@ -740,27 +714,23 @@ describe('複数ブキ兼用・被り可視化エンジン (multiWeaponOptimizer
     const singleOwnedHead: OwnedGearCandidate = {
       id: 'owned-only-one',
       slot: 'head',
-      label: '手持ちカムバ1着',
+      label: '持ってるカムバ1着',
       main: 'comeback',
       subs: [w1Head.subs[0], w1Head.subs[1], w1Head.subs[2]],
-      source: 'owned_box',
     };
 
-    const res = optimizeMultiWeaponBuild([w1, w2], undefined, [singleOwnedHead])!;
+    const res = optimizeMultiWeaponBuild([w1, w2], [singleOwnedHead])!;
     const matchedHeads = res.physicalGears.filter(
       (g) => g.ownedGearMatch?.ownedGearId === singleOwnedHead.id,
     );
     expect(matchedHeads).toHaveLength(1);
-    // 節約額が大きい方（w1Head の exact_reuse）が優先して割り当てられ、もう一方には二重割り当てされないこと
     expect(matchedHeads[0].ownedGearMatch!.matchType).toBe('exact_reuse');
     expect(matchedHeads[0].ownedGearMatch!.savedChunksByOwnedGear).toBe(
       w1Head.totalChunkCost,
     );
   });
 
-  it('13. Lv.4（手持ちギアへの1枠寄せ無料流用）：コア保護＆個別却下（rejectedAdjustmentIds）が機能すること', () => {
-    // デフォルト2ブキの flexible 結果から、非コアサブ（各使用ブキ内で計1枠のみ）を持つギアを特定し、
-    // その非コア1枠だけを ink_recovery_up に差し替えた手持ちギアを登録する
+  it('13. Lv.4（持ってるギアへの1枠寄せ無料流用）：コア保護＆個別却下（rejectedAdjustmentIds）が機能すること', () => {
     const entries = createDefaultMultiWeaponEntries();
     const baseCmp = evaluateMultiWeaponPlanComparison(entries)!;
     const weaponSubCounts = new Map<string, Record<string, number>>();
@@ -806,17 +776,15 @@ describe('複数ブキ兼用・被り可視化エンジン (multiWeaponOptimizer
     const nearOwnedGear: OwnedGearCandidate = {
       id: 'owned-lv4-target',
       slot: targetGear.slot,
-      label: '手持ち1枠違いギア',
+      label: '持ってる1枠違いギア',
       main: targetGear.main,
       subs: ownedSubs,
-      source: 'owned_box',
     };
 
     const cmp = evaluateMultiWeaponPlanComparison(
       entries,
-      undefined,
-      [],
       [nearOwnedGear],
+      [],
     )!;
 
     const lv4Adjs = cmp.flexibleResult.appliedAdjustments.filter(
@@ -832,12 +800,10 @@ describe('複数ブキ兼用・被り可視化エンジン (multiWeaponOptimizer
     expect(matchedGear.ownedGearMatch?.matchType).toBe('exact_reuse');
     expect(matchedGear.totalChunkCost).toBe(0);
 
-    // 個別却下：Lv.4 ID を却下すると partial_overwrite に戻り、rejectedAdjustments に保持される
     const rejectedCmp = evaluateMultiWeaponPlanComparison(
       entries,
-      undefined,
-      [lv4Adjs[0].id],
       [nearOwnedGear],
+      [lv4Adjs[0].id],
     )!;
     expect(
       rejectedCmp.flexibleResult.appliedAdjustments.some(
@@ -852,5 +818,96 @@ describe('複数ブキ兼用・被り可視化エンジン (multiWeaponOptimizer
     )!;
     expect(gearAfterReject.ownedGearMatch?.matchType).toBe('partial_overwrite');
     expect(gearAfterReject.subChunkCost).toBeGreaterThanOrEqual(10);
+  });
+
+  it('14. 1ブキ最適化：サブ最安分散・持ってるギア流用・Lv.4手持ち1枠寄せ＆個別却下が機能すること', () => {
+    // 1.3固め配置（60+60+30=150個）の1ブキを自動分散すると 90個（-60個お得）になる
+    const singleWeapon: CompleteMultiWeaponEntry = {
+      id: 'solo-1',
+      label: 'スプラシューター',
+      slots: {
+        head: {
+          main: 'comeback',
+          mainOwned: true,
+          subs: [
+            { abilityId: 'swim_speed_up', owned: false },
+            { abilityId: 'swim_speed_up', owned: false },
+            { abilityId: 'swim_speed_up', owned: false },
+          ],
+        },
+        clothing: {
+          main: 'ninja_squid',
+          mainOwned: true,
+          subs: [
+            { abilityId: 'intensify_action', owned: false },
+            { abilityId: 'intensify_action', owned: false },
+            { abilityId: 'intensify_action', owned: false },
+          ],
+        },
+        shoes: {
+          main: 'stealth_jump',
+          mainOwned: true,
+          subs: [
+            { abilityId: 'ink_resistance_up', owned: false },
+            { abilityId: 'quick_super_jump', owned: false },
+            { abilityId: 'sub_resistance_up', owned: false },
+          ],
+        },
+      },
+    };
+
+    const baseCmp = evaluateMultiWeaponPlanComparison([singleWeapon])!;
+    expect(baseCmp.strictResult.totalPhysicalGearCount).toBe(3);
+    expect(baseCmp.strictResult.individualRawChunksSum).toBe(150);
+    expect(baseCmp.strictResult.totalChunksNeededSum).toBe(90);
+    expect(baseCmp.strictResult.savedChunksVsRaw).toBe(60);
+    expect(baseCmp.hasMeaningfulFlexibleGain).toBe(false);
+
+    // 1ブキでも持ってるギアの1枠寄せ（Lv.4）と個別却下が機能すること
+    const baseShoes = baseCmp.strictResult.physicalGears.find(
+      (g) => g.slot === 'shoes',
+    )!;
+    // baseShoes には swim_speed_up(core), intensify_action(core), および非コア1枠が入っている
+    const nonCoreIdx = baseShoes.subs.findIndex(
+      (s) => s !== 'swim_speed_up' && s !== 'intensify_action',
+    );
+    expect(nonCoreIdx).toBeGreaterThanOrEqual(0);
+    const ownedSubs: [NormalAbilityId, NormalAbilityId, NormalAbilityId] = [
+      baseShoes.subs[0],
+      baseShoes.subs[1],
+      baseShoes.subs[2],
+    ];
+    ownedSubs[nonCoreIdx] = 'ink_recovery_up';
+
+    const ownedShoes: OwnedGearCandidate = {
+      id: 'solo-owned-shoes',
+      slot: 'shoes',
+      label: '持ってるステジャ靴',
+      main: 'stealth_jump',
+      subs: ownedSubs,
+    };
+
+    const cmpWithOwned = evaluateMultiWeaponPlanComparison(
+      [singleWeapon],
+      [ownedShoes],
+      [],
+    )!;
+    expect(cmpWithOwned.hasMeaningfulFlexibleGain).toBe(true);
+    expect(cmpWithOwned.flexibleResult.ownedGearExactReuseCount).toBe(1);
+    expect(cmpWithOwned.flexibleResult.totalChunksNeededSum).toBe(60);
+
+    const lv4Adj = cmpWithOwned.flexibleResult.appliedAdjustments.find(
+      (a) => a.level === 'lv4_owned_gear_align',
+    )!;
+    expect(lv4Adj).toBeDefined();
+
+    // 個別却下すると partial_overwrite（70個）へ戻る
+    const rejectedSolo = evaluateMultiWeaponPlanComparison(
+      [singleWeapon],
+      [ownedShoes],
+      [lv4Adj.id],
+    )!;
+    expect(rejectedSolo.flexibleResult.totalChunksNeededSum).toBe(70);
+    expect(rejectedSolo.rejectedAdjustments).toHaveLength(1);
   });
 });
