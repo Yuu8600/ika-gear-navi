@@ -21,6 +21,7 @@ import type {
 } from '../../types/gear';
 import {
   createDefaultMultiWeaponEntries,
+  createEmptyMultiWeaponEntry,
   createMultiWeaponEntryFromPreset,
   evaluateMultiWeaponPlanComparison,
   getMissingMultiWeaponSummary,
@@ -474,6 +475,7 @@ export interface UseGearPlanStateReturn {
   isCustomized: boolean;
   // ブキ操作
   addWeaponFromPreset: (presetId: string) => string | null;
+  addEmptyWeapon: () => string | null;
   removeWeapon: (id: string) => void;
   setWeaponLabel: (id: string, label: string) => void;
   setWeaponSlotMain: (
@@ -686,6 +688,16 @@ export function useGearPlanState(): UseGearPlanStateReturn {
     },
     [state.weaponEntries, updateWeaponEntries],
   );
+
+  const addEmptyWeapon = useCallback((): string | null => {
+    if (state.weaponEntries.length >= MAX_MULTI_WEAPONS) return null;
+    const newId = generateNextWeaponId(state.weaponEntries);
+    const entry = createEmptyMultiWeaponEntry(newId);
+    updateWeaponEntries((prev) =>
+      prev.length >= MAX_MULTI_WEAPONS ? prev : [...prev, entry],
+    );
+    return newId;
+  }, [state.weaponEntries, updateWeaponEntries]);
 
   const removeWeapon = useCallback(
     (id: string) => {
@@ -1245,6 +1257,7 @@ export function useGearPlanState(): UseGearPlanStateReturn {
     sharedNotice,
     isCustomized,
     addWeaponFromPreset,
+    addEmptyWeapon,
     removeWeapon,
     setWeaponLabel,
     setWeaponSlotMain,

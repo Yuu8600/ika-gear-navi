@@ -175,6 +175,33 @@ export function createMultiWeaponEntryFromPreset(
 }
 
 /**
+ * 頭・服・足の全12枠が空欄（null）のカスタムブキエントリを生成する
+ */
+export function createEmptyMultiWeaponEntry(
+  id: string,
+  label = '',
+): MultiWeaponEntry {
+  const makeEmptySlot = (): CustomGearSlotPlan => ({
+    main: null,
+    mainOwned: false,
+    subs: [
+      { abilityId: null, owned: false },
+      { abilityId: null, owned: false },
+      { abilityId: null, owned: false },
+    ],
+  });
+  return {
+    id,
+    label,
+    slots: {
+      head: makeEmptySlot(),
+      clothing: makeEmptySlot(),
+      shoes: makeEmptySlot(),
+    },
+  };
+}
+
+/**
  * 初回表示用の2ブキ兼用サンプル（スプラシューター ＋ .52ガロン）
  * 頭・服・足のメインが一致し共通サブも多いため、開いた瞬間に兼用＆節約を体感できる
  */

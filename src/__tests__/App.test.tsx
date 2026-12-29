@@ -571,4 +571,27 @@ describe('イカギア最安ナビ 完全1本道UI統合テスト', () => {
       ).toBeInTheDocument();
     });
   });
+
+  it('11. 「空で追加」ボタンで頭・服・足すべて空欄の構成が追加され、即編集＆未設定12枠ガード・上限4本制御が機能すること', () => {
+    render(<App />);
+
+    // 初期2ブキに「空の構成を追加」で3本目を追加
+    const addEmptyBtn = screen.getByRole('button', { name: '空の構成を追加' });
+    fireEvent.click(addEmptyBtn);
+
+    expect(screen.getByText('空の構成を追加しました')).toBeInTheDocument();
+    expect(screen.getByText('3 / 4')).toBeInTheDocument();
+    expect(screen.getByText('未設定 12枠')).toBeInTheDocument();
+    expect(
+      screen.getByText('未設定の枠があと 12 枠あります'),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: '② 設計図を見る →' }),
+    ).toBeDisabled();
+
+    // もう1回押して4本目になると、追加ボタン2つとも上限で無効化されること
+    fireEvent.click(addEmptyBtn);
+    expect(screen.getByText('4 / 4')).toBeInTheDocument();
+    expect(addEmptyBtn).toBeDisabled();
+  });
 });

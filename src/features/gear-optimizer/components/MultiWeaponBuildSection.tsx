@@ -54,6 +54,7 @@ interface MultiWeaponBuildSectionProps {
   onSelectPlanVariant: (variant: MultiWeaponPlanVariant) => void;
   onOpenOwnedGearBox: () => void;
   onOpenPresetPicker: () => void;
+  onAddEmptyWeapon: () => string | null;
   onRemoveWeapon: (id: string) => void;
   onChangeLabel: (id: string, label: string) => void;
   onSetMain: (id: string, slot: GearSlot, abilityId: AbilityId | null) => void;
@@ -86,6 +87,7 @@ export function MultiWeaponBuildSection({
   onSelectPlanVariant,
   onOpenOwnedGearBox,
   onOpenPresetPicker,
+  onAddEmptyWeapon,
   onRemoveWeapon,
   onChangeLabel,
   onSetMain,
@@ -557,25 +559,47 @@ export function MultiWeaponBuildSection({
             })}
           </div>
         )}
-        {/* ブキ追加ボタン（カード末尾） */}
+        {/* ブキ追加ボタン（カード末尾：全160種追加 ＋ 小さく空の構成を追加） */}
         <div className="mt-3 space-y-1.5">
-          <button
-            type="button"
-            disabled={isAtLimit}
-            onClick={onOpenPresetPicker}
-            className={`inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-xl border px-3 text-xs font-extrabold transition active:scale-[0.98] ${
-              isAtLimit
-                ? 'cursor-not-allowed border-slate-200 bg-slate-100 text-slate-400 active:scale-100'
-                : 'border-cyan-300 bg-cyan-50 text-cyan-800 hover:bg-cyan-100'
-            }`}
-          >
-            <PlusIcon className="h-4 w-4 shrink-0" />
-            <span>
-              {isAtLimit
-                ? `登録上限（${MAX_MULTI_WEAPONS}本）に達しています`
-                : '＋ ブキを追加（全160種）'}
-            </span>
-          </button>
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              disabled={isAtLimit}
+              onClick={onOpenPresetPicker}
+              className={`inline-flex min-h-[44px] min-w-0 flex-1 items-center justify-center gap-1 rounded-xl border px-2.5 text-xs font-extrabold transition active:scale-[0.98] ${
+                isAtLimit
+                  ? 'cursor-not-allowed border-slate-200 bg-slate-100 text-slate-400 active:scale-100'
+                  : 'border-cyan-300 bg-cyan-50 text-cyan-800 hover:bg-cyan-100'
+              }`}
+            >
+              <PlusIcon className="h-4 w-4 shrink-0" />
+              <span className="truncate">
+                {isAtLimit
+                  ? `登録上限（${MAX_MULTI_WEAPONS}本）`
+                  : 'ブキを追加（全160種）'}
+              </span>
+            </button>
+            <button
+              type="button"
+              disabled={isAtLimit}
+              aria-label="空の構成を追加"
+              onClick={() => {
+                const newId = onAddEmptyWeapon();
+                if (newId) {
+                  setEditingWeaponId(newId);
+                  setSelectedSlot('head');
+                  setActivePosition('main');
+                }
+              }}
+              className={`inline-flex min-h-[44px] shrink-0 items-center justify-center rounded-xl border px-2.5 text-[11px] font-bold whitespace-nowrap transition active:scale-[0.98] ${
+                isAtLimit
+                  ? 'cursor-not-allowed border-slate-200 bg-slate-100 text-slate-400 active:scale-100'
+                  : 'border-slate-300 bg-white text-slate-700 hover:border-cyan-400 hover:bg-slate-50'
+              }`}
+            >
+              空で追加
+            </button>
+          </div>
           {entries.length === 1 ? (
             <p className="px-0.5 text-[11px] font-semibold text-slate-500">
               もう1本追加すると、複数ブキの使い回し節約プランを自動計算します

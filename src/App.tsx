@@ -46,6 +46,7 @@ export function App() {
     sharedNotice,
     isCustomized,
     addWeaponFromPreset,
+    addEmptyWeapon,
     removeWeapon,
     setWeaponLabel,
     setWeaponSlotMain,
@@ -194,6 +195,14 @@ export function App() {
     if (newId) {
       showToast('ブキを追加しました');
     }
+  };
+
+  const handleAddEmptyWeapon = (): string | null => {
+    const newId = addEmptyWeapon();
+    if (newId) {
+      showToast('空の構成を追加しました');
+    }
+    return newId;
   };
 
   const handleOpenSaveCurrentBuild = () => {
@@ -510,6 +519,7 @@ export function App() {
             onSelectPlanVariant={setPlanVariant}
             onOpenOwnedGearBox={() => setOwnedGearBoxModalOpen(true)}
             onOpenPresetPicker={() => setPresetPickerOpen(true)}
+            onAddEmptyWeapon={handleAddEmptyWeapon}
             onRemoveWeapon={removeWeapon}
             onChangeWeaponLabel={setWeaponLabel}
             onSetWeaponSlotMain={setWeaponSlotMain}

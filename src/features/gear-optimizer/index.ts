@@ -40,6 +40,7 @@ export {
 export {
   applyOwnedGearMatchingToResult,
   createDefaultMultiWeaponEntries,
+  createEmptyMultiWeaponEntry,
   createMultiWeaponEntryFromPreset,
   detectNearMissOverlaps,
   evaluateMultiWeaponPlanComparison,

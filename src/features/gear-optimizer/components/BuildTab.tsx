@@ -32,6 +32,7 @@ interface BuildTabProps {
   onSelectPlanVariant: (variant: MultiWeaponPlanVariant) => void;
   onOpenOwnedGearBox: () => void;
   onOpenPresetPicker: () => void;
+  onAddEmptyWeapon: () => string | null;
   onRemoveWeapon: (id: string) => void;
   onChangeWeaponLabel: (id: string, label: string) => void;
   onSetWeaponSlotMain: (
@@ -76,6 +77,7 @@ export function BuildTab({
   onSelectPlanVariant,
   onOpenOwnedGearBox,
   onOpenPresetPicker,
+  onAddEmptyWeapon,
   onRemoveWeapon,
   onChangeWeaponLabel,
   onSetWeaponSlotMain,
@@ -113,6 +115,7 @@ export function BuildTab({
         onSelectPlanVariant={onSelectPlanVariant}
         onOpenOwnedGearBox={onOpenOwnedGearBox}
         onOpenPresetPicker={onOpenPresetPicker}
+        onAddEmptyWeapon={onAddEmptyWeapon}
         onRemoveWeapon={onRemoveWeapon}
         onChangeLabel={onChangeWeaponLabel}
         onSetMain={onSetWeaponSlotMain}

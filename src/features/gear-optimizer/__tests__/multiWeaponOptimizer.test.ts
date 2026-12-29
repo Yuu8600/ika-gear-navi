@@ -9,6 +9,7 @@ import type {
 } from '../../../types/gear';
 import {
   createDefaultMultiWeaponEntries,
+  createEmptyMultiWeaponEntry,
   createMultiWeaponEntryFromPreset,
   detectNearMissOverlaps,
   evaluateMultiWeaponPlanComparison,
@@ -232,6 +233,17 @@ describe('複数ブキ兼用・被り可視化エンジン (multiWeaponOptimizer
     expect(summary.missingEntries).toHaveLength(1);
     expect(summary.missingEntries[0].id).toBe(incomplete.id);
     expect(summary.missingEntries[0].missingSlots).toEqual(['head']);
+
+    // 空の構成ファクトリは頭・服・足の全12枠が空欄(null)であること
+    const emptyEntry = createEmptyMultiWeaponEntry('mw-empty');
+    expect(optimizeMultiWeaponBuild([emptyEntry])).toBeNull();
+    const emptySummary = getMissingMultiWeaponSummary([emptyEntry]);
+    expect(emptySummary.totalMissingSlots).toBe(12);
+    expect(emptySummary.missingEntries[0].missingSlots).toEqual([
+      'head',
+      'clothing',
+      'shoes',
+    ]);
   });
 
   it('5. multiWeaponToPhysicalPlans のゲソタウン照合用変換が正確であること', () => {
