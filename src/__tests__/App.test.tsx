@@ -642,9 +642,13 @@ describe('イカギア最安ナビ 完全無劣化（カケラ最小 vs その�
     const initialChunks = Number(initialChunksText.match(/\d+/)![0]);
 
     // ① 1枠目をタップ → aria-pressed="true"・所持済・かけら減少・持ってるギア 0→1
+    expect(within(firstCard).getByText('サブ（所持済をタップ）')).toBeInTheDocument();
     const subButtons = getSubButtons(firstCard);
     expect(subButtons).toHaveLength(3);
     expect(subButtons[0]).toHaveAttribute('aria-pressed', 'false');
+    expect(
+      subButtons[0].querySelector('[data-check-state="unchecked"]'),
+    ).not.toBeNull();
 
     fireEvent.click(subButtons[0]);
     expect(initialHeaderOwned).toHaveTextContent('1');
@@ -658,6 +662,9 @@ describe('イカギア最安ナビ 完全無劣化（カケラ最小 vs その�
     expect(
       subButtonsAfterOne.some((b) => b.getAttribute('aria-pressed') === 'true'),
     ).toBe(true);
+    expect(
+      cardAfterOne.querySelector('[data-check-state="checked"]'),
+    ).not.toBeNull();
     expect(within(cardAfterOne).getByText('所持済')).toBeInTheDocument();
 
     // ② 同じ所持済サブをもう1回タップ → 解除・かけら元通り・持ってるギア 1→0（自動削除）
