@@ -595,10 +595,10 @@ export function MultiWeaponBlueprintView({
             const subStates = buildBlueprintSubSlotStates(gear);
             const displayBrands =
               gear.recommendedBrands.length > 0
-                ? gear.recommendedBrands.slice(0, 3)
+                ? gear.recommendedBrands.slice(0, 2)
                 : evaluateBrandsForAbilities(gear.subs).recommendedBrands.slice(
                     0,
-                    3,
+                    2,
                   );
 
             const statusLineText = isReady
@@ -713,7 +713,7 @@ export function MultiWeaponBlueprintView({
                   }`}
                 >
                   <div
-                    className={`flex shrink-0 flex-col items-center rounded-xl border px-2.5 py-2 ${
+                    className={`flex w-[78px] shrink-0 flex-col items-center rounded-xl border px-1.5 py-2 ${
                       isReady
                         ? 'border-emerald-200 bg-emerald-50/40'
                         : 'border-slate-200 bg-white'
@@ -724,11 +724,7 @@ export function MultiWeaponBlueprintView({
                         isReady ? 'text-emerald-700' : 'text-slate-400'
                       }`}
                     >
-                      {ownedMatch
-                        ? '手持ち MAIN'
-                        : gear.mainOwned
-                          ? 'MAIN 所持'
-                          : 'MAIN 要書換'}
+                      {gear.mainOwned ? 'MAIN 所持' : 'MAIN 要書換'}
                     </span>
                     <AbilityBadge abilityId={gear.main} variant="tile" />
                   </div>
@@ -756,7 +752,7 @@ export function MultiWeaponBlueprintView({
                           onClick={() =>
                             onToggleGearSubOwned(gear, slotState.index)
                           }
-                          className={`relative flex min-h-[64px] flex-col items-center justify-between rounded-xl border-2 px-1 py-1.5 transition active:scale-[0.97] ${
+                          className={`relative flex min-h-[64px] min-w-0 flex-col items-center justify-between rounded-xl border-2 px-1 py-1.5 transition active:scale-[0.97] ${
                             slotState.isOwned
                               ? 'border-emerald-500 bg-emerald-50 hover:bg-emerald-100/70'
                               : 'border-slate-200 bg-white shadow-2xs hover:border-cyan-400 hover:bg-cyan-50/40'
@@ -819,16 +815,16 @@ export function MultiWeaponBlueprintView({
                     isReady ? 'border-emerald-200/70' : 'border-slate-100'
                   }`}
                 >
-                  <div className="flex min-h-[24px] items-center gap-1.5 overflow-hidden">
-                    <span className="shrink-0 text-[11px] font-bold whitespace-nowrap text-slate-500">
+                  <div className="flex min-h-[24px] items-center gap-1.5">
+                    <span className="shrink-0 text-[10px] font-bold whitespace-nowrap text-slate-500">
                       おすすめブランド:
                     </span>
-                    <div className="flex min-w-0 items-center gap-1 overflow-hidden">
+                    <div className="flex min-w-0 items-center gap-1">
                       {displayBrands.length > 0 ? (
                         displayBrands.map((brand) => (
                           <span
                             key={brand.brandId}
-                            className={`shrink-0 rounded-lg px-2 py-0.5 text-[10px] font-bold whitespace-nowrap ring-1 ${
+                            className={`shrink-0 rounded-lg px-1.5 py-0.5 text-[10px] font-bold whitespace-nowrap ring-1 ${
                               isReady
                                 ? 'bg-white/70 text-slate-500 ring-slate-200'
                                 : 'bg-amber-50 text-amber-900 ring-amber-200'
