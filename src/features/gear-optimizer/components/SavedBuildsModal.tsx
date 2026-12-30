@@ -217,48 +217,50 @@ export function SavedBuildsModal({
                             途中保存
                           </span>
                         ) : null}
-                        <span className="text-[10px] font-semibold text-slate-400">
+                        <span className="text-[10px] font-semibold tabular-nums text-slate-400">
                           {formatSavedBuildTimestampJa(entry.updatedAt)}
                         </span>
                       </div>
 
-                      {isRenaming ? (
-                        <div className="mt-1.5 flex items-center gap-1.5">
-                          <input
-                            type="text"
-                            maxLength={MAX_SAVED_BUILD_NAME_LENGTH}
-                            value={renameDraft}
-                            onChange={(e) => setRenameDraft(e.target.value)}
-                            aria-label="新しい構成名"
-                            className="h-[44px] min-w-0 flex-1 rounded-xl border border-cyan-400 bg-white px-2.5 text-xs font-bold text-slate-900 focus:outline-none"
-                          />
-                          <button
-                            type="button"
-                            onClick={() => handleSubmitRename(entry.id)}
-                            className="inline-flex min-h-[44px] shrink-0 items-center justify-center rounded-xl bg-cyan-600 px-3 text-xs font-extrabold text-white hover:bg-cyan-700"
-                          >
-                            決定
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => setRenamingId(null)}
-                            className="inline-flex min-h-[44px] shrink-0 items-center justify-center rounded-xl border border-slate-300 bg-white px-2.5 text-xs font-bold text-slate-600 hover:bg-slate-50"
-                          >
-                            中止
-                          </button>
-                        </div>
-                      ) : (
-                        <>
-                          <h3 className="mt-1 truncate text-sm font-extrabold text-slate-900">
-                            {entry.name}
-                          </h3>
-                          <p className="mt-0.5 truncate text-[11px] font-semibold text-slate-500">
-                            {entry.weapons
-                              .map((w, idx) => w.label.trim() || `ブキ #${idx + 1}`)
-                              .join(' / ')}
-                          </p>
-                        </>
-                      )}
+                      <div className="mt-1.5 min-h-[44px]">
+                        {isRenaming ? (
+                          <div className="flex items-center gap-1.5">
+                            <input
+                              type="text"
+                              maxLength={MAX_SAVED_BUILD_NAME_LENGTH}
+                              value={renameDraft}
+                              onChange={(e) => setRenameDraft(e.target.value)}
+                              aria-label="新しい構成名"
+                              className="h-[44px] min-w-0 flex-1 rounded-xl border border-cyan-400 bg-white px-2.5 text-xs font-bold text-slate-900 focus:outline-none"
+                            />
+                            <button
+                              type="button"
+                              onClick={() => handleSubmitRename(entry.id)}
+                              className="inline-flex min-h-[44px] shrink-0 items-center justify-center rounded-xl bg-cyan-600 px-3 text-xs font-extrabold whitespace-nowrap text-white hover:bg-cyan-700"
+                            >
+                              決定
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setRenamingId(null)}
+                              className="inline-flex min-h-[44px] shrink-0 items-center justify-center rounded-xl border border-slate-300 bg-white px-2.5 text-xs font-bold whitespace-nowrap text-slate-600 hover:bg-slate-50"
+                            >
+                              中止
+                            </button>
+                          </div>
+                        ) : (
+                          <>
+                            <h3 className="truncate text-sm font-extrabold text-slate-900">
+                              {entry.name}
+                            </h3>
+                            <p className="mt-0.5 truncate text-[11px] font-semibold text-slate-500">
+                              {entry.weapons
+                                .map((w, idx) => w.label.trim() || `ブキ #${idx + 1}`)
+                                .join(' / ')}
+                            </p>
+                          </>
+                        )}
+                      </div>
                     </div>
                   </div>
 
@@ -289,104 +291,86 @@ export function SavedBuildsModal({
                     </div>
                   ) : null}
 
-                  {/* 未保存変更の上書き確認 */}
-                  {isConfirmLoad ? (
-                    <div
-                      role="status"
-                      className="mt-2.5 rounded-xl border border-amber-300 bg-amber-50 p-2.5 text-xs text-amber-950"
-                    >
-                      <p className="font-bold">
-                        編集中「{dirtySavedBuild?.name}」の未保存の変更は破棄されます。読み込みますか？
-                      </p>
-                      <div className="mt-2 grid grid-cols-2 gap-1.5">
-                        <button
-                          type="button"
-                          onClick={() => handleConfirmLoad(entry.id)}
-                          className="inline-flex min-h-[44px] items-center justify-center rounded-xl bg-cyan-600 px-2 text-xs font-extrabold text-white hover:bg-cyan-700"
-                        >
-                          破棄して読み込む
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setConfirmLoadId(null)}
-                          className="inline-flex min-h-[44px] items-center justify-center rounded-xl border border-slate-300 bg-white px-2 text-xs font-bold text-slate-700 hover:bg-slate-50"
-                        >
-                          キャンセル
-                        </button>
-                      </div>
-                    </div>
-                  ) : null}
-
-                  {/* 2段階削除確認 */}
-                  {isConfirmDelete ? (
-                    <div
-                      role="status"
-                      className="mt-2.5 rounded-xl border border-rose-300 bg-rose-50 p-2.5 text-xs text-rose-950"
-                    >
-                      <p className="font-bold">
-                        「{entry.name}」を削除しますか？（元に戻せません）
-                      </p>
-                      <div className="mt-2 grid grid-cols-2 gap-1.5">
+                  {/* アクションボタン行（確認時も同じ44px行内で差し替え・縦ズレゼロ） */}
+                  <div className="mt-2.5 flex items-center gap-1.5">
+                    {isConfirmDelete ? (
+                      <>
                         <button
                           type="button"
                           onClick={() => handleConfirmDelete(entry.id)}
-                          className="inline-flex min-h-[44px] items-center justify-center rounded-xl bg-rose-600 px-2 text-xs font-extrabold text-white hover:bg-rose-700"
+                          className="inline-flex min-h-[44px] flex-1 items-center justify-center rounded-xl bg-rose-600 px-3 text-xs font-extrabold whitespace-nowrap text-white shadow-xs hover:bg-rose-700"
                         >
                           削除する
                         </button>
                         <button
                           type="button"
                           onClick={() => setConfirmDeleteId(null)}
-                          className="inline-flex min-h-[44px] items-center justify-center rounded-xl border border-slate-300 bg-white px-2 text-xs font-bold text-slate-700 hover:bg-slate-50"
+                          className="inline-flex min-h-[44px] shrink-0 items-center justify-center rounded-xl border border-slate-300 bg-white px-3 text-xs font-bold whitespace-nowrap text-slate-700 hover:bg-slate-50"
                         >
                           キャンセル
                         </button>
-                      </div>
-                    </div>
-                  ) : null}
-
-                  {/* アクションボタン行 */}
-                  <div className="mt-2.5 flex items-center gap-1.5">
-                    <button
-                      type="button"
-                      onClick={() => handleRequestLoad(entry)}
-                      className="inline-flex min-h-[44px] flex-1 items-center justify-center rounded-xl bg-cyan-600 px-3 text-xs font-extrabold text-white shadow-xs transition hover:bg-cyan-700 active:scale-[0.98]"
-                    >
-                      読み込む
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => handleStartRename(entry)}
-                      aria-label={`「${entry.name}」の名前を変更`}
-                      className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl border border-slate-200 bg-slate-50 text-slate-700 transition hover:border-cyan-400 hover:bg-cyan-50"
-                    >
-                      <EditPencilIcon className="h-4 w-4" />
-                    </button>
-                    <button
-                      type="button"
-                      disabled={isAtLimit}
-                      onClick={() => handleDuplicate(entry.id)}
-                      aria-label={`「${entry.name}」を複製`}
-                      className={`inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl border transition ${
-                        isAtLimit
-                          ? 'cursor-not-allowed border-slate-200 bg-slate-100 text-slate-300'
-                          : 'border-slate-200 bg-slate-50 text-slate-700 hover:border-cyan-400 hover:bg-cyan-50'
-                      }`}
-                    >
-                      <CopyIcon className="h-4 w-4" />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setConfirmLoadId(null);
-                        setRenamingId(null);
-                        setConfirmDeleteId(entry.id);
-                      }}
-                      aria-label={`「${entry.name}」を削除`}
-                      className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl border border-slate-200 bg-slate-50 text-rose-600 transition hover:border-rose-300 hover:bg-rose-50"
-                    >
-                      <TrashIcon className="h-4 w-4" />
-                    </button>
+                      </>
+                    ) : isConfirmLoad ? (
+                      <>
+                        <button
+                          type="button"
+                          onClick={() => handleConfirmLoad(entry.id)}
+                          className="inline-flex min-h-[44px] flex-1 items-center justify-center rounded-xl bg-amber-600 px-3 text-xs font-extrabold whitespace-nowrap text-white shadow-xs hover:bg-amber-700"
+                        >
+                          破棄して読み込む
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setConfirmLoadId(null)}
+                          className="inline-flex min-h-[44px] shrink-0 items-center justify-center rounded-xl border border-slate-300 bg-white px-3 text-xs font-bold whitespace-nowrap text-slate-700 hover:bg-slate-50"
+                        >
+                          キャンセル
+                        </button>
+                      </>
+                    ) : (
+                      <>
+                        <button
+                          type="button"
+                          onClick={() => handleRequestLoad(entry)}
+                          className="inline-flex min-h-[44px] flex-1 items-center justify-center rounded-xl bg-cyan-600 px-3 text-xs font-extrabold whitespace-nowrap text-white shadow-xs transition hover:bg-cyan-700 active:scale-[0.98]"
+                        >
+                          読み込む
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleStartRename(entry)}
+                          aria-label={`「${entry.name}」の名前を変更`}
+                          className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl border border-slate-200 bg-slate-50 text-slate-700 transition hover:border-cyan-400 hover:bg-cyan-50"
+                        >
+                          <EditPencilIcon className="h-4 w-4" />
+                        </button>
+                        <button
+                          type="button"
+                          disabled={isAtLimit}
+                          onClick={() => handleDuplicate(entry.id)}
+                          aria-label={`「${entry.name}」を複製`}
+                          className={`inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl border transition ${
+                            isAtLimit
+                              ? 'cursor-not-allowed border-slate-200 bg-slate-100 text-slate-300'
+                              : 'border-slate-200 bg-slate-50 text-slate-700 hover:border-cyan-400 hover:bg-cyan-50'
+                          }`}
+                        >
+                          <CopyIcon className="h-4 w-4" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setConfirmLoadId(null);
+                            setRenamingId(null);
+                            setConfirmDeleteId(entry.id);
+                          }}
+                          aria-label={`「${entry.name}」を削除`}
+                          className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl border border-slate-200 bg-slate-50 text-rose-600 transition hover:border-rose-300 hover:bg-rose-50"
+                        >
+                          <TrashIcon className="h-4 w-4" />
+                        </button>
+                      </>
+                    )}
                   </div>
                 </li>
               );

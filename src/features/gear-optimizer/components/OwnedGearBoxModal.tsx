@@ -303,9 +303,9 @@ export function OwnedGearBoxModal({
                     ? `メイン（${ABILITY_MAP[draftMain].shortNameJa}）を外して選び直す`
                     : 'メインを選択中にする'
                 }
-                className={`flex min-h-[80px] flex-col items-center justify-center rounded-xl border px-1 py-1.5 transition active:scale-[0.98] ${
+                className={`flex min-h-[80px] flex-col items-center justify-center rounded-xl border-2 px-1 py-1.5 transition active:scale-[0.98] ${
                   activePos === 'main'
-                    ? 'border-2 border-cyan-500 bg-cyan-50 ring-2 ring-cyan-300/60'
+                    ? 'border-cyan-500 bg-cyan-50 ring-2 ring-cyan-300/60'
                     : draftMain
                       ? 'border-slate-200 bg-white hover:border-cyan-400'
                       : 'border-dashed border-amber-400 bg-amber-50/60'
@@ -347,9 +347,9 @@ export function OwnedGearBoxModal({
                         ? `サブ${subIdx + 1}（${ABILITY_MAP[subId].shortNameJa}）を外す`
                         : `サブ${subIdx + 1}を選択中にする`
                     }
-                    className={`flex min-h-[80px] flex-col items-center justify-center rounded-xl border px-1 py-1.5 transition active:scale-[0.98] ${
+                    className={`flex min-h-[80px] flex-col items-center justify-center rounded-xl border-2 px-1 py-1.5 transition active:scale-[0.98] ${
                       isActive
-                        ? 'border-2 border-cyan-500 bg-cyan-50 ring-2 ring-cyan-300/60'
+                        ? 'border-cyan-500 bg-cyan-50 ring-2 ring-cyan-300/60'
                         : subId
                           ? 'border-slate-200 bg-white hover:border-cyan-400'
                           : 'border-dashed border-slate-300 bg-white/80 hover:border-cyan-400'
@@ -384,8 +384,8 @@ export function OwnedGearBoxModal({
               ※ まだ開いていない枠は空のまま登録できます（設定済みの枠をタップで外せます）
             </p>
 
-            {/* インラインギアパワーピッカー */}
-            <div className="mt-2.5 rounded-xl border border-slate-200 bg-white p-2">
+            {/* インラインギアパワーピッカー（最小高さ固定で部位・枠切替時のジャンプを防止） */}
+            <div className="mt-2.5 min-h-[330px] rounded-xl border border-slate-200 bg-white p-2">
               {activePos === 'main' ? (
                 <div className="space-y-2.5">
                   <div>
@@ -463,17 +463,20 @@ export function OwnedGearBoxModal({
               )}
             </div>
 
-            {formError ? (
-              <p role="alert" className="mt-2 text-xs font-bold text-rose-700">
-                {formError}
-              </p>
-            ) : null}
+            {/* 固定高さエラー領域（エラー表示時に下の登録ボタンがズレない） */}
+            <div className="mt-1.5 min-h-[20px]">
+              {formError ? (
+                <p role="alert" className="text-xs font-bold text-rose-700">
+                  {formError}
+                </p>
+              ) : null}
+            </div>
 
             <button
               type="button"
               disabled={draftMain === null}
               onClick={handleSubmitForm}
-              className={`mt-3 inline-flex min-h-[44px] w-full items-center justify-center rounded-xl px-4 text-xs font-extrabold transition active:scale-[0.98] ${
+              className={`mt-1.5 inline-flex min-h-[44px] w-full items-center justify-center rounded-xl px-4 text-xs font-extrabold whitespace-nowrap transition active:scale-[0.98] ${
                 draftMain === null
                   ? 'cursor-not-allowed bg-slate-200 text-slate-400 active:scale-100'
                   : 'bg-cyan-600 text-white shadow-xs hover:bg-cyan-700'
@@ -516,35 +519,55 @@ export function OwnedGearBoxModal({
                     </span>
                   </div>
                   <div className="flex shrink-0 items-center gap-1">
-                    <button
-                      type="button"
-                      onClick={() => openEditForm(item)}
-                      aria-label={`${item.label}を編集`}
-                      className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg border border-slate-200 bg-slate-50 text-slate-700 hover:border-cyan-400"
-                    >
-                      <EditPencilIcon className="h-4 w-4" />
-                    </button>
-                    <button
-                      type="button"
-                      disabled={isAtLimit}
-                      onClick={() => onDuplicateOwnedGear(item.id)}
-                      aria-label={`${item.label}を複製`}
-                      className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg border border-slate-200 bg-slate-50 text-slate-700 hover:border-cyan-400 disabled:opacity-40"
-                    >
-                      <CopyIcon className="h-4 w-4" />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setConfirmDeleteId((cur) =>
-                          cur === item.id ? null : item.id,
-                        )
-                      }
-                      aria-label={`${item.label}を削除`}
-                      className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg border border-rose-200 bg-rose-50 text-rose-700 hover:bg-rose-100"
-                    >
-                      <TrashIcon className="h-4 w-4" />
-                    </button>
+                    {confirmDeleteId === item.id ? (
+                      <>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            onRemoveOwnedGear(item.id);
+                            setConfirmDeleteId(null);
+                          }}
+                          className="inline-flex min-h-[44px] items-center rounded-lg bg-rose-600 px-2.5 text-xs font-extrabold whitespace-nowrap text-white hover:bg-rose-700"
+                        >
+                          削除する
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setConfirmDeleteId(null)}
+                          className="inline-flex min-h-[44px] items-center rounded-lg border border-slate-300 bg-white px-2.5 text-xs font-bold whitespace-nowrap text-slate-700 hover:bg-slate-50"
+                        >
+                          やめる
+                        </button>
+                      </>
+                    ) : (
+                      <>
+                        <button
+                          type="button"
+                          onClick={() => openEditForm(item)}
+                          aria-label={`${item.label}を編集`}
+                          className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg border border-slate-200 bg-slate-50 text-slate-700 hover:border-cyan-400"
+                        >
+                          <EditPencilIcon className="h-4 w-4" />
+                        </button>
+                        <button
+                          type="button"
+                          disabled={isAtLimit}
+                          onClick={() => onDuplicateOwnedGear(item.id)}
+                          aria-label={`${item.label}を複製`}
+                          className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg border border-slate-200 bg-slate-50 text-slate-700 hover:border-cyan-400 disabled:opacity-40"
+                        >
+                          <CopyIcon className="h-4 w-4" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setConfirmDeleteId(item.id)}
+                          aria-label={`${item.label}を削除`}
+                          className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg border border-rose-200 bg-rose-50 text-rose-700 hover:bg-rose-100"
+                        >
+                          <TrashIcon className="h-4 w-4" />
+                        </button>
+                      </>
+                    )}
                   </div>
                 </div>
 
@@ -579,34 +602,6 @@ export function OwnedGearBoxModal({
                     ))}
                   </div>
                 </div>
-
-                {/* 2段階削除確認 */}
-                {confirmDeleteId === item.id ? (
-                  <div className="mt-2 flex items-center justify-between gap-2 rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-2 text-xs">
-                    <span className="font-bold text-rose-900">
-                      本当に削除しますか？
-                    </span>
-                    <div className="flex items-center gap-1.5">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          onRemoveOwnedGear(item.id);
-                          setConfirmDeleteId(null);
-                        }}
-                        className="inline-flex min-h-[44px] items-center rounded-lg bg-rose-600 px-3 text-xs font-extrabold text-white hover:bg-rose-700"
-                      >
-                        削除する
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setConfirmDeleteId(null)}
-                        className="inline-flex min-h-[44px] items-center rounded-lg border border-slate-300 bg-white px-2.5 text-xs font-bold text-slate-700"
-                      >
-                        やめる
-                      </button>
-                    </div>
-                  </div>
-                ) : null}
               </div>
             ))}
           </section>

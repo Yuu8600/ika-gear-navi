@@ -164,7 +164,7 @@ function GesotownMatchCard({
               </span>
             ) : null}
           </div>
-          <span className="text-[11px] font-bold text-slate-600">
+          <span className="shrink-0 text-[11px] font-bold tabular-nums whitespace-nowrap text-slate-600">
             {formatRemainingTimeJa(item.saleEndTime, now)}
           </span>
         </div>
@@ -194,7 +194,7 @@ function GesotownMatchCard({
             <h3 className="mt-1 truncate text-sm font-extrabold text-slate-900">
               {item.gearNameJa}
             </h3>
-            <p className="mt-0.5 text-xs font-bold text-slate-700">
+            <p className="mt-0.5 text-xs font-bold tabular-nums text-slate-700">
               {item.price.toLocaleString('ja-JP')} ゲソ
             </p>
           </div>
@@ -308,13 +308,13 @@ export function GesotownTab({
             </div>
           </div>
 
-          {status === 'ready' ? (
-            <div className="flex items-center gap-1.5">
-              <span className="rounded-lg bg-fuchsia-50 px-2 py-1 text-xs font-extrabold text-fuchsia-700 ring-1 ring-fuchsia-200">
+          <div className="flex min-h-[28px] shrink-0 items-center gap-1.5">
+            {status === 'ready' ? (
+              <span className="rounded-lg bg-fuchsia-50 px-2 py-1 text-xs font-extrabold tabular-nums whitespace-nowrap text-fuchsia-700 ring-1 ring-fuchsia-200">
                 SS/S一致: {evaluation.highPriorityCount}件
               </span>
-            </div>
-          ) : null}
+            ) : null}
+          </div>
         </div>
 
         <div className="mt-2.5 flex items-center justify-between gap-2 border-t border-slate-100 pt-2.5">
@@ -324,7 +324,7 @@ export function GesotownTab({
           <button
             type="button"
             onClick={onReload}
-            className="inline-flex min-h-[44px] shrink-0 items-center rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs font-bold text-slate-700 hover:bg-slate-100"
+            className="inline-flex min-h-[44px] shrink-0 items-center rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs font-bold whitespace-nowrap text-slate-700 hover:bg-slate-100"
           >
             再読み込み
           </button>
@@ -416,7 +416,9 @@ export function GesotownTab({
                 aria-expanded={otherExpanded}
                 className="flex min-h-[44px] w-full items-center justify-between text-xs font-bold text-slate-700"
               >
-                <span>その他の販売中商品（{evaluation.otherItems.length}件）</span>
+                <span className="tabular-nums">
+                  その他の販売中商品（{evaluation.otherItems.length}件）
+                </span>
                 <ChevronDownIcon
                   className={`h-4 w-4 text-slate-500 transition-transform ${
                     otherExpanded ? 'rotate-180' : ''

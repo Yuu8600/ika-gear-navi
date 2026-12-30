@@ -116,7 +116,7 @@ export function PresetPickerModal({
             }`}
           >
             すべて
-            <span className="ml-0.5 text-[10px] font-semibold opacity-75">
+            <span className="ml-0.5 text-[10px] font-semibold tabular-nums opacity-75">
               ({WEAPON_PRESETS.length})
             </span>
           </button>
@@ -137,7 +137,7 @@ export function PresetPickerModal({
                 }`}
               >
                 <span className="block truncate">{category}</span>
-                <span className="text-[10px] font-semibold opacity-75">
+                <span className="text-[10px] font-semibold tabular-nums opacity-75">
                   ({categoryCounts[category]})
                 </span>
               </button>
@@ -145,9 +145,9 @@ export function PresetPickerModal({
           })}
         </div>
 
-        {/* 該当件数ステータス */}
-        <div className="flex items-center justify-between px-0.5 text-[11px] font-bold text-slate-500">
-          <span>
+        {/* 該当件数ステータス（固定高さでリセットボタン有無による縦ズレを防止） */}
+        <div className="flex min-h-[24px] items-center justify-between px-0.5 text-[11px] font-bold tabular-nums text-slate-500">
+          <span className="whitespace-nowrap">
             該当 {filteredPresets.length}件 / 全{WEAPON_PRESETS.length}ブキ
           </span>
           {categoryFilter !== 'all' || query.length > 0 ? (
@@ -157,7 +157,7 @@ export function PresetPickerModal({
                 setCategoryFilter('all');
                 setQuery('');
               }}
-              className="text-cyan-700 underline underline-offset-2 hover:text-cyan-800"
+              className="whitespace-nowrap text-cyan-700 underline underline-offset-2 hover:text-cyan-800"
             >
               絞り込みをリセット
             </button>

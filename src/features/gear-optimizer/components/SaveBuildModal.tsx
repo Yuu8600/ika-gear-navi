@@ -79,7 +79,7 @@ export function SaveBuildModal({
             <span className="rounded-md bg-cyan-100 px-2 py-0.5 text-[11px] font-extrabold text-cyan-800">
               {weapons.length}ブキセット
             </span>
-            <span className="text-[11px] font-bold text-slate-500">
+            <span className="text-[11px] font-bold tabular-nums whitespace-nowrap text-slate-500">
               保存数 {savedBuildsCount} / {MAX_SAVED_BUILDS}
             </span>
           </div>
@@ -127,7 +127,7 @@ export function SaveBuildModal({
             >
               保存する構成名
             </label>
-            <span className="text-[11px] font-bold text-slate-400">
+            <span className="text-[11px] font-bold tabular-nums whitespace-nowrap text-slate-400">
               {name.length} / {MAX_SAVED_BUILD_NAME_LENGTH}
             </span>
           </div>
@@ -142,29 +142,22 @@ export function SaveBuildModal({
           />
         </div>
 
-        {hasIncompleteSlots ? (
-          <p className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-[11px] font-semibold text-amber-900">
-            ※未設定の枠も含めて途中保存されます
-          </p>
-        ) : null}
-
-        {isAtLimit ? (
-          <p
-            role="alert"
-            className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-bold text-rose-800"
-          >
-            保存上限（{MAX_SAVED_BUILDS}件）に達しています。不要な構成を削除してから保存してください
-          </p>
-        ) : null}
-
-        {error ? (
-          <p
-            role="alert"
-            className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-bold text-rose-800"
-          >
-            {error}
-          </p>
-        ) : null}
+        {/* 固定高さステータス／エラー領域（エラー出現時に保存ボタンがズレない） */}
+        <div className="min-h-[24px]">
+          {error ? (
+            <p role="alert" className="text-xs font-bold text-rose-800">
+              {error}
+            </p>
+          ) : isAtLimit ? (
+            <p role="alert" className="text-xs font-bold text-rose-800">
+              保存上限（{MAX_SAVED_BUILDS}件）に達しています。不要な構成を削除してから保存してください
+            </p>
+          ) : hasIncompleteSlots ? (
+            <p className="text-[11px] font-semibold text-amber-900">
+              ※未設定の枠も含めて途中保存されます
+            </p>
+          ) : null}
+        </div>
 
         <div className="grid grid-cols-2 gap-2 pt-1">
           <button

@@ -149,9 +149,9 @@ export function GearSlotInlineEditor({
                 ? `${slotLabel}のメイン（${ABILITY_MAP[plan.main].shortNameJa}）を外して選び直す`
                 : `${slotLabel}のメインを選択中にする`
             }
-            className={`relative flex min-h-[84px] w-full flex-col items-center justify-center rounded-xl border px-1 py-1.5 transition active:scale-[0.98] ${
+            className={`relative flex min-h-[84px] w-full flex-col items-center justify-center rounded-xl border-2 px-1 py-1.5 transition active:scale-[0.98] ${
               effectiveActivePosition === 'main'
-                ? 'border-2 border-cyan-500 bg-cyan-50 shadow-sm ring-2 ring-cyan-400/50'
+                ? 'border-cyan-500 bg-cyan-50 shadow-sm ring-2 ring-cyan-400/50'
                 : plan.main
                   ? 'border-slate-200 bg-white hover:border-cyan-400'
                   : 'border-dashed border-amber-300 bg-amber-50/40 hover:border-cyan-400'
@@ -199,9 +199,9 @@ export function GearSlotInlineEditor({
                     ? `${slotLabel}のサブ${subIdx + 1}枠目（${subShort}）を外して選び直す`
                     : `${slotLabel}のサブ${subIdx + 1}枠目を選択中にする`
                 }
-                className={`relative flex min-h-[84px] w-full flex-col items-center justify-center rounded-xl border px-1 py-1.5 transition active:scale-[0.98] ${
+                className={`relative flex min-h-[84px] w-full flex-col items-center justify-center rounded-xl border-2 px-1 py-1.5 transition active:scale-[0.98] ${
                   isHighlighted
-                    ? 'border-2 border-cyan-500 bg-cyan-50 shadow-sm ring-2 ring-cyan-400/50'
+                    ? 'border-cyan-500 bg-cyan-50 shadow-sm ring-2 ring-cyan-400/50'
                     : entry.abilityId
                       ? 'border-slate-200 bg-white hover:border-cyan-400'
                       : 'border-dashed border-amber-300 bg-amber-50/40 hover:border-cyan-400'
@@ -233,17 +233,17 @@ export function GearSlotInlineEditor({
         })}
       </div>
 
-      {/* 補足ヒント */}
-      <p className="mt-2 text-[10px] leading-relaxed text-slate-500">
+      {/* 補足ヒント（固定高さ確保で切替時のガタつきを防止） */}
+      <p className="mt-2 min-h-[28px] text-[10px] leading-relaxed text-slate-500">
         {isComplete
           ? '※ 不要なサブが付いていても直接上書きOK（追加費用なし・欠片1個返却）'
           : `※ ${slotLabel}の${activePositionLabel ?? '空き枠'}に入れるギアパワーを下からタップしてください`}
       </p>
 
-      {/* 常設ギアアイコン選択エリア（モーダル不要） */}
+      {/* 常設ギアアイコン選択エリア（最小高さ固定でメイン⇔サブ切替時の縦ジャンプを防止） */}
       <div
         aria-label="ギアパワー選択エリア"
-        className="mt-3 rounded-xl border border-slate-200 bg-slate-50/70 p-2.5"
+        className="mt-2 min-h-[368px] rounded-xl border border-slate-200 bg-slate-50/70 p-2.5"
       >
         {effectiveActivePosition === 'main' ? (
           <div className="space-y-3">

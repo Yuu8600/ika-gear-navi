@@ -150,7 +150,7 @@ export function IntroGuideCard({
           <button
             type="button"
             onClick={onDismiss}
-            className="inline-flex min-h-[44px] shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-white px-3 text-xs font-bold text-slate-600 transition hover:bg-slate-100 hover:text-slate-900 active:scale-[0.98]"
+            className="inline-flex min-h-[44px] shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-white px-3 text-xs font-bold whitespace-nowrap text-slate-600 transition hover:bg-slate-100 hover:text-slate-900 active:scale-[0.98]"
           >
             わかった（閉じる）
           </button>

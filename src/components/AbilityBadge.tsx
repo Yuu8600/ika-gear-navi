@@ -12,6 +12,8 @@ interface AbilityBadgeProps {
   countBadge?: string;
   /** サブ削除スロット用：右上に小さな × バッジを表示 */
   showRemoveBadge?: boolean;
+  /** 必要数0個など完了済み表示用（寸法を維持したまま淡く表示） */
+  dimmed?: boolean;
   className?: string;
 }
 
@@ -27,6 +29,7 @@ export function AbilityBadge({
   size = 'md',
   countBadge,
   showRemoveBadge = false,
+  dimmed = false,
   className = '',
 }: AbilityBadgeProps) {
   const master = ABILITY_MAP[abilityId];
@@ -110,7 +113,7 @@ export function AbilityBadge({
       }}
       className={`inline-flex items-center gap-1.5 rounded-lg border font-bold leading-none ${
         isSmall ? 'px-1.5 py-1 text-[11px]' : 'px-2 py-1.5 text-xs'
-      } ${className}`}
+      } ${dimmed ? 'opacity-55' : ''} ${className}`}
     >
       <span
         style={{
@@ -128,7 +131,13 @@ export function AbilityBadge({
       </span>
       <span className="truncate">{master.shortNameJa}</span>
       {countBadge ? (
-        <span className="ml-0.5 rounded bg-white/90 px-1 py-0.5 text-[10px] font-extrabold text-slate-800 ring-1 ring-slate-200">
+        <span
+          className={`ml-0.5 min-w-[22px] rounded px-1 py-0.5 text-center text-[10px] font-extrabold tabular-nums ring-1 ${
+            dimmed
+              ? 'bg-emerald-50 text-emerald-700 ring-emerald-200'
+              : 'bg-white/90 text-slate-800 ring-slate-200'
+          }`}
+        >
           {countBadge}
         </span>
       ) : null}
