@@ -1,11 +1,10 @@
 import { useMemo } from 'react';
-import { ABILITY_MAP, NORMAL_ABILITY_IDS } from '../../../data';
+import { ABILITY_MAP, BRAND_MAP, NORMAL_ABILITY_IDS } from '../../../data';
 import {
   AbilityBadge,
   BookmarkIcon,
   CheckIcon,
   CopyIcon,
-  InfoIcon,
   LinkIcon,
   ShareStarIcon,
   SlotIcon,
@@ -40,7 +39,6 @@ interface MultiWeaponBlueprintViewProps {
   highPriorityGearIds: ReadonlySet<string>;
   missingSummary: MultiWeaponMissingSummary;
   onSelectPlanVariant: (variant: MultiWeaponPlanVariant) => void;
-  onMarkGearCrafted: (gear: SharedPhysicalGearPlan) => void;
   onToggleGearSubOwned: (
     gear: SharedPhysicalGearPlan,
     subIndex: 0 | 1 | 2,
@@ -60,7 +58,6 @@ export function MultiWeaponBlueprintView({
   highPriorityGearIds,
   missingSummary,
   onSelectPlanVariant,
-  onMarkGearCrafted,
   onToggleGearSubOwned,
   onOpenSaveBuild,
   onGoToBuildTab,
@@ -578,8 +575,8 @@ export function MultiWeaponBlueprintView({
               {exactGearCount > 0 ? ` ／ 準備OK ${exactGearCount}着` : ''}
             </span>
           </div>
-          <p className="rounded-xl bg-cyan-50/70 px-2.5 py-1.5 text-[11px] leading-snug font-bold text-cyan-950 ring-1 ring-cyan-200/70">
-            💡 もう付いているサブをタップすると、必要かけらから即座に差し引かれます（自動で「持ってるギア」に保存）
+          <p className="text-[11px] font-medium text-slate-500">
+            ※ タップしたサブは自動で「持ってるギア」に保存されます
           </p>
         </div>
 
@@ -706,85 +703,108 @@ export function MultiWeaponBlueprintView({
 
                 {/* メイン（静的）＋サブ3枠インタラクティブタイル（すべて border-2 統一） */}
                 <div
-                  className={`mt-2.5 flex items-center gap-2.5 rounded-xl border p-2.5 ${
+                  className={`mt-2.5 space-y-1.5 rounded-xl border p-2.5 ${
                     isReady
                       ? 'border-emerald-200 bg-white/90'
                       : 'border-slate-200/80 bg-slate-50/80'
                   }`}
                 >
-                  <div
-                    className={`flex w-[78px] shrink-0 flex-col items-center rounded-xl border px-1.5 py-2 ${
-                      isReady
-                        ? 'border-emerald-200 bg-emerald-50/40'
-                        : 'border-slate-200 bg-white'
-                    }`}
-                  >
-                    <span
-                      className={`mb-1 text-[9px] font-extrabold whitespace-nowrap ${
-                        isReady ? 'text-emerald-700' : 'text-slate-400'
-                      }`}
-                    >
-                      {gear.mainOwned ? 'MAIN 所持' : 'MAIN 要書換'}
+                  <div className="flex items-center gap-2.5">
+                    <span className="w-[78px] shrink-0 text-center text-[10px] font-bold whitespace-nowrap text-slate-400">
+                      メイン
                     </span>
-                    <AbilityBadge abilityId={gear.main} variant="tile" />
+                    <span className="w-3.5 shrink-0" aria-hidden="true" />
+                    <div className="flex min-w-0 flex-1 items-center gap-1 text-[11px] leading-none font-bold whitespace-nowrap text-cyan-700">
+                      <span
+                        aria-hidden="true"
+                        className="inline-flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded-full border-[1.5px] border-cyan-600 text-cyan-700"
+                      >
+                        <CheckIcon className="h-2 w-2" />
+                      </span>
+                      <span>サブ（所持済をタップ）</span>
+                    </div>
                   </div>
 
-                  <span
-                    className="shrink-0 text-sm font-extrabold text-slate-300"
-                    aria-hidden="true"
-                  >
-                    ＋
-                  </span>
+                  <div className="flex items-center gap-2.5">
+                    <div
+                      className={`flex w-[78px] shrink-0 flex-col items-center rounded-xl border px-1.5 py-2 ${
+                        isReady
+                          ? 'border-emerald-200/80 bg-emerald-50/50'
+                          : 'border-slate-200/80 bg-slate-100/80'
+                      }`}
+                    >
+                      <span
+                        className={`mb-1 text-[9px] font-extrabold whitespace-nowrap ${
+                          isReady ? 'text-emerald-700' : 'text-slate-400'
+                        }`}
+                      >
+                        {gear.mainOwned ? 'MAIN 所持' : 'MAIN 要書換'}
+                      </span>
+                      <AbilityBadge abilityId={gear.main} variant="tile" />
+                    </div>
 
-                  <div className="grid min-w-0 flex-1 grid-cols-3 gap-1.5">
-                    {subStates.map((slotState) => {
-                      const subMaster = ABILITY_MAP[slotState.abilityId];
-                      return (
-                        <button
-                          key={slotState.index}
-                          type="button"
-                          aria-pressed={slotState.isOwned}
-                          aria-label={`${SLOT_LABELS[gear.slot]}のサブ${slotState.index + 1} ${subMaster.nameJa}（${
-                            slotState.isOwned
-                              ? '所持済・タップで解除'
-                              : `未所持・+${slotState.incrementalChunkCost}個・タップで所持済にする`
-                          }）`}
-                          onClick={() =>
-                            onToggleGearSubOwned(gear, slotState.index)
-                          }
-                          className={`relative flex min-h-[64px] min-w-0 flex-col items-center justify-between rounded-xl border-2 px-1 py-1.5 transition active:scale-[0.97] ${
-                            slotState.isOwned
-                              ? 'border-emerald-500 bg-emerald-50 hover:bg-emerald-100/70'
-                              : 'border-slate-200 bg-white shadow-2xs hover:border-cyan-400 hover:bg-cyan-50/40'
-                          }`}
-                        >
-                          {slotState.isOwned ? (
+                    <span
+                      className="w-3.5 shrink-0 text-center text-sm font-extrabold text-slate-300"
+                      aria-hidden="true"
+                    >
+                      ＋
+                    </span>
+
+                    <div className="grid min-w-0 flex-1 grid-cols-3 gap-1.5">
+                      {subStates.map((slotState) => {
+                        const subMaster = ABILITY_MAP[slotState.abilityId];
+                        return (
+                          <button
+                            key={slotState.index}
+                            type="button"
+                            aria-pressed={slotState.isOwned}
+                            aria-label={`${SLOT_LABELS[gear.slot]}のサブ${slotState.index + 1} ${subMaster.nameJa}（${
+                              slotState.isOwned
+                                ? '所持済・タップで解除'
+                                : `未所持・+${slotState.incrementalChunkCost}個・タップで所持済にする`
+                            }）`}
+                            onClick={() =>
+                              onToggleGearSubOwned(gear, slotState.index)
+                            }
+                            className={`relative flex min-h-[64px] min-w-0 flex-col items-center justify-between rounded-xl border-2 px-1 py-1.5 transition-[background-color,border-color,box-shadow,transform] ${
+                              slotState.isOwned
+                                ? 'border-emerald-500 bg-emerald-50/80 shadow-none hover:bg-emerald-100/70 active:translate-y-[1px]'
+                                : 'border-slate-300 bg-white shadow-[0_2px_0_0_rgba(148,163,184,0.45)] hover:border-cyan-400 hover:bg-cyan-50/30 active:translate-y-[1px] active:shadow-none'
+                            }`}
+                          >
                             <span
                               aria-hidden="true"
-                              className="absolute -top-1.5 -right-1.5 inline-flex h-4 w-4 items-center justify-center rounded-full bg-emerald-600 text-white shadow-2xs"
+                              data-check-state={
+                                slotState.isOwned ? 'checked' : 'unchecked'
+                              }
+                              className={`absolute -top-1.5 -right-1.5 inline-flex h-4 w-4 items-center justify-center rounded-full border-2 transition-colors ${
+                                slotState.isOwned
+                                  ? 'border-emerald-600 bg-emerald-600 text-white shadow-2xs'
+                                  : 'border-slate-300 bg-white text-slate-300'
+                              }`}
                             >
                               <CheckIcon className="h-2.5 w-2.5" />
                             </span>
-                          ) : null}
-                          <AbilityBadge
-                            abilityId={slotState.abilityId}
-                            variant="tile-sm"
-                            className="w-full"
-                          />
-                          <span
-                            className={`mt-1 text-[10px] leading-none font-extrabold tabular-nums whitespace-nowrap ${
-                              slotState.isOwned
-                                ? 'text-emerald-800'
-                                : 'text-cyan-800'
-                            }`}
-                          >
-                            {slotState.isOwned
-                              ? '所持済'
-                              : `+${slotState.incrementalChunkCost}個`}
-                          </span>
-                        </button>
-                      );
-                    })}
+                            <AbilityBadge
+                              abilityId={slotState.abilityId}
+                              variant="tile-sm"
+                              className="w-full"
+                            />
+                            <span
+                              className={`mt-1 text-[10px] leading-none font-extrabold tabular-nums whitespace-nowrap ${
+                                slotState.isOwned
+                                  ? 'text-emerald-800'
+                                  : 'text-cyan-800'
+                              }`}
+                            >
+                              {slotState.isOwned
+                                ? '所持済'
+                                : `+${slotState.incrementalChunkCost}個`}
+                            </span>
+                          </button>
+                        );
+                      })}
+                    </div>
                   </div>
                 </div>
 
@@ -809,91 +829,46 @@ export function MultiWeaponBlueprintView({
                   </div>
                 ) : null}
 
-                {/* おすすめブランド ＋ 実戦ヒント（固定高さ構造でサブタップ時に縮まない） */}
+                {/* おすすめブランド（2行固定構造：375px見切れゼロ・サブタップ時高さ不変） */}
                 <div
-                  className={`mt-2.5 space-y-1.5 border-t pt-2 ${
+                  className={`mt-2.5 space-y-1 border-t pt-2 ${
                     isReady ? 'border-emerald-200/70' : 'border-slate-100'
                   }`}
                 >
+                  <p className="text-[10px] leading-none font-bold text-slate-500">
+                    おすすめブランド
+                  </p>
                   <div className="flex min-h-[24px] items-center gap-1.5">
-                    <span className="shrink-0 text-[10px] font-bold whitespace-nowrap text-slate-500">
-                      おすすめブランド:
-                    </span>
-                    <div className="flex min-w-0 items-center gap-1">
-                      {displayBrands.length > 0 ? (
-                        displayBrands.map((brand) => (
+                    {displayBrands.length > 0 ? (
+                      displayBrands.map((brand) => {
+                        const favoredId =
+                          brand.favoredAbility ??
+                          BRAND_MAP[brand.brandId]?.favoredAbility ??
+                          null;
+                        const favoredLabel = favoredId
+                          ? ABILITY_MAP[favoredId].shortNameJa
+                          : null;
+                        return (
                           <span
                             key={brand.brandId}
-                            className={`shrink-0 rounded-lg px-1.5 py-0.5 text-[10px] font-bold whitespace-nowrap ring-1 ${
+                            className={`min-w-0 truncate rounded-lg px-2 py-0.5 text-[10px] font-bold whitespace-nowrap ring-1 ${
                               isReady
                                 ? 'bg-white/70 text-slate-500 ring-slate-200'
                                 : 'bg-amber-50 text-amber-900 ring-amber-200'
                             }`}
                           >
-                            {brand.brandNameJa} (+{brand.score})
+                            {favoredLabel
+                              ? `${brand.brandNameJa}（${favoredLabel}）`
+                              : brand.brandNameJa}
                           </span>
-                        ))
-                      ) : (
-                        <span className="text-[10px] font-semibold text-slate-400">
-                          傾向なし
-                        </span>
-                      )}
-                    </div>
-                  </div>
-
-                  <p
-                    className={`flex min-h-[34px] items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-[11px] leading-snug font-semibold ring-1 ${
-                      isReady
-                        ? 'bg-emerald-100/60 text-emerald-900 ring-emerald-200'
-                        : step?.practiceTip
-                          ? 'bg-cyan-50/70 text-cyan-950 ring-cyan-200/70'
-                          : 'bg-slate-50 text-slate-600 ring-slate-200/70'
-                    }`}
-                  >
-                    <InfoIcon
-                      className={`h-3.5 w-3.5 shrink-0 ${
-                        isReady
-                          ? 'text-emerald-600'
-                          : step?.practiceTip
-                            ? 'text-cyan-600'
-                            : 'text-slate-400'
-                      }`}
-                    />
-                    <span className="line-clamp-2">
-                      {isReady
-                        ? 'すべてのサブが所持済です（各サブ枠をタップで解除できます）'
-                        : step?.practiceTip
-                          ? step.practiceTip
-                          : 'もう付いているサブ枠をタップすると、必要かけらから即座に差し引けます'}
-                    </span>
-                  </p>
-                </div>
-
-                {/* 下部固定アクション枠（未完成＝作った！ボタン ／ 完成＝同高さの登録済みステータス） */}
-                <div
-                  className={`mt-3 border-t pt-2.5 ${
-                    isReady ? 'border-emerald-200/70' : 'border-slate-100'
-                  }`}
-                >
-                  {isReady ? (
-                    <div className="inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-xl border border-emerald-300 bg-white/90 px-3 text-xs font-extrabold text-emerald-800">
-                      <CheckIcon className="h-4 w-4 shrink-0 text-emerald-600" />
-                      <span>持ってるギアに登録済み（そのまま使えます）</span>
-                    </div>
-                  ) : (
-                    <button
-                      type="button"
-                      onClick={() => onMarkGearCrafted(gear)}
-                      className="inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-xl bg-emerald-600 px-3 text-xs font-extrabold whitespace-nowrap text-white shadow-xs transition hover:bg-emerald-700 active:scale-[0.98]"
-                    >
-                      <CheckIcon className="h-4 w-4 shrink-0" />
-                      <span>
-                        {ownedMatch
-                          ? '上書き完了！（持ってるギアを更新）'
-                          : '作った！（持ってるギアに登録）'}
+                        );
+                      })
+                    ) : (
+                      <span className="text-[10px] font-semibold text-slate-400">
+                        傾向なし
                       </span>
-                    </button>
-                  )}
+                    )}
+                  </div>
                 </div>
               </article>
             );

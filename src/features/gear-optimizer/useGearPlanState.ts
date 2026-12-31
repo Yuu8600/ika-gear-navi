@@ -29,7 +29,6 @@ import {
   multiWeaponToPhysicalPlans,
 } from './multiWeaponOptimizer';
 import {
-  applyCraftedGearToOwnedBox,
   buildOwnedGearDedupeSignature,
   createOwnedGearItem,
   duplicateOwnedGearItem,
@@ -547,9 +546,6 @@ export interface UseGearPlanStateReturn {
   ) => OwnedGearOperationResult;
   duplicateOwnedGear: (id: string) => OwnedGearOperationResult;
   removeOwnedGear: (id: string) => OwnedGearOperationResult;
-  markPhysicalGearAsCrafted: (
-    physicalGear: SharedPhysicalGearPlan,
-  ) => OwnedGearOperationResult;
   togglePhysicalGearSubOwned: (
     physicalGear: SharedPhysicalGearPlan,
     subIndex: 0 | 1 | 2,
@@ -988,22 +984,6 @@ export function useGearPlanState(): UseGearPlanStateReturn {
     [ownedGearBox],
   );
 
-  const markPhysicalGearAsCrafted = useCallback(
-    (physicalGear: SharedPhysicalGearPlan): OwnedGearOperationResult => {
-      const res = applyCraftedGearToOwnedBox(ownedGearBox, physicalGear);
-      if (!res.ok) {
-        return { ok: false, error: res.error };
-      }
-      const saved = saveOwnedGearsToStorage(res.items);
-      if (!saved.ok) {
-        return { ok: false, error: saved.error };
-      }
-      setOwnedGearBox(res.items);
-      return { ok: true, item: res.item, action: res.action };
-    },
-    [ownedGearBox],
-  );
-
   const togglePhysicalGearSubOwned = useCallback(
     (
       physicalGear: SharedPhysicalGearPlan,
@@ -1234,7 +1214,6 @@ export function useGearPlanState(): UseGearPlanStateReturn {
     updateOwnedGear,
     duplicateOwnedGear,
     removeOwnedGear,
-    markPhysicalGearAsCrafted,
     togglePhysicalGearSubOwned,
     saveCurrentAsNewBuild,
     saveSharedPlanToSavedBuilds,
