@@ -1,11 +1,10 @@
 import { useMemo } from 'react';
-import { ABILITY_MAP, NORMAL_ABILITY_IDS } from '../../../data';
+import { ABILITY_MAP, BRAND_MAP, NORMAL_ABILITY_IDS } from '../../../data';
 import {
   AbilityBadge,
   BookmarkIcon,
   CheckIcon,
   CopyIcon,
-  InfoIcon,
   LinkIcon,
   ShareStarIcon,
   SlotIcon,
@@ -40,7 +39,6 @@ interface MultiWeaponBlueprintViewProps {
   highPriorityGearIds: ReadonlySet<string>;
   missingSummary: MultiWeaponMissingSummary;
   onSelectPlanVariant: (variant: MultiWeaponPlanVariant) => void;
-  onMarkGearCrafted: (gear: SharedPhysicalGearPlan) => void;
   onToggleGearSubOwned: (
     gear: SharedPhysicalGearPlan,
     subIndex: 0 | 1 | 2,
@@ -60,7 +58,6 @@ export function MultiWeaponBlueprintView({
   highPriorityGearIds,
   missingSummary,
   onSelectPlanVariant,
-  onMarkGearCrafted,
   onToggleGearSubOwned,
   onOpenSaveBuild,
   onGoToBuildTab,
@@ -832,91 +829,46 @@ export function MultiWeaponBlueprintView({
                   </div>
                 ) : null}
 
-                {/* おすすめブランド ＋ 実戦ヒント（固定高さ構造でサブタップ時に縮まない） */}
+                {/* おすすめブランド（2行固定構造：375px見切れゼロ・サブタップ時高さ不変） */}
                 <div
-                  className={`mt-2.5 space-y-1.5 border-t pt-2 ${
+                  className={`mt-2.5 space-y-1 border-t pt-2 ${
                     isReady ? 'border-emerald-200/70' : 'border-slate-100'
                   }`}
                 >
+                  <p className="text-[10px] leading-none font-bold text-slate-500">
+                    おすすめブランド
+                  </p>
                   <div className="flex min-h-[24px] items-center gap-1.5">
-                    <span className="shrink-0 text-[10px] font-bold whitespace-nowrap text-slate-500">
-                      おすすめブランド:
-                    </span>
-                    <div className="flex min-w-0 items-center gap-1">
-                      {displayBrands.length > 0 ? (
-                        displayBrands.map((brand) => (
+                    {displayBrands.length > 0 ? (
+                      displayBrands.map((brand) => {
+                        const favoredId =
+                          brand.favoredAbility ??
+                          BRAND_MAP[brand.brandId]?.favoredAbility ??
+                          null;
+                        const favoredLabel = favoredId
+                          ? ABILITY_MAP[favoredId].shortNameJa
+                          : null;
+                        return (
                           <span
                             key={brand.brandId}
-                            className={`shrink-0 rounded-lg px-1.5 py-0.5 text-[10px] font-bold whitespace-nowrap ring-1 ${
+                            className={`min-w-0 truncate rounded-lg px-2 py-0.5 text-[10px] font-bold whitespace-nowrap ring-1 ${
                               isReady
                                 ? 'bg-white/70 text-slate-500 ring-slate-200'
                                 : 'bg-amber-50 text-amber-900 ring-amber-200'
                             }`}
                           >
-                            {brand.brandNameJa} (+{brand.score})
+                            {favoredLabel
+                              ? `${brand.brandNameJa}（${favoredLabel}）`
+                              : brand.brandNameJa}
                           </span>
-                        ))
-                      ) : (
-                        <span className="text-[10px] font-semibold text-slate-400">
-                          傾向なし
-                        </span>
-                      )}
-                    </div>
-                  </div>
-
-                  <p
-                    className={`flex min-h-[34px] items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-[11px] leading-snug font-semibold ring-1 ${
-                      isReady
-                        ? 'bg-emerald-100/60 text-emerald-900 ring-emerald-200'
-                        : step?.practiceTip
-                          ? 'bg-cyan-50/70 text-cyan-950 ring-cyan-200/70'
-                          : 'bg-slate-50 text-slate-600 ring-slate-200/70'
-                    }`}
-                  >
-                    <InfoIcon
-                      className={`h-3.5 w-3.5 shrink-0 ${
-                        isReady
-                          ? 'text-emerald-600'
-                          : step?.practiceTip
-                            ? 'text-cyan-600'
-                            : 'text-slate-400'
-                      }`}
-                    />
-                    <span className="line-clamp-2">
-                      {isReady
-                        ? 'すべてのサブが所持済です（各サブ枠をタップで解除できます）'
-                        : step?.practiceTip
-                          ? step.practiceTip
-                          : 'もう付いているサブ枠をタップすると、必要かけらから即座に差し引けます'}
-                    </span>
-                  </p>
-                </div>
-
-                {/* 下部固定アクション枠（未完成＝作った！ボタン ／ 完成＝同高さの登録済みステータス） */}
-                <div
-                  className={`mt-3 border-t pt-2.5 ${
-                    isReady ? 'border-emerald-200/70' : 'border-slate-100'
-                  }`}
-                >
-                  {isReady ? (
-                    <div className="inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-xl border border-emerald-300 bg-white/90 px-3 text-xs font-extrabold text-emerald-800">
-                      <CheckIcon className="h-4 w-4 shrink-0 text-emerald-600" />
-                      <span>持ってるギアに登録済み（そのまま使えます）</span>
-                    </div>
-                  ) : (
-                    <button
-                      type="button"
-                      onClick={() => onMarkGearCrafted(gear)}
-                      className="inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-xl bg-emerald-600 px-3 text-xs font-extrabold whitespace-nowrap text-white shadow-xs transition hover:bg-emerald-700 active:scale-[0.98]"
-                    >
-                      <CheckIcon className="h-4 w-4 shrink-0" />
-                      <span>
-                        {ownedMatch
-                          ? '上書き完了！（持ってるギアを更新）'
-                          : '作った！（持ってるギアに登録）'}
+                        );
+                      })
+                    ) : (
+                      <span className="text-[10px] font-semibold text-slate-400">
+                        傾向なし
                       </span>
-                    </button>
-                  )}
+                    )}
+                  </div>
                 </div>
               </article>
             );

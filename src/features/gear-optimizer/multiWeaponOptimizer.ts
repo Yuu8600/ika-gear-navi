@@ -1761,55 +1761,6 @@ export function evaluateMultiWeaponPlanComparison(
 }
 
 /**
- * ギア1着の追加サブかけらについて、ブランド＋ドリンクで1〜2枠自然付与できた場合の圧縮後コスト目安を算出
- */
-function buildPracticeTip(gear: SharedPhysicalGearPlan): string | null {
-  if (
-    gear.ownedGearMatch?.matchType === 'exact_reuse' ||
-    gear.subChunkCost < 20 ||
-    gear.recommendedBrands.length === 0
-  ) {
-    return null;
-  }
-  const topBrand = gear.recommendedBrands[0];
-  const stepCosts: number[] = [];
-  const counts = new Map<NormalAbilityId, number>();
-
-  if (gear.ownedGearMatch) {
-    for (const s of gear.ownedGearMatch.keptSubs) {
-      counts.set(s, (counts.get(s) ?? 0) + 1);
-    }
-    for (const s of gear.ownedGearMatch.addedSubs) {
-      const nextCount = (counts.get(s) ?? 0) + 1;
-      counts.set(s, nextCount);
-      stepCosts.push(nextCount * 10);
-    }
-  } else {
-    for (const s of gear.subs) {
-      const nextCount = (counts.get(s) ?? 0) + 1;
-      counts.set(s, nextCount);
-      stepCosts.push(nextCount * 10);
-    }
-  }
-
-  stepCosts.sort((a, b) => b - a);
-  const afterOneNatural = Math.max(0, gear.subChunkCost - (stepCosts[0] ?? 10));
-  const afterTwoNatural =
-    stepCosts.length >= 2
-      ? Math.max(
-          0,
-          gear.subChunkCost - (stepCosts[0] ?? 10) - (stepCosts[1] ?? 10),
-        )
-      : afterOneNatural;
-  const rangeText =
-    afterTwoNatural === afterOneNatural
-      ? `${afterOneNatural}個`
-      : `${afterTwoNatural}〜${afterOneNatural}個`;
-
-  return `${topBrand.brandNameJa}＋ドリンクで1〜2枠自然につければ、かけら消費を ${gear.subChunkCost}個→${rangeText} に抑えられます`;
-}
-
-/**
  * 「まずこの1着から作る」優先順位ロードマップを算出する純粋関数
  * - exact_reuse（持ってるギアそのまま・追加0個）は stepNumber: 0（準備OK）として分離
  * - 作業が必要なギア（partial_overwrite / 新規）に STEP 1〜 を採番
@@ -1888,7 +1839,6 @@ export function rankPhysicalGearsForCrafting(
         gearId: gear.id,
         priorityBadge,
         priorityReason,
-        practiceTip: buildPracticeTip(gear),
       };
     },
   );
@@ -1898,7 +1848,6 @@ export function rankPhysicalGearsForCrafting(
     gearId: gear.id,
     priorityBadge: '準備OK・持ってるギア流用',
     priorityReason: `持ってるギア「${gear.ownedGearMatch?.ownedGearLabel ?? ''}」をそのまま使い回せます（追加0個）`,
-    practiceTip: null,
   }));
 
   return [...workSteps, ...exactSteps];

@@ -216,7 +216,7 @@ describe('イカギア最安ナビ 完全無劣化（カケラ最小 vs その�
     expect(rawCard).toHaveTextContent('6ギア');
     expect(rawCard).toHaveTextContent('入力どおりに作成');
 
-    // 使い回しマトリクス＆STEP 1ロードマップ＆ドリンクヒント
+    // 使い回しマトリクス＆STEP 1ロードマップ（作った！ボタン・ドリンクヒント・(+N)表記なし）
     expect(
       screen.getByRole('region', { name: 'ギア使い回しマトリクス' }),
     ).toBeInTheDocument();
@@ -225,7 +225,12 @@ describe('イカギア最安ナビ 完全無劣化（カケラ最小 vs その�
     });
     expect(roadmap).toHaveTextContent('作業 4着');
     expect(roadmap).toHaveTextContent('STEP 1');
-    expect(roadmap).toHaveTextContent('ドリンクで1〜2枠自然につければ');
+    expect(roadmap).toHaveTextContent('おすすめブランド');
+    expect(roadmap.textContent ?? '').toMatch(/[ァ-ヶーa-zA-Z]+（[^）]+）/);
+    expect(roadmap.textContent ?? '').not.toContain('ドリンクで1〜2枠');
+    expect(roadmap.textContent ?? '').not.toContain('作った！');
+    expect(roadmap.textContent ?? '').not.toContain('上書き完了！');
+    expect(roadmap.textContent ?? '').not.toContain('(+');
 
     // 「そのまま作成」へワンタップ切替 → 作業ギアが 4着 → 6着 に即座に更新
     fireEvent.click(rawCard);
@@ -239,12 +244,15 @@ describe('イカギア最安ナビ 完全無劣化（カケラ最小 vs その�
       'この変更をやめる',
       'あと少しで兼用できる候補',
       'この入れ替えで兼用する',
+      '作った！（持ってるギアに登録）',
+      '上書き完了！（持ってるギアを更新）',
+      'ドリンクで1〜2枠',
     ]) {
       expect(blueprintText).not.toContain(forbidden);
     }
   });
 
-  it('5. 設計図の「作った！」ボタン結合テスト：新規ギア追加(+1)と一部上書きギアの重複なし更新で即座に「準備OK」になること', () => {
+  it('5. 設計図の簡素化＆一部所持ギアのサブタップ完成：作った！ボタン・ドリンクヒント・(+N)がなく、ブランド名（つきやすいサブ名）表示とサブタップ更新が機能すること', () => {
     const baseCmp = evaluateMultiWeaponPlanComparison(
       createDefaultMultiWeaponEntries(),
     )!;
@@ -267,30 +275,41 @@ describe('イカギア最安ナビ 完全無劣化（カケラ最小 vs その�
 
     fireEvent.click(screen.getAllByRole('button', { name: /② 設計図/ })[0]);
 
-    // ① 一部上書きギアで「上書き完了！」を押す → 件数1のまま「準備OK・そのまま使用」へ
-    fireEvent.click(
-      screen.getByRole('button', {
-        name: '上書き完了！（持ってるギアを更新）',
-      }),
-    );
+    const roadmap = screen.getByRole('region', {
+      name: 'まずこの1着から作る優先ロードマップ',
+    });
+
+    // 廃止したボタン・ヒント・(+N)スコアが存在しないこと
     expect(
-      screen.getByText('持ってるギア「育成中ステジャ靴」を完成状態に更新しました！'),
-    ).toBeInTheDocument();
+      screen.queryByRole('button', { name: /作った！|上書き完了！/ }),
+    ).toBeNull();
+    expect(roadmap.textContent ?? '').not.toContain('ドリンクで1〜2枠');
+    expect(roadmap.textContent ?? '').not.toContain('(+');
+
+    // おすすめブランドが「ブランド名（つきやすいサブ名）」形式で表示されること
+    expect(roadmap.textContent ?? '').toMatch(/[ァ-ヶーa-zA-Z]+（[^）]+）/);
+
+    // 一部所持ギアカードの未所持サブ2枠をタップ → 既存1件のまま上書き完成して「準備OK・そのまま使用」になること
+    const partialCard = Array.from(roadmap.querySelectorAll('article')).find(
+      (card) => card.textContent?.includes('育成中ステジャ靴'),
+    )!;
+    expect(partialCard).toBeDefined();
+
+    for (let i = 0; i < 2; i++) {
+      const targetCard = Array.from(roadmap.querySelectorAll('article')).find(
+        (card) => card.textContent?.includes('育成中ステジャ靴'),
+      )!;
+      const unownedBtn = within(targetCard)
+        .getAllByRole('button')
+        .find((b) => b.getAttribute('aria-pressed') === 'false')!;
+      fireEvent.click(unownedBtn);
+    }
+
     expect(
       screen.getByRole('button', { name: '持ってるギア' }),
     ).toHaveTextContent('1');
     expect(screen.getByText('準備OK・そのまま使用')).toBeInTheDocument();
     expect(screen.getByText('追加 0個')).toBeInTheDocument();
-
-    // ② 新規ギアで「作った！」を押す → 件数 1 → 2 に増える
-    const craftButtons = screen.getAllByRole('button', {
-      name: '作った！（持ってるギアに登録）',
-    });
-    fireEvent.click(craftButtons[0]);
-    expect(
-      screen.getByRole('button', { name: '持ってるギア' }),
-    ).toHaveTextContent('2');
-    expect(screen.getAllByText('準備OK・そのまま使用')).toHaveLength(2);
   });
 
   it('6. 持ってるギアモーダルからの登録（完全流用＆再マウント永続化）', () => {

@@ -432,7 +432,7 @@ describe('完全無劣化 複数ブキ最適化エンジン (multiWeaponOptimize
     expect(resOwned.totalPhysicalGearCount).toBe(5);
   });
 
-  it('8. 着手順ロードマップ（rankPhysicalGearsForCrafting）：兼用ブキ数・ゲソタウン一致・コスト順で並び、practiceTip が生成されること', () => {
+  it('8. 着手順ロードマップ（rankPhysicalGearsForCrafting）：兼用ブキ数・ゲソタウン一致・コスト順で並ぶこと', () => {
     const entries = [
       createMultiWeaponEntryFromPreset('splattershot', 'mw-1'),
       createMultiWeaponEntryFromPreset('52_gal', 'mw-2'),
@@ -450,11 +450,6 @@ describe('完全無劣化 複数ブキ最適化エンジン (multiWeaponOptimize
     )!;
     expect(firstGear.isShared).toBe(true);
     expect(roadmap[0].priorityBadge).toContain('最優先');
-    expect(
-      roadmap.some(
-        (s) => s.practiceTip !== null && s.practiceTip.includes('ドリンク'),
-      ),
-    ).toBe(true);
   });
 
   it('9. 持ってるギア完全流用（exact_reuse）・部分上書き（partial_overwrite）・1対1二重割り当て禁止（両プラン）', () => {

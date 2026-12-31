@@ -2,7 +2,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { SharedPhysicalGearPlan } from '../../../types/gear';
 import {
-  applyCraftedGearToOwnedBox,
   buildBlueprintSubSlotStates,
   createOwnedGearItem,
   duplicateOwnedGearItem,
@@ -17,7 +16,7 @@ import {
   updateOwnedGearItem,
 } from '../ownedGearBox';
 
-describe('持ってるギア永続化＆作った！登録ヘルパー (ownedGearBox)', () => {
+describe('持ってるギア永続化＆サブ所持トグルヘルパー (ownedGearBox)', () => {
   beforeEach(() => {
     window.localStorage.clear();
   });
@@ -160,96 +159,7 @@ describe('持ってるギア永続化＆作った！登録ヘルパー (ownedGea
     spy.mockRestore();
   });
 
-  it('4. applyCraftedGearToOwnedBox：新規作成の追加・一部上書きギアの重複なし更新・上限30着エラー', () => {
-    const newPhysicalGear: SharedPhysicalGearPlan = {
-      id: 'mw-gear-1',
-      slot: 'shoes',
-      main: 'stealth_jump',
-      mainOwned: true,
-      subs: ['ink_resistance_up', 'quick_super_jump', 'sub_resistance_up'],
-      usedByWeaponIds: ['mw-1', 'mw-2'],
-      usedByWeaponLabels: ['スプラシューター', '.52ガロン'],
-      isShared: true,
-      mainChunkCost: 0,
-      mainRecipe: {},
-      subChunkCost: 30,
-      subChunksByAbility: {
-        ink_resistance_up: 10,
-        quick_super_jump: 10,
-        sub_resistance_up: 10,
-      },
-      totalChunkCost: 30,
-      recommendedBrands: [],
-      bestBrandScore: 0,
-    };
-
-    // 新規ギアで「作った！」→ 1件追加される
-    const createdRes = applyCraftedGearToOwnedBox([], newPhysicalGear, 5000);
-    expect(createdRes.ok).toBe(true);
-    expect(createdRes.action).toBe('created');
-    expect(createdRes.items).toHaveLength(1);
-    expect(createdRes.item!.subs).toEqual(newPhysicalGear.subs);
-    expect(createdRes.item!.label).toContain('兼用');
-
-    // 一部上書きギアで「作った！」→ 増殖せず既存エントリが上書き更新される
-    const existingPartial = createOwnedGearItem({
-      slot: 'head',
-      label: '育成中カムバ',
-      main: 'comeback',
-      subs: ['swim_speed_up', null, null],
-      now: 1000,
-    });
-    const partialPhysicalGear: SharedPhysicalGearPlan = {
-      ...newPhysicalGear,
-      id: 'mw-gear-2',
-      slot: 'head',
-      main: 'comeback',
-      subs: ['swim_speed_up', 'intensify_action', 'quick_super_jump'],
-      ownedGearMatch: {
-        ownedGearId: existingPartial.id,
-        ownedGearLabel: existingPartial.label,
-        matchType: 'partial_overwrite',
-        keptSubs: ['swim_speed_up'],
-        addedSubs: ['intensify_action', 'quick_super_jump'],
-        savedChunksByOwnedGear: 10,
-      },
-    };
-
-    const updatedRes = applyCraftedGearToOwnedBox(
-      [existingPartial],
-      partialPhysicalGear,
-      6000,
-    );
-    expect(updatedRes.ok).toBe(true);
-    expect(updatedRes.action).toBe('updated');
-    expect(updatedRes.items).toHaveLength(1);
-    expect(updatedRes.item!.id).toBe(existingPartial.id);
-    expect(updatedRes.item!.label).toBe('育成中カムバ');
-    expect(updatedRes.item!.subs).toEqual([
-      'swim_speed_up',
-      'intensify_action',
-      'quick_super_jump',
-    ]);
-    expect(updatedRes.item!.updatedAt).toBe(6000);
-
-    // 上限30着に達している場合は新規追加がエラーになる
-    const fullBox = Array.from({ length: MAX_OWNED_GEARS }, (_, idx) =>
-      createOwnedGearItem({
-        slot: 'head',
-        label: `既存${idx + 1}`,
-        main: 'swim_speed_up',
-        subs: [null, null, null],
-        existingIds: [],
-        now: 100 + idx,
-      }),
-    );
-    const limitRes = applyCraftedGearToOwnedBox(fullBox, newPhysicalGear, 7000);
-    expect(limitRes.ok).toBe(false);
-    expect(limitRes.error).toContain('上限');
-    expect(limitRes.items).toHaveLength(MAX_OWNED_GEARS);
-  });
-
-  it('5. buildBlueprintSubSlotStates：重複サブ時の所持割当と増分コスト（0/10/20/30）がスプラ3仕様どおりであること', () => {
+  it('4. buildBlueprintSubSlotStates：重複サブ時の所持割当と増分コスト（0/10/20/30）がスプラ3仕様どおりであること', () => {
     // [イカ速, イカ速, 安全靴] で イカ速1枠所持済 → [済/0, 未/20, 未/10]
     const states = buildBlueprintSubSlotStates({
       subs: ['swim_speed_up', 'swim_speed_up', 'ink_resistance_up'],

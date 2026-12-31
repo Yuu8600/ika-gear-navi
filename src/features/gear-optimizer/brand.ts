@@ -8,6 +8,7 @@ const ABILITY_INDEX_MAP = new Map<NormalAbilityId, number>(
 interface IndexedBiasedBrand {
   brandId: string;
   brandNameJa: string;
+  favoredAbility: NormalAbilityId;
   favoredIdx: number;
   unfavoredIdx: number;
   order: number;
@@ -24,6 +25,7 @@ const BIASED_BRANDS: readonly IndexedBiasedBrand[] = BRANDS.flatMap((brand, idx)
     {
       brandId: brand.id,
       brandNameJa: brand.nameJa,
+      favoredAbility: brand.favoredAbility,
       favoredIdx: ABILITY_INDEX_MAP.get(brand.favoredAbility)!,
       unfavoredIdx: ABILITY_INDEX_MAP.get(brand.unfavoredAbility)!,
       order: idx,
@@ -84,6 +86,7 @@ export function evaluateBrandsForAbilities(
       recommendations.push({
         brandId: brand.brandId,
         brandNameJa: brand.brandNameJa,
+        favoredAbility: brand.favoredAbility,
         score,
         favoredMatches,
         unfavoredMatches,

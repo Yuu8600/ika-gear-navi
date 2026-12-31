@@ -103,7 +103,7 @@ export function createOwnedGearItem(params: {
 }
 
 /**
- * 既存持ってるギアをディープコピー更新する（手動編集・作った！確定時は自動作成フラグを解除）
+ * 既存持ってるギアをディープコピー更新する（手動編集時は自動作成フラグを解除）
  */
 export function updateOwnedGearItem(
   item: OwnedGearItem,
@@ -328,74 +328,6 @@ export function buildPhysicalGearKey(
     (a, b) => (NORMAL_INDEX_MAP.get(a) ?? 0) - (NORMAL_INDEX_MAP.get(b) ?? 0),
   );
   return `${gear.slot}|${gear.main}|${sortedSubs.join(',')}`;
-}
-
-/**
- * 設計図の「作った！」ボタン用純粋ヘルパー
- * - 一部上書きギア（ownedGearMatch が存在し ownedGearBox 内に該当IDあり）：既存エントリの subs を完成状態へ更新（重複登録しない）
- * - 新規ギア：上限30着未満であれば自動ラベルを付けて先頭へ新規追加
- */
-export function applyCraftedGearToOwnedBox(
-  ownedGearBox: readonly OwnedGearItem[],
-  physicalGear: SharedPhysicalGearPlan,
-  now: number = Date.now(),
-): {
-  ok: boolean;
-  items: OwnedGearItem[];
-  item?: OwnedGearItem;
-  action?: 'created' | 'updated';
-  error?: string;
-} {
-  const matchedId = physicalGear.ownedGearMatch?.ownedGearId;
-  if (matchedId) {
-    const existingIdx = ownedGearBox.findIndex((item) => item.id === matchedId);
-    if (existingIdx !== -1) {
-      const updated = updateOwnedGearItem(
-        ownedGearBox[existingIdx],
-        {
-          subs: [
-            physicalGear.subs[0],
-            physicalGear.subs[1],
-            physicalGear.subs[2],
-          ],
-        },
-        now,
-      );
-      const nextItems = ownedGearBox.map((item, idx) =>
-        idx === existingIdx ? updated : item,
-      );
-      return {
-        ok: true,
-        items: nextItems,
-        item: updated,
-        action: 'updated',
-      };
-    }
-  }
-
-  if (ownedGearBox.length >= MAX_OWNED_GEARS) {
-    return {
-      ok: false,
-      items: [...ownedGearBox],
-      error: `持ってるギアの登録上限（${MAX_OWNED_GEARS}着）に達しています。不要なギアを削除してから登録してください。`,
-    };
-  }
-
-  const created = createOwnedGearItem({
-    slot: physicalGear.slot,
-    label: buildAutoOwnedGearLabel(physicalGear),
-    main: physicalGear.main,
-    subs: [physicalGear.subs[0], physicalGear.subs[1], physicalGear.subs[2]],
-    existingIds: ownedGearBox.map((item) => item.id),
-    now,
-  });
-
-  return {
-    ok: true,
-    items: [created, ...ownedGearBox],
-    item: created,
-    action: 'created',
-  };
 }
 
 /**

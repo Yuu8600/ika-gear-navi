@@ -204,7 +204,7 @@ export function OwnedGearBoxModal({
       <div className="space-y-4">
         {/* 1行ガイド */}
         <p className="rounded-xl bg-cyan-50/70 px-3 py-2 text-[11px] leading-relaxed font-semibold text-cyan-950 ring-1 ring-cyan-200/80">
-          すでに持っている・作りかけのギアを登録すると、それを優先して使い回す最安プランを自動逆算します。設計図の「作った！」から追加されたギアもここで管理できます。
+          すでに持っている・作りかけのギアを登録すると、それを優先して使い回す最安プランを自動逆算します。設計図でサブ枠をタップして所持済みにしたギアもここで管理できます。
         </p>
 
         {/* 追加ボタン or インライン登録/編集フォーム */}

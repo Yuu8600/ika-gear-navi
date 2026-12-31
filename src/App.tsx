@@ -60,7 +60,6 @@ export function App() {
     updateOwnedGear,
     duplicateOwnedGear,
     removeOwnedGear,
-    markPhysicalGearAsCrafted,
     togglePhysicalGearSubOwned,
     saveCurrentAsNewBuild,
     saveSharedPlanToSavedBuilds,
@@ -320,19 +319,6 @@ export function App() {
     return res;
   };
 
-  const handleMarkGearCrafted = (physicalGear: SharedPhysicalGearPlan) => {
-    const res = markPhysicalGearAsCrafted(physicalGear);
-    if (!res.ok) {
-      if (res.error) showToast(res.error);
-      return;
-    }
-    if (res.action === 'updated' && res.item) {
-      showToast(`持ってるギア「${res.item.label}」を完成状態に更新しました！`);
-    } else if (res.item) {
-      showToast(`「${res.item.label}」を持ってるギアに登録しました！`);
-    }
-  };
-
   const handleToggleGearSubOwned = (
     physicalGear: SharedPhysicalGearPlan,
     subIndex: 0 | 1 | 2,
@@ -540,7 +526,6 @@ export function App() {
             highPriorityGearIds={highPriorityGesotownGearIds}
             missingSummary={missingSummary}
             onSelectPlanVariant={setPlanVariant}
-            onMarkGearCrafted={handleMarkGearCrafted}
             onToggleGearSubOwned={handleToggleGearSubOwned}
             onOpenSaveBuild={
               isViewingSharedPlan

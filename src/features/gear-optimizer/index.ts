@@ -56,7 +56,6 @@ export {
   rankPhysicalGearsForCrafting,
 } from './multiWeaponOptimizer';
 export {
-  applyCraftedGearToOwnedBox,
   buildBlueprintSubSlotStates,
   buildOwnedGearDedupeSignature,
   buildPhysicalGearKey,

@@ -164,6 +164,8 @@ export interface OptimizeInput {
 export interface BrandRecommendation {
   brandId: string;
   brandNameJa: string;
+  /** つきやすい通常ギアパワーID（傾向ありブランド） */
+  favoredAbility?: NormalAbilityId;
   score: number;
   favoredMatches: number;
   unfavoredMatches: number;
@@ -422,8 +424,6 @@ export interface CraftingRoadmapStep {
   gearId: string;
   priorityBadge: string;
   priorityReason: string;
-  /** ブランド＋ドリンクによる実戦かけら節約ヒント（対象外は null） */
-  practiceTip: string | null;
 }
 
 /** 1〜4ブキ最適化（またはそのまま作成）の全体結果 */
